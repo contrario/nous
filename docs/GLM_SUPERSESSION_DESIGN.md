@@ -34975,3 +34975,136 @@ document itself.
                        anchor again inside the replacement and applies the
                        edit twice. A patch tool refuses any edit whose
                        replacement does not contain its marker.
+
+  - S506 the number the operator gave the ledger entry the seat S502 owed,
+    written by the seat S505: D504's landing; S502's closing RULE 0, its
+    first run's failure and its cause; RI502; the second run and C2F; the
+    slips after D504's build; S502's seal; the seat S505's opening; the
+    numbers 505 and 506 counted; and the code FG-S502-D
+
+    R24 GOVERNS EVERY VALUE BELOW. THIS ENTRY WAS WRITTEN BY THE SEAT S505,
+    DURING ITS SESSION, with the labels of D450 to D504: READ IN THE SEAT'S
+    CONTAINER, ON A, ON B, OPERATOR, TESTIMONY, DERIVED and MEASURED. Times
+    are UTC, on 11-25 to 11-28 of 2026; an operator's time is the time his
+    message was sent, a value ON A or ON B carries the clock its command
+    printed. Each value was asserted by the script that built this entry,
+    from the seat's running log, from S502's sealed log and handoff, or
+    from files by digest. Each paste is a file kept from the chat, named by
+    its digest. What D504 records is not repeated here. Each rehearsal,
+    control, count, suite and readback below evidences; nothing here is a
+    Z3 or Farkas result. Each write on A or GitHub had its own pame;
+    nothing was written on B. The container restarted at most operator
+    messages; the log records the uptime and the pins read after each
+    restart.
+
+    D506-1  WHAT S502'S HANDOFF OWED: D504 LANDED, 11-28. TESTIMONY,
+            from S502's sealed log and handoff. L1 2263408c, one parent
+            dcae74d9, the document's blob 0b72ae9d, the message 069ce980
+            (d504/l1_commit_out.txt d79eb087). G1b at 00:32:21Z, the branch
+            s504-d504 absent before (d504/g1b_out.txt a1d554d7). C53A on A
+            (ona/c53a_check_003400.txt 470a051c): the three names absent
+            before the upload; C53 (ona/c53_check_003500.txt 6b69ea65):
+            FOUND_COUNT 1, both tools OK, RC 0. G2 on A from 00:36:50Z
+            (ona/g2_d504_run_003650.txt 700a64c3): 19 rows held, 5666
+            passed 13 skipped at both, OUTCOME_DIFF 0, lint 414 files 0
+            violations. G3 (d504/g3_out.txt 11420a60): GitHub main
+            2263408c. G4 on A at 01:00:50Z (ona/g4_d504_run_010050.txt
+            cc9676b6): HEAD dcae74d9 to 2263408c, FFLIVE_GREEN. The
+            readback (N170, d504/readback_out.txt f439f028): main and
+            s504-d504 2263408c, 223 refs.
+
+    D506-2  WHAT S502'S HANDOFF OWED: THE CLOSING RULE 0'S FIRST RUN AND
+            ITS CAUSE, 11-28. TESTIMONY. The closing run from 01:08:46Z
+            (ona/r1_close_c2_010846_lf.txt 9467a0e9): 17 of 20 held
+            (r1/rec_close_out.txt 7246039f); the suite 172 failed, 5494
+            passed, 13 skipped; FAILED_LEGS 1, RULE0_RC 1. C54 on A, read
+            only (ona/c54_check_011700.txt 0a246897): A's editable finder
+            of 18:59:35Z on 11-25 mapped cli_verify_release and not
+            release_index; as aetherlang from /tmp, import release_index,
+            import cli and nous --help each rc 1. DERIVED in S502's
+            container: cli imports cli_verify_release, which since B502
+            imports the top-level module release_index. S502 attributed it
+            to itself: A's editable install was not renewed, so from B502's
+            G4 at 01:14:39Z on 11-27 to RIB502 at 01:23:52Z on 11-28 import
+            cli and the nous command failed on A outside the tree. nous-api
+            was not restarted in that window; whether a restart would have
+            failed is not measured. G2's fresh venvs could not see A's
+            map (FG-S502-D).
+
+    D506-3  WHAT S502'S HANDOFF OWED: RI502, A'S EDITABLE INSTALL RENEWED,
+            11-28. TESTIMONY. ri_b502.sh 2bbbbe89, made by mk_ri502.py
+            8b2a0700 from S500's ri_v11.sh; ri502/RI502_PREDICTIONS.txt
+            84c99425 hashed before the rehearsal. The rehearsal
+            (ri502/reh_ri502_out.txt 9f4fa7c1): the refusals C41, C42, C44
+            and C46 and the green case, as predicted. C55A
+            (ona/c55a_check_012100.txt d1b0cbf6): both names absent before
+            the upload; C55 (ona/c55_check_012200.txt 0ac763d3):
+            FOUND_COUNT 1, RC 0. RIB502 on A at 01:23:52Z, as root
+            (ona/rib502_run_012352.txt 24f98365): pip 24.0 and setuptools
+            68.1.2, no deps, no index, no build isolation; the finder's
+            release_index entries 0 to 1; import cli and release_index as
+            aetherlang from /tmp, IMPORT_OK; porcelain 0; RI_GREEN.
+
+    D506-4  WHAT S502'S HANDOFF OWED: THE SECOND RUN AND C2F, 11-28.
+            TESTIMONY. From 01:24:59Z (ona/r1_close2_c2_012459_lf.txt
+            33d57551): 20 of 20 held (r1/rec_close2_out.txt ad5a046c); the
+            suite 5666 passed, 13 skipped; A's MainPID 1715116 and B's
+            923735. C2F (ona/r1_c2f_013100.txt 68dabd88): A's failed units
+            baseline-dsh-check.service only, not NOUS's; B 0.
+
+    D506-5  WHAT S502'S HANDOFF OWED: THE SLIPS AFTER D504'S BUILD. READ
+            in S502's log. At 00:31:13Z a log line was refused and L1 ran
+            in the same batch, before its LOGADD_OK (FG-S500-C's order; L1
+            was local only); at 01:03:11Z a line was refused and the
+            closing controls ran in the same batch, container only;
+            readback504.py ran first without its arguments, rc 1, usage
+            only; make_kit504's leftover check matched 5521 inside a digest
+            and stopped its first run before any command file, its out/
+            files removed and the check made to skip hex runs.
+
+    D506-6  S502'S SEAL, CHECKED AT THIS SEAT'S OPENING, 11-28. The five
+            uploads found by digest under renamed names, each once
+            (scr/findsha505.py 782d6cda), a negative found none; the sums
+            file 3210058a lists the other four; the evidence archive 808
+            regular files, no links, no absolute or parent paths;
+            EV_SHA256SUMS.txt 807 lines, each held; the handoff against the
+            evidence (tools/handoff_vs_ev3.py 27fda744): NAMED 807 OK 807
+            BAD 0 EV_NOT_NAMED 0, its negative BAD 1.
+
+    D506-7  THE SEAT S505 OPENED, 11-28. OPERATOR, 09:55Z: 505, the seat's
+            number; 10:04Z: no other lane holds the tree or the hosts. ON
+            A, C1 at about 10:06Z (ona/c1_check_100600.txt
+            08eee09b): S502's sums found once, rule0_owner2.sh OK, RC 0; 6
+            rows held (c1/rec_c1_real_out.txt 1fec131a). RULE 0 from
+            10:10:01Z (ona/r0_run_101001_lf.txt 25ed6dc3): 20 rows held, 0
+            differ (r0/rec_open_out.txt 223277b0); the suite on A 5666
+            passed 13 skipped; A's MainPID 1715116 and B's 923735, as
+            at S502's close. C2F at about 10:22Z (ona/r0_c2f_102200.txt
+            68dabd88): byte for byte S502's closing C2F; 5 rows held.
+
+    D506-8  THE NUMBERS 505 AND 506 COUNTED, 11-28. OPERATOR, 10:30Z: 506,
+            this entry. NUM504's instrument with 505 and 506 put first
+            (numbers/ns_count505.py 5101a5c3), on a mirror of GitHub at
+            main 2263408c, 223 refs (N183; N184 moved nothing): detached,
+            10:33:50Z to 10:51:43Z, rc 0; 59 rows, 55 held, 0 differ, 4
+            read; for 505 sum 0 over 18 cells, outside [0, 0, 0]; for 506
+            sum 0 over 18 cells, outside [0, 0, 0]; VERDICT 505 FREE and
+            VERDICT 506 FREE (numbers/rec505_out.txt 72345b0c); the
+            controls P-OUT5, P-OUT6, P-K1 and P-TREE each as named,
+            controls bad 0 (numbers/ctl_num505_out.txt b5ded742);
+            numbers/NUM505_RESULTS.txt c54e6e18.
+
+    FINDINGS
+
+            FG-S502-D  A NEW TOP-LEVEL MODULE ON A'S LIVE TREE, A'S
+                       EDITABLE INSTALL NOT RENEWED. setuptools' editable
+                       finder maps the top-level modules it saw at install
+                       time. B502 added release_index.py and was checked in
+                       fresh venvs (G2), which build their own map and
+                       could not see A's; the wheel gate (Rule 9) covers
+                       the wheel, not A's editable install. From B502's G4
+                       to RIB502, import cli and the nous command failed on
+                       A outside the tree. An arc that adds a top-level
+                       module renews A's editable install in the same arc
+                       and reads import cli as aetherlang outside the tree
+                       after its G4.
