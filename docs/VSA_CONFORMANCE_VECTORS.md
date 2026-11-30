@@ -31,8 +31,14 @@ recomputes binding, surface, assumption discharge and bound transfer from
 
 v1 and v2 are frozen. Their verifiers read no arguments: a key passed to
 them is ignored (measured 2026-10-29: `--expect-signer AAAA` exits 0 on
-both), so they PASS under any signer of their bytes. Use v3 where the
-signer matters.
+both), so they PASS under any signer of their bytes. v3's verifier refuses a
+signer other than the key passed to it, which matters only when that key
+comes from somewhere other than the files it checks: with the key from v3's
+own `index.json`, a party that controls this site can replace the bundle, the
+verifier and the key together and still PASS (measured 2026-11-30). For a key
+from outside this site, read v3's `index.json` from the repository at a
+commit you trust.
+<!-- __s505_vectors_v3_key_v1__ -->
 
 <!-- __nt_w_docs_v2_v1__ -->
 ## v2, and why v1 is frozen

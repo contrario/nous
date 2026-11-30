@@ -117,13 +117,47 @@ re-derived` (the sdist is the second subject; fetch it too with
 
 | exit | meaning |
 |------|---------|
-| `0` | PASS: operator signature authentic, verifier identity and policy match the pinned ones, and at least one named subject re-derived from local bytes |
+| `0` | PASS: the signature verifies against the key the served verifier carries, verifier identity and policy match the pinned ones, and at least one named subject re-derived from local bytes |
 | `1` | FAIL: signature invalid, wrong verifier identity, wrong policy, a locally-present subject digest mismatched, or the recorded `verificationResult` is not `PASSED` |
 | `2` | environment/incomplete: `cryptography` missing, no VSA present, or zero named subjects present to re-derive |
 
 The verifier reads `build-vsa.intoto.json` by that exact name, from its own
 directory or from a directory passed as `argv[1]`. The bundle ships that name.
 Do not rename it.
+
+The key a bare run checks the signature against is the one written into the
+`verify_build_vsa_offline.py` you fetched from this site, beside the VSA it
+checks. A party that controls the site can replace the VSA and that key
+together, and a bare run then passes for bytes the operator never endorsed
+(measured 2026-11-30 on a substituted copy of the 11.0.0 directory). Compare
+the served key with the one in the wheel you fetched from PyPI in 1.2:
+
+    python3 -I - "nous_lang-$V-py3-none-any.whl" verify_build_vsa_offline.py <<'EOF'
+    import sys, zipfile
+    def pin(text, name):
+        for line in text.splitlines():
+            if line.startswith(name + ' = "'):
+                return line.split('"')[1]
+        return ""
+    try:
+        w = zipfile.ZipFile(sys.argv[1]).read("cli_verify_release.py").decode()
+    except (OSError, KeyError, zipfile.BadZipFile) as exc:
+        sys.exit("PIN_UNREAD " + str(exc))
+    a = pin(w, "NOUS_RELEASE_PINNED_PUBKEY_B64")
+    b = pin(open(sys.argv[2], encoding="utf-8").read(), "_PINNED_RELEASE_PUBKEY_B64")
+    print("WHEEL  " + a)
+    print("SERVED " + b)
+    print("PIN_EQUAL" if a and a == b else "PIN_DIFFER")
+    sys.exit(0 if a and a == b else 1)
+    EOF
+
+Expect `PIN_EQUAL`, exit `0`. `PIN_DIFFER` or `PIN_UNREAD` exits `1`: stop.
+The wheel carries the key in `cli_verify_release.py` from 5.62.0 on; the trees
+of 5.60.1 and 5.61.0 have no such module, and for them the federation
+attestations of Section 6 are the only root outside this site. The Rekor leg
+(1.5) checks the signature against the key in the installed `nous-lang`, not
+the served one.
+<!-- __s505_guide_1_3_pin_v1__ -->
 
 ### 1.4 Boundary
 
@@ -230,6 +264,15 @@ PASS without the VSA signer's key: run it as
 `python3 -I verify_vsa_offline.py --expect-signer <vectorKeys.vsaPubkeyB64>`
 with the key from v3's `index.json`; exit codes 0 PASS, 1 INTEGRITY,
 2 ENVIRONMENT, 3 OUTSIDE, the last line naming the class.
+
+That key is served beside the files it checks and identifies no party. A
+party that controls this site can replace the bundle, its verifier and its
+`index.json` together, and the run still passes with stdout byte-identical to
+`expected_stdout.txt` (measured 2026-11-30). With the key from v3's own
+`index.json`, a PASS evidences that the vector's files and its verifier agree;
+it names no signer. For a key from outside this site, read v3's `index.json`
+from the repository at a commit you trust.
+<!-- __s505_guide_3_key_v1__ -->
 
 This is the only published class whose verifier re-proves anything: the cost-cap
 and coverage Farkas certificates are re-checked offline by exact rational
