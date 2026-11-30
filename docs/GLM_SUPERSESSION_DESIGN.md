@@ -35108,3 +35108,189 @@ document itself.
                        module renews A's editable install in the same arc
                        and reads import cli as aetherlang outside the tree
                        after its G4.
+
+  - S508 the number the operator gave the ledger entry the seat S505 owed,
+    written by the seat S507: D506's landing; M505 and M505b; F505; S505's
+    closing RULE 0 and C2F; the slips; S505's seal; the seat S507's
+    opening; the numbers 507 and 508 counted; and the codes FG-S505-A
+    and FG-S505-B
+
+    R24 GOVERNS EVERY VALUE BELOW. THIS ENTRY WAS WRITTEN BY THE SEAT S507,
+    DURING ITS SESSION, with the labels of D450 to D506: READ IN THE SEAT'S
+    CONTAINER, ON A, ON B, OPERATOR, TESTIMONY, DERIVED and MEASURED. Times
+    are UTC, on 11-28 to 11-30 of 2026; an operator's time is the time his
+    message was sent, a value ON A or ON B carries the clock its command
+    printed. Each value was asserted by the script that built this entry,
+    from the seat's running log, from S505's sealed log and handoff, or
+    from files by digest. Each paste is a file kept from the chat, named by
+    its digest. What D506 records is not repeated here. Each rehearsal,
+    control, probe, count, suite and readback below evidences; nothing here
+    is a Z3 or Farkas result. Each write on A or GitHub had its own pame;
+    nothing was written on B. The container restarted at most operator
+    messages; the log records the uptime and the pins read after each
+    restart.
+
+    D508-1  WHAT S505'S HANDOFF OWED: D506 LANDED, 11-29 TO 11-30.
+            TESTIMONY, from S505's sealed log and handoff. N186 at
+            02:18:27Z on 11-29: GitHub main 2263408c, nothing moved in the
+            pause (d506/n186_out.txt bd9fdae4). L1 1f0d1f9b, one parent
+            2263408c, the document's blob 1bd67bfe, the message 3e6499b7
+            (d506/l1_commit_out.txt ecf3e020). G1b at 02:22:43Z, the branch
+            s506-d506 absent before (d506/g1b_out.txt fc54741d). C56A on A
+            (ona/c56a_check_022400.txt b6e5ae21): the three names absent
+            before the upload; C56 (ona/c56_check_022500.txt c38080cc):
+            FOUND_COUNT 1, both tools OK, RC 0. G2 on A from 23:55:33Z on
+            11-29 (ona/g2_d506_run_235533.txt 490e96f7): 19 rows held
+            (d506/rec_g2_out.txt 04eb331e), 5666 passed 13 skipped at both,
+            OUTCOME_DIFF 0, lint 414 files 0 violations. G3
+            (d506/g3_out.txt 92ff2e37): GitHub main 1f0d1f9b. G4 on A at
+            00:10:43Z on 11-30 (ona/g4_d506_run_001043.txt e2c8e8a6): HEAD
+            2263408c to 1f0d1f9b, FFLIVE_GREEN, 12 rows held
+            (d506/rec_g4_out.txt b32b098b). The readback (N191,
+            d506/readback_out.txt 26956e32): main and s506-d506 1f0d1f9b,
+            224 refs.
+
+    D508-2  WHAT S505'S HANDOFF OWED: M505, THE V3 VECTOR'S SIGNER KEY,
+            11-30. TESTIMONY. Read in the tree at 1f0d1f9b, no network:
+            docs/VERIFYING_A_RELEASE.md section 3 and
+            docs/VSA_CONFORMANCE_VECTORS.md take --expect-signer from v3's
+            own unsigned index.json; v3's verifier refuses unless that key
+            equals its inline key, and its registry branch is off.
+            m505/M505_PREDICTIONS.txt 97e3cc23 hashed before the probe.
+            MEASURED by m505/probe_m505.py 54fb1863 (m505/probe_out.txt
+            46494eb3): CASES 7 OK 7. A v3 directory re-signed by a new key,
+            that key written into index.json and the verifier's inline pin,
+            the sidecars recomputed, passed the guide's step with stdout
+            byte-equal to expected_stdout.txt; the real key or the real
+            verifier, got from outside the directory, refused it. The check
+            binds the signer to the directory that names it, not to a
+            party.
+
+    D508-3  WHAT S505'S HANDOFF OWED: M505B, THE RELEASE-VSA PATH, 11-30.
+            TESTIMONY. m505/M505B_PREDICTIONS.txt 1f81c1f9 hashed before
+            the probe and N192; N192 the 11.0.0 wheel from PyPI, 962949 B,
+            sha256 d18bd2d5, the VSA's subject. The guide's 1.3, run bare,
+            trusts the key inline in the served verifier and names
+            release-verifier-key.json 0 times. MEASURED by
+            m505/probe_m505b.py 65343a3d (m505/probe_b_out.txt ca6b4b71):
+            CASES 6 OK 6. A forgery made from the website alone (the wheel
+            digest moved to a stand-in's, the VSA re-signed by a new key
+            placed in the served verifier's pin, the sidecars recomputed)
+            gave VERDICT: PASS bare; ROOT 1 of nous build-attest-verify
+            (1.5; the pin NOUS_RELEASE_PINNED_PUBKEY_B64 in the PyPI
+            package) refused it. Over the 41 served release-VSA dirs, 39
+            served pins equal the package's constant from 5.62.0 on; 5.60.1
+            and 5.61.0 carry no pin in any module (the tree at each tag
+            read as the wheel's source, DERIVED).
+
+    D508-4  WHAT S505'S HANDOFF OWED: F505, THE DOCS FIX, LANDED, 11-30.
+            TESTIMONY. f505/F505_PREDICTIONS.txt e1d37b3b hashed before the
+            patch tool. The patch tool f505/patch_f505.py dada2ce9: APPLY,
+            SKIP and REFUSE fixtures on copies, REFUSE with zero writes. C3
+            in the container: 4 failed, 213 passed at both the parent and
+            the patch (f505/c3_base.txt bb520b00, f505/c3_patch.txt
+            ae11916b), OUTCOME_DIFF 0, where none was predicted; attributed
+            to the container, the same at both: z3 absent from its venv, an
+            export not a repository. f505/F505_LANDING_PREDICTIONS.txt
+            663f5155 hashed before the tools. L0 (f505/fx_f505_out.txt
+            3d8dc63e): CASES 25 OK 25, MUTANTS 18 KILLED 18. L1 70321722,
+            one parent 1f0d1f9b, the two docs at blobs 6e13ff46 and
+            459ce3f2, the message 51a6f8d0 (f505/l1_commit_out.txt
+            f2fa2c62). G1b (f505/g1b_out.txt 369d7e8d): the branch
+            s505-f505 absent before. C57A on A (f505/ona/C57A_paste.txt
+            d30b1294): the three names absent; C57 (f505/ona/C57_paste.txt
+            848ac324): FOUND_COUNT 1, both tools OK, RC 0. G2 on A at
+            08:29:24Z (f505/ona/G2_paste.txt 990286e5): 5666 passed 13
+            skipped at both, OUTCOME_DIFF 0, lint 414 files 0 violations.
+            G3 (f505/g3_out.txt 94b2d28a): GitHub main 70321722. G4 on A at
+            08:43:35Z (f505/ona/G4_paste.txt 6bc9a3ab): HEAD 1f0d1f9b to
+            70321722, FFLIVE_RC 0. The readback (N199,
+            f505/readback_out.txt f4913bee): main and s505-f505 70321722,
+            225 refs. Docs only: the guide's 1.3 now says a bare PASS
+            checks the signature against the key the served verifier
+            carries and gives a pin check (f505/pincheck.sh e66ad0da)
+            comparing that key with the one in the PyPI wheel: PIN_EQUAL on
+            the real 11.0.0 dir, PIN_DIFFER on M505b's forgery, PIN_UNREAD
+            on a wheel without the module; its section 3 and
+            VSA_CONFORMANCE_VECTORS.md say what v3's key binds. The served
+            verifiers still pass a site-only substitution when run bare;
+            the pin check compares two channels and establishes no
+            identity.
+
+    D508-5  WHAT S505'S HANDOFF OWED: THE CLOSING RULE 0 AND C2F, 11-30.
+            TESTIMONY. r1/R1C_PREDICTIONS.txt fb61c303 hashed before the
+            reconciler. From 08:47:27Z (ona/r1_close_c2_084727_lf.txt
+            7cb1f2a6): 20 of 20 held (r1/rec_close_out.txt 531179c4); HEAD
+            and ORIGIN 70321722; the suite 5666 passed, 13 skipped; lint
+            445 files 0 violations; A's MainPID 1715116 and B's 923735. C2F
+            (ona/r1_c2f_085300.txt 68dabd88): A's failed units
+            baseline-dsh-check.service only, not NOUS's; B 0.
+
+    D508-6  WHAT S505'S HANDOFF OWED: THE SLIPS. READ in S505's log. At
+            10:54Z on 11-28 a log line's pins digests were copied, not
+            printed, corrected at 10:54:26Z; D506's G3 ran first without
+            its commit argument, refused at the argument check, RC 2,
+            nothing done; a commit id typed in a log line and G4D506's
+            digest typed to the operator, each corrected by a computed
+            line; probe_m505b's first run stopped at its own assertion
+            before any case and was edited with its marker; a log line and
+            the probe's rerun sent in one batch (FG-S500-C's order,
+            container only); F505.diff named to the operator before it
+            existed (FG-S505-B); log lines refused for length, each
+            rewrapped before its act; four lines naming a restart the
+            uptimes do not show, corrected at 08:53:46Z and 08:58:26Z.
+
+    D508-7  S505'S SEAL, CHECKED AT THIS SEAT'S OPENING, 11-30. The five
+            uploads found by digest under renamed names, each once
+            (scr/findsha507.py 2d47f3b8), a negative found none; the sums
+            file 63ceca95 byte-equal to the kickoff's other four rows; the
+            evidence archive 531 regular files, no links, no absolute or
+            parent paths (k/tar_list.txt 14d56d41); EV_SHA256SUMS.txt 530
+            lines, each held; the handoff against the evidence
+            (tools/handoff_vs_ev3.py 27fda744): NAMED 530 OK 530 BAD 0
+            EV_NOT_NAMED 0, its negatives BAD 1 and a marker absent, rc 2.
+
+    D508-8  THE SEAT S507 OPENED, 11-30. OPERATOR, 09:06Z: 507, the seat's
+            number; 09:11Z: no other lane holds the tree or the hosts. The
+            C1 rehearsal in the container: S505's kit byte for byte its
+            sealed output (k/old_reh_out.txt f44bf562); this seat's kit 7
+            of 7 (c1/reh_out.txt 708d37d9), its predictions
+            c1/C1N_PREDICTIONS.txt b014eb1e hashed before it. ON A, C1 at
+            about 09:16Z (ona/c1_check_091600.txt 1fa6f58c): S505's sums
+            found once, rule0_owner2.sh OK, RC 0; 6 rows held
+            (c1/rec_c1_real_out.txt 1fec131a). RULE 0 from 09:23:12Z
+            (ona/r0_run_092312_lf.txt 771e9c99), its predictions
+            r0/R0_PREDICTIONS.txt 80120d26: 20 rows held, 0 differ
+            (r0/rec_open_out.txt acd8ada9); the suite on A 5666 passed 13
+            skipped; A's MainPID 1715116 and B's 923735, as at S505's
+            close. C2F at about 09:29Z (ona/r0_c2f_092900.txt 68dabd88):
+            byte for byte S505's closing C2F; 5 rows held
+            (r0/rec_c2f_out.txt bec8d9a1).
+
+    D508-9  THE NUMBERS 507 AND 508 COUNTED, 11-30. OPERATOR, 09:29Z: 508,
+            this entry. NUM505's instrument with 507 and 508 put first
+            (numbers/ns_count507.py 583e49d9), on a mirror of GitHub at
+            main 70321722, 225 refs (N208; N209 moved nothing): detached,
+            09:35:07Z to 09:48:18Z, rc 0; 61 rows, 57 held, 0 differ, 4
+            read; for 507 sum 0 over 18 cells, outside [0, 0, 0]; for 508
+            sum 0 over 18 cells, outside [0, 0, 0]; VERDICT 507 FREE and
+            VERDICT 508 FREE (numbers/rec507_out.txt 162b82cf); the
+            controls P-OUT7, P-OUT8, P-K1 and P-TREE each as named,
+            controls bad 0 (numbers/ctl_num507_out.txt 3686ac8d);
+            numbers/NUM507_RESULTS.txt 6f5f1b80.
+
+    FINDINGS
+
+            FG-S505-A  A KEY TAKEN FROM THE DIRECTORY IT VERIFIES (M505,
+                       M505b). A check whose key and checked bytes come
+                       from one channel binds the signer to that channel,
+                       not to a party: a substitution of both passes. Only
+                       a key from a second channel refuses it (the PyPI
+                       wheel's pin, 1.5's ROOT 1, the real v3 key or
+                       verifier). The docs say so since F505; the code is
+                       unchanged.
+
+            FG-S505-B  A FILE NAMED TO THE OPERATOR BEFORE IT EXISTS
+                       (F505.diff, 08:16Z on 11-30). A file is named in a
+                       message only after the command that makes it has
+                       printed its digest (FG-S502-A's form for files).
