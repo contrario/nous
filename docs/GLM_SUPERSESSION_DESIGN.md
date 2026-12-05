@@ -35294,3 +35294,255 @@ document itself.
                        (F505.diff, 08:16Z on 11-30). A file is named in a
                        message only after the command that makes it has
                        printed its digest (FG-S502-A's form for files).
+
+  - S509 the number the operator gave this seat, whose entry records the
+    audit of nous-langchain made on 11-30 outside the seat protocol, its kit
+    checked by digest, the measured part of each of its findings F1 to F20
+    run again as a probe in the seat's container, the kit's own defects, and
+    the codes FG-S509-A to FG-S509-G
+
+    R24 GOVERNS EVERY VALUE BELOW. THIS ENTRY WAS WRITTEN BY THE SEAT S509,
+    DURING ITS SESSION, with the labels D506 uses: READ IN THE SEAT'S
+    CONTAINER, OPERATOR, INHERITED and DERIVED. INHERITED here means a value
+    of the audit's kit, checked by digest and not measured again. Times are
+    UTC, on 11-30 of 2026 unless they say 12-05; an operator's time is the
+    time his message was sent. Each value was printed by a command of this
+    seat or read from a file by digest. The files are in the seat's evidence
+    kit, S509_EV.tar f4540fbf, whose EV_SHA256SUMS.txt b07d7ce1 lists 64
+    files, the 63 of its first build 1bc3f19e unchanged and the count of
+    12-05; below they are named by their path in that kit and their digest.
+    Each probe, control, count and readback below evidences; nothing here is
+    a Z3 or Farkas result. Nothing ran on A or on B, and nothing was written
+    to them, to GitHub or to the project.
+
+    D509-1  THE AUDIT, AND HOW IT WAS MADE. OPERATOR, 09:27Z: the audit of
+            nous-langchain of 11-30 was made outside the seat protocol, in a
+            container only, with no RULE 0, no hashed predictions and
+            nothing on A, and each of its findings is a prior until a probe
+            of this seat prints it. INHERITED, AUDIT.md bbf442ee: twenty
+            findings, F1 to F5 S1, F6 to F13 S2, F14 to F20 S3; candidate
+            fixes it calls a reference, not a landing; a reviewer of the
+            same model family as the package's authors. READ IN THE SEAT'S
+            CONTAINER at about 09:27Z: nlc_audit_kit.tar b757be92 and
+            AUDIT.md bbf442ee equal to the operator's pins;
+            AUDIT_SHA256SUMS.txt 42514f44, 41 entries, each held; a one-byte
+            mutation of a copy failed; 42 regular files, no link, no
+            absolute or parent path; the kit's AUDIT.md byte-equal to the
+            upload (logs/uploads_sha256.txt ed8229cb). AUDIT.md was in the
+            seat's context before its digest was checked (FG-S509-A).
+            OPERATOR, 09:28Z: no lane holds the tree or the hosts.
+
+    D509-2  THE OBJECT. The kit holds no pkg/ (FG-S509-B);
+            out/upload_sha256.txt pins six files: README.md b6db0f01,
+            pyproject.toml b0293f48, serialize.py 785eaf5e, record.py
+            488662c8, emit.py 1aaa43e0 and nlc_seal.py e352874f. READ IN THE
+            SEAT'S CONTAINER: the project holds serialize.py 785eaf5e under
+            claude/lc_g1/ and none of the other five;
+            out/candidate_fix_record.diff and out/candidate_fix_emit.diff,
+            reversed on patched/src, gave record.py and emit.py equal to
+            their pins. OPERATOR, 09:31Z: the six, uploaded; each equal to
+            its pin, and the three .py files byte-equal to the recovered
+            ones. The kit's pkg/ holds them, with an empty __init__.py
+            e3b0c442.
+
+    D509-3  THE VENVS. Network named first: pypi.org and
+            files.pythonhosted.org. READ IN THE SEAT'S CONTAINER, 09:32:24Z
+            to 09:32:58Z, Python 3.13.18, wheels downloaded and hashed, then
+            installed with no index. v11, 73 wheels
+            (logs/wheelhouse_v11.sha256 ec884cca): nous-lang 11.0.0,
+            langgraph 1.2.24, langgraph-prebuilt 1.1.3, langchain-core
+            1.8.5, langchain 1.5.2, langchain-openai 1.8.5,
+            langchain-anthropic 1.7.13, langchain-google-genai 4.5.3,
+            langchain-aws 1.10.0, z3-solver 4.16.0.0 (logs/freeze_v11.txt
+            b59913eb). v603, 45 wheels (5fea639d): nous-lang 6.0.3,
+            langgraph 1.2.16, langgraph-prebuilt 1.1.3, langchain-core 1.8.5
+            (logs/freeze_v603.txt de0edfb2). A dry run of pip install
+            .[record] in a fresh venv resolved nous-lang 11.0.0, langgraph
+            1.2.24, langgraph-prebuilt 1.1.3 and langchain-core 1.8.5, as
+            AUDIT.md s.0 states (logs/resolve_record.json b3be6bba).
+
+    D509-4  PINNED FIRST. The kit's probes and helpers were read whole
+            before any ran. Eight probes were written by this seat: for the
+            four outputs the kit holds without a script, for the lines of
+            two outputs no kit script prints, for the release census of F2,
+            and for F12, F19 and F20, which had none. PREDICTIONS.txt
+            ed6d724a, 146 lines, with the scorer, the run script and the
+            eight probes in PRED_SHA256SUMS.txt d8de314a, hashed at
+            09:40:19Z, before any probe ran, and made read-only. The lines
+            for the kit's probes were taken from the kit's outputs, read
+            before; those for the seat's probes were the seat's own. The
+            scorer missed 146 of 146 on an empty directory
+            (logs/score_empty.txt 4a453463) and, on the kit's own outputs,
+            held every line of the kit's probes but their exit lines
+            (logs/score_priors.txt cb80de38); that checks the patterns
+            against text already read, not the run.
+
+    D509-5  THE RUN. 09:40:27Z to 09:41:25Z, the pins checked first
+            (FG-S509-E), the kit copied, never run in place, and run against
+            pkg/: 22 runs, each exit 0; 145 of the 146 lines held
+            (logs/score_run.txt d8306867); the miss is FG-S509-D. Network:
+            S09M and S19 only, to PyPI; the provider mock listened on
+            127.0.0.1.
+
+    D509-6  THE S1 FINDINGS, AS MEASURED HERE. F1 (outputs/P02.txt
+            687a5258): tools run by a hand-written node, declared events [],
+            the call of delete_all recorded, conformance ok=True with no
+            error; the control, create_agent, lists both tools. F2
+            (P09_V603.txt b4255e98, P09_V11.txt f13ee3c8, S09M.txt
+            aa763fed): the same graph and call give ok=True under 6.0.3 and
+            ConformancePreconditionError under 11.0.0; of the six releases
+            PyPI lists from 6.0.3 to 11.0.0, the marker
+            __s414_tool_surface_v1__ counts 0 in 6.0.3 and 8 in each of
+            7.0.0, 8.0.0, 9.0.0, 10.0.0 and 11.0.0, in conformance.py and
+            smt_emit.py. F3 (P04.txt 633cf4e8, S04B.txt 32463c8e, P04C.txt
+            0f49297f): through the real adapters, Anthropic with its TTL
+            breakdown, Bedrock Converse with cacheDetails of 5m or 1h, and
+            OpenAI at priority or flex each record 3050 in and 300 out with
+            no refusal, where the same write without the breakdown or at the
+            default tier refuses 67; recorded 0.00455 against 0.0053 and
+            0.00755 at the multipliers 1.25 and 2 the probe takes from the
+            audit's research. F4 (P03.txt d6dff9bc, S03B.txt 9584ea53): an
+            agent called from a tool has its call recorded on the outer
+            soul, model, tick 1, 3000 in and 700 out, conformance ok=True;
+            langgraph_checkpoint_ns holds a pipe on that call alone. F5
+            (P01.txt 8ca39ae4): six of thirteen real model ids and 2709 of
+            4000 generated names read back by core as another name,
+            gpt-4o-2024-08-06 as gpt-4o-2024-8-6 among them, and the cost
+            cap 123456789012.123456789012 as 123456789012.12346.
+
+    D509-7  THE S2 FINDINGS, AS MEASURED HERE. F6 (P04.txt): retries inside
+            the provider SDK, HTTP attempts 2, 2, 3 and 2, one llm_call
+            recorded each time; ChatOpenAI's client retries twice by
+            default, and so does ChatAnthropic. F7 (P08.txt ec8519ea,
+            S08X.txt 8c3b6dba): the README flow on 11.0.0 verifies an honest
+            sealed trace and a forged one re-sealed by nlc_seal, each PASS,
+            exit 0; pinned to the operator's manifest key the honest trace
+            fails, exit 1; certify gives PASS, exit 0, on both, each
+            certificate carrying one key, the manifest's, and the seal's key
+            is not that key. F8 (P14.txt 6c9b8ff8): a tool retried by
+            ToolRetryMiddleware or by a RetryPolicy on a ToolNode, two
+            executions, refuses the run with 69. F9 (P04C.txt): priority and
+            flex recorded at standard rates. F10 (P11.txt f8e3fa67): five of
+            ten model names the adapters report do not resolve in core's
+            shipped table and mark 65. F11 (S07.txt 0597e89f): nous-lang
+            11.0.0 lists 146 top-level modules; an application directory
+            holding its own pricing.py makes the recorder's import fail with
+            ImportError, and the control imports. F12 (S20_V11.txt 5a835d02,
+            S13.txt 4fe0168d): record.py writes the tool_cost literal "0";
+            langchain_core's Embeddings names no callback. F13 (P04.txt):
+            streaming through a base_url not the default sends no
+            stream_options, stream_usage None, and refuses 66; with
+            stream_usage=True it records. The README's served-model sentence
+            held (P15.txt 7782ac5a).
+
+    D509-8  THE S3 FINDINGS, AS MEASURED HERE. F14 (P10.txt 0ce0f95c): the
+            emit command exits 1 with a traceback on deep nesting, a missing
+            input, an input that is a directory, a missing output directory
+            and an output that is a directory, and writes nothing. F15
+            (P10.txt): equal paths leave the .nous and no JSON; a failed
+            .nous write deletes the previous JSON. F16 (P10.txt, S08X.txt):
+            any source_sha256 is accepted; the manifest's equals the sha256
+            of X.nous and of emit_bytes of decl.json. F17 (P12.txt
+            1236625b): deepseek-r1, 1000 in and 3000 out, core's realized
+            total 0.03355 against 0.00715 at list rates, 4.69 times, and
+            discharge fails on 3000 above 1000. F18 (S13.txt): two identical
+            calls through an InMemoryCache, one provider call, two llm_calls
+            of 1000 and 200. F19 (S19.txt 4bcbf2c9): setuptools 84.2.1
+            builds the package and warns that project.license as a TOML
+            table is deprecated, with the date 2027-Feb-18. F20
+            (S20_V11.txt, S20_V603.txt 63e22fda): ToolNode's file belongs to
+            langgraph-prebuilt 1.1.3, and serialize's version check does not
+            name it; langgraph 1.2.16 requires prebuilt >=1.1.0,<1.2.0 and
+            1.2.24 requires >=1.1.3,<1.2.0.
+
+    D509-9  WHAT THE RE-RUN DID NOT MEASURE. These stay the audit's priors:
+            the provider prices and multipliers of F3, F9 and F12 and the
+            timeout semantics of F6, which it calls RESEARCH; the API
+            spellings and the snapshot shutdown date of F10; whether
+            create_agent hands dict tools to the provider (F12) and whether
+            the adapters count reasoning in output_tokens (F17), which it
+            calls READ; the 27 names F11 calls generic; and the candidate
+            fixes in patched/src, which no probe of this seat ran.
+
+    D509-10 THE NUMBER. OPERATOR, 10:11Z: 509. READ IN THE SEAT'S CONTAINER
+            at 10:13:37Z, on a clone of github.com/contrario/nous made at
+            10:12:05Z, network named first, HEAD and origin/main 70321722,
+            226 refs (logs/ns509.txt 15514b95): S509, D509, FG-S509, S510,
+            D510 and FG-S510 counted 0 in the tracked tree and in every
+            commit message on every ref, and the controls S506 and D506
+            counted 1 and 8 in the tree. That is a count on a clone, not
+            NUM505's instrument on a mirror. The document at that HEAD:
+            bd6acb6b, 2198713 bytes, 35110 lines, blob 1bd67bfe. READ IN THE
+            SEAT'S CONTAINER on 12-05 at 00:21:14Z, the clone fetched,
+            network named first: origin/main 30e66b8a, one commit above
+            70321722, D508 (FG-S509-G). The count again at 00:21:52Z on
+            12-05, 227 refs (logs/ns509_1205.txt 4d14c472): the six tokens 0
+            in the tree and in every commit message, the controls S508 and
+            D508 1 and 9 in the tree. The document at 30e66b8a: d52a4109,
+            2210589 bytes, 35296 lines, blob 6a795776; the entry before this
+            one is S508's.
+
+    D509-11 WHAT THIS SEAT WROTE. Nothing to A, to B, to GitHub or to the
+            project, whose knowledge store read 1996714 of 2000000 bytes
+            (FG-S509-F); its files, this entry's among them, reach the
+            operator as files. Network: PyPI at 09:32Z and 09:41Z, the clone
+            at 10:12Z and its fetch on 12-05 at 00:21Z, each named first; no
+            web search.
+
+    D509-12 WHAT STAYS OPEN. In order: this entry, by the landing the
+            operator rules; the gate: pyproject's floor to nous-lang>=7.0.0
+            and record.py's fixes for F1, F3, F4, F8 and F9, kill criteria
+            red first from these probes, mutants, landed in
+            contrario/nous-langchain by a pinned tool; then the license
+            table of F19, and AUDIT.md s.7 items 3 to 7: emit, serialize,
+            the README text, core's own gates for F5, F11 and F17, and Gate
+            3.10's reconciliation leg. patched/src stays a reference, not a
+            payload.
+
+    FINDINGS
+
+            FG-S509-A  WORLD. AN ATTACHED FILE IS READ BEFORE ITS DIGEST IS
+                       CHECKED. The chat puts the text of an uploaded text
+                       file into the seat's context with the upload.
+                       AUDIT.md, and later the six package files, were there
+                       before the seat's first command hashed them. The
+                       digests matched; the order the kickoff asked for did
+                       not hold.
+
+            FG-S509-B  WORLD. THE AUDIT KIT DOES NOT CARRY WHAT IT RAN ON.
+                       It holds no pkg/, and its probes read ../pkg/src and
+                       ../pkg/tools by fixed paths. Recovered here by
+                       reversing the kit's own candidate diffs, each file
+                       equal to the audit's pin.
+
+            FG-S509-C  WORLD. FOUR OUTPUTS WITHOUT A SCRIPT, TWO WITH LINES
+                       NO SCRIPT PRINTS. out/p03b_metadata.txt,
+                       p04b_bedrock.txt, p07_shadow.txt and
+                       p13_cache_embeddings.txt have no probe in the kit;
+                       out/p08_flow.txt ends with a certify leg and
+                       out/p10_io_contracts.txt with two source_sha256 lines
+                       that p08_flow.py and p10_io_contracts.py do not
+                       print. F7's certify claim and F16's equalities rested
+                       on them. AUDIT.md s.9 names probes p01 to p15.
+
+            FG-S509-D  SEAT. A PREDICTION MISSED. langgraph 1.2.24 requires
+                       langgraph-prebuilt >=1.1.3; the seat predicted
+                       >=1.1.0 for both versions, on a line it had marked
+                       UNCERTAIN.
+
+            FG-S509-E  SEAT. A PIN CHECK RAN FROM THE WRONG DIRECTORY. At
+                       09:40Z the first sha256sum -c ran outside seat/ and
+                       printed FAILED open for each name; the second, in
+                       seat/, held every pin before the run started.
+
+            FG-S509-F  WORLD. THE PROJECT'S KNOWLEDGE STORE IS FULL: 1996714
+                       of 2000000 bytes at 10:11Z. A seat's kit no longer
+                       fits there.
+
+            FG-S509-G  WORLD. THE LEDGER MOVED UNDER THE SEAT. D508, its
+                       commit dated 10:10:43Z on 11-30, was absent from the
+                       seat's clone made at 10:12:05Z and present on
+                       origin/main at the fetch of 00:21:14Z on 12-05. The
+                       operator's answer of 09:28Z, that no lane held the
+                       tree, was a prior by then. This entry's count and
+                       pins were remade on 30e66b8a.
