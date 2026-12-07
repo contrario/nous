@@ -264,3 +264,22 @@ container on an export of b7cff195 on 2026-11-26.
 - B502-6. The leg reads index.json, the verifier and the key record with
   a 1 MiB cap, regular files only, opened non-blocking: a FIFO or a
   directory under one of those names fails at once.
+- B510-1. Found after the build, before the 12.0.0 release (seat S510,
+  2026-12-07, measured offline on the tracked directories).
+  scripts/cold_audit.py's negative control moved the bundle's log_index
+  by one in a copy of the served directory and required only exit 1 with
+  CONVERGENCE: FAIL. With index.json in the copy, the INDEX leg fails it
+  by itself: with rekor_v2_offline.verify_inclusion made to accept any
+  proof, the 11.0.0 code passed the copy (the control fired), and the
+  12.0.0 candidate d29621d1 failed it on INDEX with the inclusion leg
+  PASS (the control stayed silent). Apart from the INDEX leg, a moved
+  index fails at the proof's range or size check, before the root
+  comparison, for 19 of the 41 tracked bundles (10.0.0 among them): with
+  the root comparison dropped, the control stayed silent there. Each
+  control copy must now print "[FAIL]  ROOT 2  rekor v2 Merkle
+  inclusion"; a second copy flips the low bit of the first proof hash and
+  must also name "inclusion root mismatch" in that leg's detail. Both
+  copies drop index.json, so that their verdict rests on ROOT 2 alone.
+  tests/test_s510_cold_audit_control.py runs the controls on the tracked
+  10.0.0 and 11.0.0 bytes, with each broken check and without.
+  <!-- __s510_ca_b510_1_v1__ -->

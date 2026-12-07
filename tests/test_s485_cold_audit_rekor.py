@@ -38,7 +38,9 @@ WHEEL_SHA = "4637f996a642fcd5c8e117bb27e0f68762dc2bb9290bb6a4c1d12fc8f1cf157c"
 SDIST_SHA = "70a544a5959413edb1e26382cfe06bbd8f694c3f5095387eef44b688f3ee64fd"
 BUNDLE = "nous_lang-" + V + ".rekor-v2-bundle.json"
 PASS_OUT = "  CONVERGENCE: PASS\n    log_index:              208592459\n"
-FAIL_OUT = "  CONVERGENCE: FAIL\n"
+FAIL_OUT = ("  [FAIL]  ROOT 2  rekor v2 Merkle inclusion\n"
+            "          rekor v2 verification failed: inclusion root mismatch\n"
+            "  CONVERGENCE: FAIL\n")  # __s510_ca_fail_out_v1__
 
 
 def _load():
@@ -66,7 +68,8 @@ def _files(into: Path, *, idx_payload: str | None = None, idx_wheel_sha: str = W
     vsa, psha = _vsa()
     (into / "build-vsa.intoto.json").write_bytes(vsa)
     (into / "build-vsa.intoto.json.sha256").write_bytes(_posix(vsa, "build-vsa.intoto.json"))
-    b = (json.dumps({"transparency_log_entry": {"log_index": 208592459}}) + "\n").encode()
+    b = (json.dumps({"transparency_log_entry": {  # __s510_ca_stub_bundle_v1__
+        "log_index": 208592459, "inclusion_proof": {"hashes": ["AAAA"]}}}) + "\n").encode()
     (into / BUNDLE).write_bytes(b)
     (into / (BUNDLE + ".sha256")).write_bytes(_posix(b, BUNDLE))
     (into / "verify_build_vsa_offline.py").write_bytes(b"# stub\n")
@@ -102,7 +105,7 @@ class _Runner:
             return self.tuf_rc, "", "tuf"
         if "build-attest-verify" in argv:
             bdir = argv[argv.index("--bundle-dir") + 1]
-            rc, out = self.neg if Path(bdir).name == "neg" else self.pos
+            rc, out = self.neg if Path(bdir).name.startswith("neg") else self.pos  # __s510_ca_stub_neg_v1__
             return rc, out, ""
         raise AssertionError("unexpected call " + repr(argv))
 

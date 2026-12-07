@@ -105,6 +105,15 @@ CLASSES: tuple[str, ...] = (
 # from nous-lang.org. These name the client and where it leaves the root.
 SIGSTORE_REQ = "sigstore==4.3.0"
 TUF_TARGETS_SUBDIR = "sigstore-python/tuf/https%3A%2F%2Ftuf-repo-cdn.sigstore.dev"
+# __s510_ca_inclusion_line_v1__ build-attest-verify prints the ROOT 2
+# inclusion leg as this line, its detail on the next (cli_verify_release,
+# since 948f762). It reads FAIL when verify_entry returns no verdict; the
+# two fields the negative controls change are checked only inside
+# rekor_v2_offline.verify_inclusion.
+INCLUSION_LEG = "ROOT 2  rekor v2 Merkle inclusion"
+_INCLUSION_LEG_RE = re.compile(r"(?m)^  \[([A-Z]+)\]  " + re.escape(INCLUSION_LEG)
+                               + r"\n {10}(.*)$")
+ROOT_MISMATCH = "inclusion root mismatch"
 
 _VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 _POSIX_SIDECAR_RE = re.compile(r"^([0-9a-f]{64})  (\S.*)$")
@@ -349,11 +358,73 @@ def audit_release_vsa(version: str, workdir: Path) -> str:
     return "wheel " + wheel_sha[:16] + "... bound; VERDICT: PASS"
 
 
+_TAMPER = {"log_index": "the bundle has no log_index to move",
+           "proof_hash": "the bundle has no inclusion-proof hash to flip"}
+
+
+def _negative_copy(rel: Path, neg: Path, bundle: str, tamper: str) -> None:
+    """__s510_ca_negative_copy_v1__ A copy of the served directory without
+    index.json, its bundle changed in one field. "log_index" moves the index
+    by one. "proof_hash" flips the low bit of the first byte of the first
+    inclusion-proof hash, which keeps the index, its range and the proof's
+    size as served. Under the check before S510 (exit 1 and CONVERGENCE:
+    FAIL alone), the INDEX leg failed such a copy by itself while index.json
+    was in it, and a broken inclusion check went unseen (B510-1); reading
+    the inclusion leg removes that. The copy still drops index.json, so that
+    its verdict rests on ROOT 2 alone."""
+    shutil.copytree(rel, neg)
+    nb: Path = neg / bundle
+    try:
+        doc = json.loads(nb.read_text(encoding="utf-8"))
+        tle = doc["transparency_log_entry"]
+        if tamper == "log_index":
+            tle["log_index"] = type(tle["log_index"])(int(tle["log_index"]) + 1)
+        else:
+            hs = tle["inclusion_proof"]["hashes"]
+            h = bytearray(base64.b64decode(hs[0], validate=True))
+            h[0] ^= 1
+            hs[0] = base64.b64encode(bytes(h)).decode("ascii")
+    except (ValueError, KeyError, TypeError, IndexError) as exc:
+        raise ColdAuditError(_TAMPER[tamper] + ": " + type(exc).__name__) from exc
+    nb.write_text(json.dumps(doc), encoding="utf-8")
+    (neg / "index.json").unlink()
+
+
+def _negative_control(name: str, tamper: str, nrc: int, nout: str, nerr: str) -> None:
+    """__s510_ca_negative_check_v1__ The copy must exit 1 with CONVERGENCE:
+    FAIL and the inclusion leg FAIL; the flipped hash must also be named as
+    a root mismatch in that leg's detail."""
+    m = _INCLUSION_LEG_RE.search(nout)
+    missing = []
+    if nrc != 1:
+        missing.append("exit 1 (it exited " + str(nrc) + ")")
+    if "CONVERGENCE: FAIL" not in nout:
+        missing.append("CONVERGENCE: FAIL")
+    if m is None or m.group(1) != "FAIL":
+        missing.append("[FAIL]  " + INCLUSION_LEG)
+    elif tamper == "proof_hash" and ROOT_MISMATCH not in m.group(2):
+        missing.append("'" + ROOT_MISMATCH + "' in the inclusion leg's detail")
+    if missing:
+        raise ColdAuditError(
+            "NEGATIVE CONTROL FAILED: the copy " + name + " (" + tamper + " changed) lacks "
+            + "; ".join(missing) + ". The PASS on the served bundle does not show the "
+            "inclusion proof was checked.\n--- the inclusion leg ---\n"
+            + (m.group(0) if m else "(the inclusion line not found)")
+            + "\n--- stdout ---\n" + nout[:1600] + "\n--- stderr ---\n" + nerr[-400:])
+
+
 def audit_release_vsa_rekor(version: str, workdir: Path) -> str:
     """Section 1.5: the Rekor v2 inclusion proof, the checkpoint and the RFC
     3161 timestamp, under the trust root Sigstore's TUF repository serves.
-    Then a NEGATIVE CONTROL: the same bundle with its log_index moved by one
-    must FAIL, or the PASS above did not check the proof."""
+    Then two NEGATIVE CONTROLS, copies of the directory without index.json:
+    in one the bundle's log_index is moved by one, in the other a bit of the
+    first inclusion-proof hash is flipped. Each must exit 1 with CONVERGENCE:
+    FAIL and the inclusion leg FAIL, the second naming the root mismatch, or
+    the PASS above did not check the proof. From 12.0.0 the INDEX leg by
+    itself fails a copy whose bundle changed while index.json is in it, and
+    a moved log_index can fail at the proof's range or size check before
+    the root comparison (19 of the 41 tracked bundles; S510).
+    __s510_ca_control_doc_v1__"""
     base: str = NOUS_BASE + "/release-vsa/" + version
     bundle: str = "nous_lang-" + version + ".rekor-v2-bundle.json"
     rel: Path = workdir / "rel"
@@ -398,26 +469,14 @@ def audit_release_vsa_rekor(version: str, workdir: Path) -> str:
     if "CONVERGENCE: PASS" not in out:
         raise ColdAuditError("build-attest-verify exited 0 but did not print CONVERGENCE: PASS")
     m = re.search(r"log_index:\s+(\d+)", out)
-    neg: Path = workdir / "neg"
-    shutil.copytree(rel, neg)
-    nb: Path = neg / bundle
-    try:
-        doc = json.loads(nb.read_text(encoding="utf-8"))
-        tle = doc["transparency_log_entry"]
-        tle["log_index"] = type(tle["log_index"])(int(tle["log_index"]) + 1)
-    except (ValueError, KeyError, TypeError) as exc:
-        raise ColdAuditError("the bundle has no log_index to move: " + type(exc).__name__) from exc
-    nb.write_text(json.dumps(doc), encoding="utf-8")
-    nrc, nout, _ = _run([nous, "build-attest-verify", "--bundle-dir", "neg", "--pins-dir", str(pins)],
-                        workdir, env)
-    if nrc != 1 or "CONVERGENCE: FAIL" not in nout:
-        raise ColdAuditError(
-            "NEGATIVE CONTROL FAILED: the bundle with its log_index moved by one exited "
-            + str(nrc) + " (expected 1 with CONVERGENCE: FAIL); the PASS on the served "
-            "bundle does not show the inclusion proof was checked"
-        )
+    for name, tamper in (("neg", "log_index"), ("neg_hash", "proof_hash")):
+        _negative_copy(rel, workdir / name, bundle, tamper)  # __s510_ca_negative_copies_v1__
+        nrc, nout, nerr = _run([nous, "build-attest-verify", "--bundle-dir", name,
+                                "--pins-dir", str(pins)], workdir, env)
+        _negative_control(name, tamper, nrc, nout, nerr)
     return ("CONVERGENCE: PASS, log_index " + (m.group(1) if m else "?")
-            + ", TUF root " + root_sha[:16] + "...; the moved copy FAILs")
+            + ", TUF root " + root_sha[:16] + "...; both tampered copies, without "
+            "index.json, FAIL at the inclusion leg")  # __s510_ca_detail_v1__
 
 
 def audit_provenance(workdir: Path) -> str:
