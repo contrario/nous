@@ -5,6 +5,131 @@
 ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
 
 
+## [12.0.0]  <!-- __s510_changelog_v12_0_0__ -->
+
+### Changed  <!-- __s510_changelog_changed_v1__ -->
+
+- `nous build-attest-verify` checks a release-VSA directory's
+  `index.json` when the directory has an entry of that name: the INDEX
+  leg, in the new module `release_index`. It builds the file again and
+  accepts it only when the bytes are equal, `emittedAt` aside. The
+  inputs are what ROOT 1, ROOT 2 and BINDING verified (the signed VSA
+  payload and its sha256, the Rekor v2 bundle and its RFC 3161 time, the
+  sha256 of the VSA bytes and of the bundle bytes they read); the
+  release version, read from the first VSA subject whose name begins
+  `nous_lang-X.Y.Z` (a version below 5.60.1 fails INDEX); the pinned
+  key; the key record `release-verifier-key.json` beside the VSA, which
+  must equal the canonical record of the pinned key byte for byte; the
+  sha256 of `verify_build_vsa_offline.py` beside it, which must be the
+  digest `release_index` holds for that version's era; the Rekor
+  boundary text it holds for that era; and fixed values (the index
+  schema name, the nous-lang.org and PyPI URL prefixes). `emittedAt` is
+  taken from the file: its form is checked, not its value (a time a
+  year later passes).
+- INDEX hashes the VSA read from `build-vsa.intoto.json` and the bundle
+  ROOT 2 read: `rekor-v2-bundle.json` when present, else the one
+  `nous_lang-*.rekor-v2-bundle.json` in the directory. It does not read
+  `nous_lang-<version>.build-vsa.intoto.json`, the version-named bundle
+  when `rekor-v2-bundle.json` is present, or any `.sha256` sidecar, and
+  it does not check that the bundle read carries the release's version
+  in its name: a PASS says nothing about them.
+- Where ROOT 1, ROOT 2 and BINDING pass, INDEX `[FAIL]` makes
+  `CONVERGENCE: FAIL` and exit 1. The comparison is byte for byte. On
+  the 11.0.0 release directory each of these exits 0 under 11.0.0 and 1
+  under 12.0.0: `vsaPayloadSha256` set to zeros in `index.json`; the
+  same JSON written compactly or with CRLF line endings; a trailing
+  newline on `release-verifier-key.json`; a `rekor-v2-bundle.json`
+  beside the version-named bundle holding that bundle's JSON with other
+  whitespace; `index.json` present without `release-verifier-key.json`
+  or without `verify_build_vsa_offline.py`; and an `index.json` that is
+  a directory, a FIFO, a dangling symbolic link, or larger than 1 MiB.
+  A symbolic link to a regular file is followed.
+- With no entry named `index.json` in the directory the leg is
+  `[ABSENT]`: the convergence and the exit code are as in 11.0.0.
+- The matrix prints the INDEX lines after the other legs: two for
+  `[ABSENT]`, three otherwise. In `--json` output, and in the dict
+  `verify_convergence()` returns, the top-level key `index_closure` is
+  always present (`status` `PASS`, `FAIL` or `ABSENT`, with `detail`,
+  `root` and `boundary`), and `legs` gains `index_closure` when
+  `index.json` is present, six legs where 11.0.0 had five. The schema
+  name is unchanged (`nous.build_attest_verify.v1`); the other keys and
+  the five other legs are as in 11.0.0.
+- `release_index` holds the verifier digest by era (from 5.60.1, 5.79.0
+  and 9.0.0) and the Rekor boundary text by era (from 5.60.1 and
+  5.79.0). A later release whose served verifier, Rekor boundary text
+  or `index.json` layout changes fails INDEX under a `nous-lang` from
+  12.0.0 on that is older than it.
+- The 11.0.0 guide fetches `index.json` and the verifier in its step 1.1
+  but not the key record, and installs `nous-lang` at the version it
+  verifies. Followed for 12.0.0, or run with `nous-lang` 12.0.0 over a
+  directory fetched that way, the check exits 1
+  (`release-verifier-key.json cannot be opened`).
+- On each of the 41 release-VSA directories tracked under `website/`
+  (5.60.1 to 11.0.0), 11.0.0 and 12.0.0 both report `CONVERGENCE:
+  PASS`, and the INDEX leg passes. Measured offline on the tracked
+  bytes, with the Sigstore trust root and TSA chain the 11.0.0 release
+  VSA was anchored under. On 2026-12-06,
+  `scripts/served_mirror_check.py` on the serving host found the
+  deployed files equal to the tracked ones.
+- `docs/VERIFYING_A_RELEASE.md`: 1.2 no longer takes the wheel's digest
+  from `index.json`; the verifier of 1.3 binds the wheel to the signed
+  VSA. 1.3's exit-0 row and a new paragraph say that a bare run checks
+  the signature against the key written into the served
+  `verify_build_vsa_offline.py`, and give a check that this key equals
+  the one in the PyPI wheel (from 5.62.0 on); a party that controls
+  the site can replace the VSA and that key together. 1.5 fetches
+  `release-verifier-key.json`, and its last paragraph describes the
+  INDEX leg. Section 3 and `docs/VSA_CONFORMANCE_VECTORS.md` say that
+  v3, run with the key from its own `index.json`, names no signer.
+  `docs/RELEASE_INDEX_CLOSURE_DESIGN.md` (new) records the INDEX leg's
+  design, decisions D502-1 to D502-9, and the build notes B502-1 to
+  B502-6 and B510-1.
+
+### Release process  <!-- __s510_changelog_release_v1__ -->
+
+- `scripts/release.py`'s wheel gate requires `release_index.py` in the
+  wheel.
+- `scripts/cold_audit.py`'s `release-vsa-rekor` class fetches
+  `verify_build_vsa_offline.py` and `release-verifier-key.json` with
+  `index.json`, so that a `nous-lang` carrying the INDEX leg can run on
+  the served directory.
+- Its negative control for the Rekor leg now makes two copies of the
+  served directory, both without `index.json`: one with the bundle's
+  `log_index` moved by one, one with the low bit of the first byte of
+  the first inclusion-proof hash flipped. Each must exit 1 with
+  `CONVERGENCE: FAIL` and print `[FAIL]  ROOT 2  rekor v2 Merkle
+  inclusion`; the second must name `inclusion root mismatch` in that
+  leg's detail. The control had required only exit 1 with
+  `CONVERGENCE: FAIL`. Measured offline: on the 11.0.0 directory, with
+  `index.json` in the copy, the INDEX leg failed it by itself, so an
+  inclusion check that accepted any proof went undetected; on 19 of the
+  41 tracked directories a moved index fails at the index range check
+  or the proof size check, before the root comparison, so a check
+  without that comparison went undetected too (B510-1).
+
+### Notes  <!-- __s510_changelog_why_major_v1__ -->
+
+- 12.0.0 is a major version because it refuses what 11.0.0 accepted:
+  where ROOT 1, ROOT 2 and BINDING pass, `nous build-attest-verify`
+  exits 1 on a release-VSA directory whose `index.json` is not byte for
+  byte the image of the verified inputs, or that has `index.json`
+  without the key record or the verifier beside it; 11.0.0 exited 0
+  there.
+- A script that keeps `index.json` in the directory it passes to
+  `build-attest-verify` must also fetch `release-verifier-key.json` and
+  `verify_build_vsa_offline.py`, keep them, `index.json`, the VSA and
+  the bundle byte for byte as served, and should verify release V with
+  `nous-lang` V or later. Without `index.json` the INDEX check does not
+  run. A consumer of `--json` or of `verify_convergence()` must accept
+  the `index_closure` entries.
+- Apart from `_version`, `cli_verify_release` and the new
+  `release_index`, no module in the wheel changed.
+- The INDEX leg EVIDENCES that `index.json` is the deterministic image
+  of the verified VSA payload, the verified Rekor bundle and time, the
+  pinned key and a known verifier; `emittedAt` is not evidenced. It
+  PROVES nothing.
+
+
 ## [11.0.0]  <!-- __s500_changelog_v11_0_0__ -->
 
 ### Changed  <!-- __s500_changelog_changed_v1__ -->
