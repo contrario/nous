@@ -35796,3 +35796,289 @@ document itself.
                        8b0be7fc, as the log had it. A digest goes to the
                        operator only from the output of the command that
                        computed it (FG-S505-B).
+
+  - S513 the number the operator gave the ledger entry of the seat S509,
+    written by the seat S512 from S509's seal: the landing of D509 and
+    NUM509; the slips of D509's tools; the nous-langchain arc from the
+    gate G509 to WR509, the history scans and K4.5; the public flip;
+    nous-langchain 0.1.0 on PyPI; the codes FG-S509-H to FG-S509-Q and
+    FG-S512-E
+
+    R24 GOVERNS EVERY VALUE BELOW. THIS ENTRY WAS WRITTEN BY THE SEAT
+    S512, ON 12-08, for the seat S509, which owed it by its handoff
+    section 4 (seal509/S509_HANDOFF.md 5688a034) and its addendum
+    section 4 (k509/S509_ADDENDUM_0_1_0.md 6e8a7bf4). S509's files were
+    checked first against the operator's copies: the kickoff of S509's
+    lane (k509/NEXT_SEAT_KICKOFF.txt 646ccbc8) names five by sha256,
+    each found once among the uploads; S509_SEAL.tar's sums
+    (seal509/S509_SEAL_SHA256SUMS.txt e0cc0de4), the kit sums of P1
+    and PUB, and each inner kit's sums pass; a one-byte mutation of a
+    copy failed in each. A path below with a digest names a file of
+    S509's seal or kits by its kit (seal509/, EV509/, G509/ to WR509/,
+    P1/, PUB/) or a file of this seat. Labels: READ IN THIS SEAT'S
+    CONTAINER from those files; TESTIMONY for S509's handoff, addendum
+    and chat, which this seat did not witness; OPERATOR; ON A for a
+    paste. Times are UTC. Nothing here is a Z3 or Farkas result.
+
+    D513-1  THE SEAT S509. TESTIMONY, the handoff: the audit of
+            nous-langchain made on 11-30 outside the seat protocol was
+            re-run on its kit, 145 of 146 predictions held; D509, the
+            audit's entry, landed on core on 12-05; then the fixes of
+            the audit's findings, each its own landing on
+            contrario/nous-langchain; on 12-06 the repository went
+            public; on 12-08 nous-langchain 0.1.0 went to PyPI.
+
+    D513-2  D509 LANDED, 12-05. S509's seal carries the landing kit's
+            sums, the two tools by digest
+            (seal509/S509_D509_SHA256SUMS.txt 39c9fdc8), and no output
+            of its gates (FG-S512-E). Recovered by this
+            seat from the operator's pastes in S509's chat, each kept
+            only because its bytes give the digest S509 printed there:
+            ON A, C59A (d509r/ona/c59a_check_112000.txt f742fc4e): the
+            three kit names absent; C59
+            (d509r/ona/c59_check_112200.txt bb40d43c): FOUND_COUNT 1,
+            verify_d509.sh and fflive_d509.sh OK, RC 0; G2 from
+            11:23:52Z (d509r/ona/g2_d509_run_112352.txt bb15388f):
+            5666 passed 13 skipped at 30e66b8a and at d29621d1,
+            outcomes 5679 b8fd5ab65e20d885 both, OUTCOME_DIFF 0, the
+            document d7e56799 at the branch, claim lint 414 and 0,
+            FAILED_LEGS 0, VERIFY_RC 0. G4's paste was rebuilt too but
+            no digest of it shows in the chat; it is not kept. READ
+            IN THIS SEAT'S CONTAINER on the mirror of N307
+            (numbers/refs_after_n307.txt 936d18c6), for L1, G1b, G3 and
+            the readback: d29621d1, one parent 30e66b8a, one M of
+            docs/GLM_SUPERSESSION_DESIGN.md, blob 6a795776 to
+            22820861, the document d52a4109 to d7e56799, the old a
+            prefix of the new and the tail 46bcec87 16113 B, the
+            message 596a8b55 602 B, Hlias Staurou with Claude as
+            committer; s509-d509 at d29621d1; main contains it. ON A,
+            for G4: HEAD d29621d1 at S510's RULE 0 of 00:56:52Z on
+            12-06 (ona/r2_run_005652_lf.txt 5442e5ca of S510's seal).
+
+    D513-3  NUM509 AND THE SLIPS OF D509'S TOOLS. NUM509's clone scans
+            (EV509/logs/ns509.txt 15514b95 on 11-30, 226 refs at
+            70321722; EV509/logs/ns509_1205.txt 4d14c472 on 12-05, 227
+            refs at 30e66b8a): S509, D509, S510 and D510 absent
+            then, in tree and messages. The count on
+            the full instrument is TESTIMONY: its output is not in the
+            seal. TESTIMONY, the handoff: D509's fixture went red twice
+            on container stand-ins, S509-N8 left cryptography 41.0.7
+            and /home/s485/work was missing (MU12), stood in; the
+            handoff negative did not fire where the set diff was a
+            "./" prefix; readback509.py ran once without its
+            arguments. READ: the egg-info the dry run of 11-30 wrote
+            into pkg/src is in S509's evidence
+            (EV509/pkg/src/nous_langchain.egg-info/PKG-INFO fdeb5406,
+            version 0.0.1).
+
+    D513-4  THE GATE AND ITS LANDINGS ON NOUS-LANGCHAIN, 12-05 TO 12-06.
+            Each commit READ from its kit's L1 output; each a fast
+            forward of main by its G3; each push of a branch s509-*
+            from the seat's session.
+            G509, the gate (G509/G509_PREDICTIONS.txt ecb5c144): 10 of
+            10 mutants killed (G509/mutants_out.txt 8c991f6f).
+            L509 3b7ff300, the audit's F1 F2 F3 F4 F8 F9 in the
+            recorder and the record floor (L509/l1_out.txt 085ff40c;
+            L509/L509_PREDICTIONS.txt 118d817b): 373 passed, 10 of 10
+            mutants killed (L509/mut_l509_out.txt 05a41e61).
+            TX509 d27c2636, README and docstrings as measured
+            (TX509/l1_out.txt 71991bb0; TX509/TX509_PREDICTIONS.txt
+            e25e80aa): 373 passed.
+            EM509 23dab796, emit's F5 and F14 (EM509/l1_out.txt
+            cfccb5d0; EM509/EM509_PREDICTIONS.txt 71ab7338): 388
+            passed, 8 of 8 mutants killed (EM509/mut_em509_out.txt
+            8cd30cb6).
+            KL509 e5a293ad, Known limits and G0's fixture
+            (KL509/l1_out.txt 42920546; KL509/KL509_PREDICTIONS.txt
+            ecb5a218): 388 passed.
+            SB509 37f0f4a8, the recorder checks source_sha256, F16
+            (SB509/l1_out.txt b0107a8e; SB509/SB509_PREDICTIONS.txt
+            78dcadca, SB509/SB509_ADDENDUM.txt d39bfbcc): 392 passed;
+            mutants as the addendum expected, N2 surviving
+            (SB509/mut_sb509_out.txt 276279a9).
+            WR509 378058cf, serialize.write stages both files, F15
+            (WR509/l1_out.txt 8132afc7; WR509/WR509_PREDICTIONS.txt
+            afe88ac6, WR509/WR509_ADDENDUM.txt b1e67830): 402 passed,
+            7 of 7 mutants killed in the run after the second addendum
+            (WR509/mut_wr509_out.txt 5caf1a18).
+            Misses, each recorded before the next run: FG-S509-K.
+
+    D513-5  THE SCANS, K4.5 AND THE PUBLIC FLIP. HS509 on the private
+            repository (HS509/hs509_out.txt af6a30fb): 5 commits, 53
+            blobs, every control fired, 0 secrets; again on the public
+            one (seal509/hs509_public_out.txt 4b4928ef): 8 commits, 62
+            blobs, 0 secrets. K4.5 (seal509/K45_READ.txt 3d93a35f): the
+            claims of US20260017525A1 read against 3b7ff300 in the
+            operator's Chrome; elements D and E absent from the
+            package. OPERATOR, 12-06, in GitHub's interface: four
+            s509-* branches deleted (the session's push of the
+            deletions was refused, FG-S509-H) and the repository made
+            public.
+
+    D513-6  NOUS-LANGCHAIN 0.1.0, 12-08. R0
+            (P1/R0_PREDICTIONS.txt 1e97077f, P1/R0B_PREDICTIONS.txt
+            029933a5; P1/R0_RESULTS.txt 4d1ffe5b): 378058cf against
+            nous-lang 12.0.0, 402 passed on 3.11, 3.12 and 3.13. P1
+            (P1/P1_PREDICTIONS.txt 4e8e0f89; P1/P1_ADDENDUM.txt
+            3b0e3800, one miss, the sdist lacked .github): version
+            0.1.0, the license and license-files (F19), the pin of
+            langgraph-prebuilt (F20), MANIFEST.in and the release
+            workflow; 412 passed on 3.12, 3.11 and 3.13
+            (P1/green_v12.txt 88175e3c, P1/green_v12_311.txt cc6065f2,
+            P1/green_v12_313.txt eaccdbda) and from the extracted sdist
+            (P1/sdist_run.txt 2acbb879); 8 of 8 mutants killed
+            (P1/mut_p1_out.txt 7a89ec4e). L1 5116442d (P1/l1_out.txt
+            61b2f5e0), G1b s509-rel010 (P1/g1b_out.txt 0990d7d8), G3
+            (P1/g3_out.txt 0464760e). The seat's tag push: HTTP 403
+            (PUB/tag_out.txt c8354bb8). OPERATOR, from his computer,
+            PUB/tag_v010.ps1 07206317: v0.1.0, the tag object
+            0e35fca5 on 5116442d (PUB/ona/tag_v010_paste.txt 60b2f3d8).
+            Run 48094738515: TESTIMONY, attempt 1 refused by the
+            environment's rule; OPERATOR set it to the tag pattern and
+            approved attempt 2; READ, the build (twine PASSED,
+            PUB/run1/build_log.txt 3462191e) and the publish
+            (PUB/rb/pub_log.txt b406600e, 15:40:05Z). READ IN THIS
+            SEAT'S CONTAINER, N309 at 16:04:11Z
+            (k509/nlc_refs_n309.txt 3a2f920d): two refs, main 5116442d
+            and the tag; N310 (k509/n310.json 24acf4fb, byte for byte
+            the kit's PUB/rb/pypi.json 24acf4fb): 0.1.0 the only
+            version, wheel 602a155be52eaab7 16821 B, sdist
+            696af67e8ae29e83 49476 B, license MIT.
+
+    D513-7  THE CODES. TESTIMONY, S509's text (handoff 5, addendum 3).
+            FG-S509-H WORLD. The session's git proxy refuses ref
+            deletion: HTTP 403, nothing changed.
+            FG-S509-I SEAT. F16 called silent; core's conformance
+            fails such a trace at its binding check; SB509 moves the
+            refusal before the run.
+            FG-S509-J SEAT. F11 said not reproduced; S07 had measured
+            it on 11-30.
+            FG-S509-K SEAT. Misses recorded in addenda: L509's provider
+            tests 8, not 7; SB509 b02 already refused by core, and the
+            check's order against 62; WR509 N5 survived, N6 named the
+            wrong test, w10 green on main.
+            FG-S509-L SEAT. WR509 compares realpath, not abspath, after
+            red: a symlinked target is written through at its real
+            path.
+            FG-S509-M WORLD. smt_spec_sha256 is unchecked in the
+            recorder; conformance catches a wrong one.
+            FG-S509-N WORLD. The session proxy refuses tag pushes too;
+            tags go from the operator's computer by a pinned script.
+            FG-S509-O WORLD. A deployment rule of the dialog's default
+            type (Branch) refuses a tag-triggered deploy, safely.
+            FG-S509-P WORLD. The pinned actions target Node 20 and run
+            on Node 24 with a warning; a re-pin gate for both repos.
+            FG-S509-Q SEAT. README.md:32 of core read again: still
+            true. The addendum puts its clarifying sentence with this
+            entry (OPERATOR, 15:29Z); the operator left it to this
+            seat (15:57Z): its own landing, after this one.
+            FG-S512-E SEAT. A seal that names a landing must carry its
+            gates' outputs: S509's carries none of D509's, nor
+            NUM509's full count. Three were recovered by digest from
+            the chat; G4 could not be, and stands on the mirror and on
+            S510's RULE 0.
+
+  - S514 the number the operator gave the record of D511's landing and
+    of the close of the seat S510, written by the seat S512 from
+    S510's seal: what came after D511's last line (NUM510); the
+    landing of D511 by the push rule; the seal; the next seat's
+    opening run against it; the codes FG-S512-A to FG-S512-D
+
+    R24 GOVERNS EVERY VALUE BELOW. THIS RECORD WAS WRITTEN BY THE SEAT
+    S512, ON 12-08, with D511's labels. A path with its digest names a
+    file of S510's seal evidence (S510_SEAL_EVIDENCE.tgz, its sums file
+    k/kick_digests.txt 5e5119da of this seat holding the five seal
+    digests the operator gave at 14:51Z) or, where S510's seal has no
+    such path, a file of this seat. A value ON A was printed on A by a
+    command the operator ran and pasted back; S510's pastes are kept in
+    its seal, this seat's in its own. Times are UTC, on 12-08. Each
+    run, control and readback below evidences; nothing here is a Z3 or
+    Farkas result. The checker that built this record resolved every
+    path and digest below and found every other number in a cited
+    file or in this seat's running log.
+
+    D514-1  WHAT D511 DOES NOT HOLD. D511 (288a7f6e) ends at NUM510:
+            it was written at 13:47:14Z, before its own landing
+            (log/seat_running_log.txt 451438da of S510). Its landing,
+            the closing seal of S510 and the next seat's check of that
+            seal are recorded here, as S510's handoff section 6 asks.
+
+    D514-2  D511 LANDED, 13:55Z TO 14:21Z. Predictions
+            d511/D511_LANDING_PREDICTIONS.txt ee746134, hashed before
+            the tools, with an order slip named in them. Tools from
+            B3c's by counted substitutions; the fixture
+            (d511/land/fx_d511_out.txt f6903e0e): CASES 24 OK 24,
+            MUTANTS 17 KILLED 17, STANDINS_REMOVED True; the claim lint
+            414 files, 0 violations (d511/x2_lint_out.txt 01c4ab91).
+            L1 (d511/l1_out.txt 569238ea): commit 288a7f6e, one parent
+            9c106724, one M docs/GLM_SUPERSESSION_DESIGN.md, blob
+            22820861 to 0171160d, message 94ab1869 632 B, Hlias|Claude,
+            COMMIT_GREEN, NOT_PUSHED. G1b, N298, 13:56:49Z
+            (d511/g1b_out.txt af154a1a): REMOTE_BRANCH_BEFORE absent,
+            s510-d511 at 288a7f6e, main 9c106724, PUSH_BRANCH_GREEN.
+            ON A, D511_A (d511/ona/d511_a_paste.txt 9430bc78): the
+            three kit names absent; the upload; D511_C
+            (d511/ona/d511_c_paste.txt ef744a51): FOUND_COUNT 1, both
+            tools OK, RC 0. ON A, G2, N299, from 14:00:34Z
+            (d511/ona/g2_paste.txt 191400b7): 5677 passed 13 skipped at
+            the parent and at the branch, outcomes 5690
+            3000b704e633d0d7 both, OUTCOME_DIFF 0, claim lint 414 and
+            0, FAILED_LEGS 0, VERIFY_RC 0. G3, N300, 14:16:12Z
+            (d511/g3_out.txt fa3eb2f2): main 288a7f6e, FF_MAIN_GREEN.
+            ON A, G4, N301, 14:20:48Z (d511/ona/g4_paste.txt 80cf45b8):
+            HEAD 9c106724 to 288a7f6e, PORCELAIN_AFTER 0, FFLIVE_GREEN;
+            no restart, nothing served changed. Readback N302: 233
+            refs (numbers/refs_after_n302.txt 936d18c6), main
+            288a7f6e, s510-d511 added, nothing else.
+
+    D514-3  THE CLOSE OF S510. Before D511 was written: ON A, the
+            closing RULE 0 from 13:06:32Z (ona/r3_run_lf.txt a46fd54e;
+            r3/rec_close_out.txt 3b1183d7): 20 of 20. C2F
+            (ona/r3_c2f.txt 68dabd88; r3/rec_c2f_close_out.txt
+            689ee239): 3 of 4, A_FAILED_UNITS 1 where 3 were predicted,
+            baseline-dsh-check only; C2G (ona/r3_c2g.txt 270a5199): the
+            two Oracle ARM backups had succeeded by their own timers.
+            NUM510 (numbers/rec510_out.txt 8d9b2dac): 510 ATTRIBUTED,
+            511 FREE. The seal was staged four times, 14:24:37Z to
+            14:26:18Z; the log in the seal ends at the fourth staging
+            line. The operator gave the seal's sums digest 10cbd82f in
+            the next seat's kickoff: handoff 55fdefa7, opener
+            bc9ac96f, evidence e0d9959a, rule0_owner2.sh 2994b713.
+
+    D514-4  THE NEXT SEAT'S RUN AGAINST THE SEAL. READ IN THIS SEAT'S
+            CONTAINER at 14:52Z: each kickoff digest found once among
+            the uploads, the sums agreeing on 4 lines; 1059 evidence
+            files OK; the handoff names 1059, BAD 0. ON A, C1 at 15:01Z
+            (ona/c1_check_150100.txt 9412066d): FOUND_COUNT 1,
+            rule0_owner2.sh OK, RC 0. ON A, RULE 0 from 15:03:25Z
+            (ona/r0_run_150325_lf.txt 2f4fecaf; r0/rec_open_out.txt
+            d5ab8c1e): 20 of 20 against S510's closing state with two
+            anchors moved for D511 (HEAD 288a7f6ee2bd and its log);
+            A's MainPID 2614073 and B's 3556777 as at the close. C2F
+            (ona/c2f_151300.txt 68dabd88): byte for byte S510's closing
+            C2F. NUM512 (numbers/rec512_out.txt 6a0b2c90): 512 FREE,
+            511 ATTRIBUTED to 288a7f6e, 510 ATTRIBUTED. NUM514
+            (numbers/rec514_out.txt 98df93c5): 514 and 513 FREE.
+
+    D514-5  THE CODES.
+            FG-S512-A SEAT. The previous seat's C1 rehearsal kit
+            (c1/reh_c1n510.py efad6556) reads its inputs from that
+            seat's container; in a new container it stops at its first
+            read, rc 1, and writes nothing (c1/old_reh_err.txt
+            019507d3). "Old kit first" then evidences only that it
+            cannot run. A seal should carry the old kit's inputs, or
+            the kit read them from the seal.
+            FG-S512-B WORLD. Over ref tips a file's old and new blobs
+            are both counted while any branch still holds the old one:
+            K1 for 505 to 509 rose by exactly the counts in D511's new
+            blob 0171160d, the old blob 22820861 held by other
+            branches. K1 is read, not compared; a rise is not new use.
+            FG-S512-C SEAT. S510's handoff section 7 lists s509-wr509
+            with its own core branches; S509's handoff places it in
+            nous-langchain, and core's refs at N307 hold none. Core's
+            s509-d509 (d29621d1) is not on that list (OPERATOR, 15:57Z).
+            FG-S512-D WORLD. The lanes question names the tree and the
+            hosts. S509's lane worked in contrario/nous-langchain and on
+            PyPI during this seat, after the 14:58Z answer, and wrote
+            nothing to core, A or B (OPERATOR, 15:57Z); the answer held
+            as asked.
