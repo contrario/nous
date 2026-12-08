@@ -29,7 +29,7 @@ NOUS is a programming language for agentic AI systems where every program is:
 - **Self-evolving (opt-in)** -- `nous evolve` mutates a program's declared DNA genes within their declared ranges on a shadow copy of the AST, re-validates each candidate against the constitutional law checker, and keeps a mutation only if a measured fitness score improves -- otherwise it rolls back atomically. Optimization within declared bounds; it records each mutation and proves nothing. <!-- __s224_selfevolve_v2__ -->
 - **Governed and evidenced** -- beyond cost proofs, NOUS emits a lineage of signed, offline-verifiable evidence artifacts: runtime-conformance certificates, materiality classification, gated-action authorization, an append-only continuity and envelope ledger with witness cosignatures, per-interval closure attestations, a SLSA Verification Summary Attestation with published conformance vectors, and consume-only adapters for third-party governance frameworks. Each EVIDENCES within a declared boundary (see Documentation); none is a runtime guard. <!-- __s224_readme_governed_bullet_v1__ -->
 
-NOUS transpiles to Python 3.11+ asyncio. The toolchain is a single PyPI package -- no Java, no Docker, no LangChain / LlamaIndex / CrewAI dependencies.
+NOUS transpiles to Python 3.11+ asyncio. The toolchain is a single PyPI package -- no Java, no Docker, no LangChain / LlamaIndex / CrewAI dependencies. A LangChain adapter ships separately as the PyPI package nous-langchain, from its own repository (contrario/nous-langchain); this package does not depend on it. <!-- __s512_readme_adapter_v1__ -->
 
 ## The honest boundary
 
