@@ -35546,3 +35546,253 @@ document itself.
                        operator's answer of 09:28Z, that no lane held the
                        tree, was a prior by then. This entry's count and
                        pins were remade on 30e66b8a.
+
+  - S511 the number the operator gave the ledger entry of the seat S510,
+    written by the seat S510: the seat's opening and the ledger it found
+    moved; the release 12.0.0 (the scope, the cold audit control CA510,
+    the bump, the registry, the tag, PyPI, Server B, the release VSA and
+    its landing, the cold audit on B); the closing RULE 0; the numbers
+    510 and 511 counted; the slips; and the codes FG-S510-A to FG-S510-E
+
+    R24 GOVERNS EVERY VALUE BELOW. THIS ENTRY WAS WRITTEN BY THE SEAT S510,
+    DURING ITS SESSION, with the labels of D501: READ IN THE SEAT'S
+    CONTAINER, ON A, ON B, OPERATOR, TESTIMONY, DERIVED and MEASURED.
+    Times are UTC, from 12-05 to 12-08 of 2026, the day named where it
+    changes; an operator's time is the time his message was sent, a value
+    ON A or ON B carries the clock its command printed. Each value was
+    checked by the script that built this entry against the seat's
+    running log or against files by digest; each paste is a file kept
+    from the chat, named by its path in the seat's evidence and its
+    digest. Each suite, rehearsal, control, count, verifier run and
+    readback below evidences; nothing here is a Z3 or Farkas result.
+    Each write on A, B or GitHub had its own pame, asked after its kit,
+    its predictions and its rehearsal existed. The container restarted
+    at most operator messages; the log records the boot time and the
+    pins read after each restart.
+
+    D511-1  THE SEAT S510 OPENED, 12-05. OPERATOR, 01:56Z: S505's five
+            seal files and the number 510. OPERATOR, 01:58Z: no other
+            lane holds the tree or the hosts. ON A, C1 at 02:03Z
+            (ona/c1_check_020300.txt 1fa6f58c): 6 of 6. RULE 0 from
+            02:04:06Z (ona/r0_run_020406_lf.txt 9ad3b446): 18 held, 2
+            differ, HEAD/ORIGIN and log: GitHub main 30e66b8a, D508, the
+            entry S505 owed, landed by the seat S507 during the pause
+            (TESTIMONY, D508's own text, read on the mirror at N207).
+            This seat's N204 to N207 repeat S507's labels; from 12-06
+            its calls are numbered from N219.
+
+    D511-2  S509'S HANDOFF AND THE SCOPE, 12-06. OPERATOR, 00:37Z: S509's
+            handoff (k/S509_HANDOFF.md 5688a034); core main d29621d1,
+            D509. Its section 3: the release's entry takes the next
+            free number by the NUM count, not 510. S500's seal, four
+            uploads, each found by its kickoff digest; 1420 evidence
+            files named and checked. The scope at d29621d1
+            (rel12/scope12_out.txt 8ccef2c4): 10 commits since v11.0.0,
+            one shipped (dcae74d9, the INDEX leg of build-attest-verify).
+            OPERATOR, 00:50Z: "kratao to 12", the release is 12.0.0. ON
+            A, RULE 0 from 00:56:52Z (ona/r2_run_005652_lf.txt
+            5442e5ca): 20 held. C2F (ona/r2_c2f_011000.txt 1a6c9dcf):
+            three failed units on A where one was predicted; C2G
+            (ona/r2_c2g_011700.txt bbd05bc8) read two of them as non-NOUS
+            backups to Oracle ARM, failed by their own timers. ON B, B0
+            (b0/ona/B0_paste.txt 62554306): 14 held. DR0 at d29621d1 on
+            the runner: 5666 passed, 13 skipped (dr0/n230_log.txt
+            92bba396).
+
+    D511-3  THE CONTROL THAT WENT SILENT UNDER 12.0.0, 12-07. DM12
+            (dm12/dm12_out.txt 4d9a8b4e), offline, MEASURED: the 11.0.0
+            guide's fetch set, S485's zeroed digest and a missing
+            verifier PASS under 11.0.0 and FAIL rc 1 under the INDEX leg
+            of 12.0.0; 41 served directories PASS under both. DMC
+            (dmc/dmc_out.txt eefe2a4b), 10 rows as predicted: with
+            verify_inclusion mutated to accept any proof, cold_audit's
+            negative control caught it under 11.0.0 (m11 rc 0) and
+            stayed silent under 12.0.0 (m12 rc 1, inclusion [PASS],
+            INDEX [FAIL]): the INDEX leg failed the tampered copy by
+            itself (B510-1, FG-S510-D). OPERATOR, 00:52Z: fix it, its own
+            commit, a new DR for the floor.
+
+    D511-4  CA510, 19AE71D0. Three versions, two fresh reviewers, the
+            third version 4073424b in scripts/cold_audit.py: the copies
+            drop index.json, the control reads the inclusion leg, and a
+            second copy flips one bit of the first proof hash. L1
+            (ca510/l1_out.txt 269bb5e3), the fixture 26 of 26 cases and
+            19 of 19 mutants (ca510/land/fx_ca510_out.txt 8032e69c), G1b
+            (ca510/g1b_out.txt 9804d74a). ON A, G2: VERIFY_RC 0, its tail
+            only pasted (ca510/ona/G2_paste_tail.txt a85afb42). G3
+            (ca510/g3_out.txt d2c99f8b). ON A, G4, d29621d1 to 19ae71d0
+            (ca510/ona/G4_paste.txt 4b2a2ef5). DR1 on the runner at
+            19ae71d0: 5675 passed, 13 skipped (dr1/n242_log.txt
+            5cc6908b); the floor by R3b, 5674.
+
+    D511-5  B1, THE BUMP TO 12.0.0. The notes drafted from the diffs and
+            DM12, checked by three fresh reviewer rounds; OPERATOR,
+            07:36Z: notes v5 approved
+            (rel12/review/DRAFT_v5_e3c4f835.md e3c4f835). 83ba01e2, six
+            files (b1/l1_out.txt 89d89c31). ON A, G2: 5675 passed 13
+            skipped at both, OUTCOME_DIFF 0 (b1/ona/G2_paste.txt
+            b1d93dd0); G4, 19ae71d0 to 83ba01e2 (b1/ona/G4_paste.txt
+            176707cd); D1 to D3; R6, the metadata 11.0.0 to 12.0.0
+            (b1/r6g5/ona/R6_paste.txt 7ab69c5b); G5, nous-api restarted,
+            MainPID 1715116 to 2614073, health 12.0.0
+            (b1/r6g5/ona/G5_paste.txt a2f38009). A runs 12.0.0.
+
+    D511-6  THE REGISTRY 12.0.0. ON A, B2 (b2/ona/b2_paste.txt 4292b17a):
+            5c 7 MISSING for 12.0.0, CHECK_RC 2, as predicted. OPERATOR,
+            08:57Z: a pame after R2 was explained, form (a) taken as his
+            ruling: root builds from a root-owned copy of the commit's
+            tree. B3R1 (b3/ona/b3r1_paste_lf.txt dbfa0bbc):
+            15 of 17, A's python build date and rsync 3.2.8 moved since
+            S500, amended before the build. C44 (b3/ona/c44_paste.txt
+            6352d64d): the four kit files absent in /root, nothing
+            written, the cause not read; again (b3/ona/c44b_paste.txt
+            fd03804b): found. B3a
+            (b3/ona/b3a_paste.txt 01502f8e): 182 entries. B3b, the Rekor
+            v2 anchor, ran once (N250, b3/ona/b3b_paste.txt adf2a741):
+            log_index 236876600, the file 9dd297d8. B3c 46e4215d
+            (b3c/l1_out.txt 8742834a): G2 (b3c/ona/g2_paste.txt
+            72d1637d), G4 (b3c/ona/g4_paste.txt ca3f8cc9), D3, the public
+            registry 9dd297d8 (b3c/dep/ona/d3_paste.txt 3b15f3a5). The
+            10:01:14Z integrity run fell between G4 and D3 and read the
+            two files as drift (b4/ona/ir1_paste.txt be950022).
+
+    D511-7  B4 AND DR2, AT 46E4215D. ON A, B4 (b4/ona/b4_paste.txt
+            963c365a): all gates green for v12.0.0, CHECK_RC 0. The sdist
+            built here from the commit (sd12/sd12_digest.txt 791dc92e):
+            content digest ad45da8e. DR2, run 47798463431: 5675 passed 13
+            skipped on the runner, the same content digest, wheel
+            fa3436b1, sdist 3e30b358 (dr2/n263_log.txt ec216818).
+
+    D511-8  THE TAG AND PYPI. OPERATOR, on his computer: RUN A first
+            pasted into cmd.exe, where nothing ran
+            (b5/ona/runA_cmd_exe_attempt.txt 9abe20d9); then in
+            PowerShell, 10:33:43Z to 10:33:55Z (b5/ona/tag_v12_runA.txt
+            f9078e12); RUN B 10:45:01Z to 10:45:05Z, the tag object
+            72f040d5 on 46e4215d pushed (b5/ona/tag_v12_runB.txt
+            e31b29d9). The release run 47803224739. OPERATOR, 10:54Z: the
+            publish job green (b7/b6_screenshot.png ee21ebff). READ: the
+            PEP 740 Rekor entries 4286391111 (the sdist) and 4286391117
+            (the wheel) (b7/n268_log_publish.txt d9368707); PyPI 12.0.0
+            (b7/n269_pypi_12.json 217838a5), latest 12.0.0
+            (b7/n270_pypi.json 8355ddc9); in a clean venv from PyPI,
+            nous version prints v12.0.0.
+
+    D511-9  SERVER B ON 12.0.0. OPERATOR, 10:57Z: R4 held in S500's form.
+            ON B, R8A at 11:06:49Z under umask 0022: HEAD 1dbce9da to
+            46e4215d (b8/ona/r8a_paste.txt a7557f40). R8B at 11:08:58Z:
+            guard 59, 1719 tracked, 0 unreadable, User nousapi, PID
+            923735 to 3556777, health 12.0.0 (b8/ona/r8b_paste.txt
+            798153d9).
+
+    D511-10 THE RELEASE VSA 12.0.0. The rehearsal in the container found
+            that S500's anchor allow list lacked release_index, which
+            cli_verify_release imports at 46e4215d: the anchor would have
+            posted to Rekor and then failed its own check (FG-S510-B);
+            amended before any run on A (b9/B9V12_AMENDMENT_1.txt
+            90230b4b). ON A, B9a 11:37:58Z to 11:38:02Z, as root through
+            the root guard from a root-owned copy of 46e4215d's tree
+            (b9/ona/b9a_paste.txt c73e2584): the payload 7100932d. B9b
+            11:40:07Z to 11:40:11Z (N283, N284): Rekor v2 log2025-1,
+            log_index 237035698, tree_size 237035758
+            (b9/ona/b9b_paste.txt 38eace00). The pack
+            (b9/pack_in/release-vsa-12.0.0.tar 871c481f) read offline: 7
+            of 7 as predicted.
+
+    D511-11 B9L, THE RELEASE VSA LANDED AND SERVED. The twelve files alone
+            fail tests/test_s502_release_index_closure.py t00, which pins
+            the served count, 41, and the last version (FG-S510-A); the
+            commit carries the census at 42 and 12.0.0. 9c106724, parent
+            46e4215d, 12 added and 1 modified (b9/l/l1_out.txt e18b047b,
+            b9/l/message.txt 338abc58); predictions
+            (b9/l/B9L12_PREDICTIONS.txt dc7ee2a3). The fixture 27 of 27,
+            mutants 20 of 20 (b9/l/land/fx_b9l12_out.txt a0d1d88e); the
+            suite here, the sorted outcome diff exactly four lines
+            (b9/l/x1/diff_sorted.txt ba79cd8a). ON A, G2 from 12:43:12Z:
+            5675 and 5677 passed, 13 skipped, OUTCOME_DIFF 4, the four
+            (b9/l/ona/g2_paste.txt e272453b). G3: GitHub main 9c106724.
+            ON A, G4 with the clock guard: CLOCK_REFUSED at 13:18:49Z and
+            at 13:47:19Z, nothing written (b9/l/ona/g4_refused_1318.txt
+            bf13d95f, b9/l/ona/g4_refused_1347.txt ab61cd89); run at
+            14:06:13Z, 335 s after an integrity run
+            (b9/l/ona/g4_paste.txt 7c2553ba). The operator's next message
+            came 22 h later: D1 to D3 on 12-08 at 12:42Z to 12:45Z, the
+            public index.json a381bedd (b9/l/ona/d3_paste.txt bcde9e4e).
+            Every integrity run between read the live tree ahead of the
+            served one (FG-S510-C); the 13:01:22Z run on 12-08, the first
+            after D3, read CLEAN.
+
+    D511-12 B10, THE COLD AUDIT ON B, 12-08. ON B, 12:58:36Z, as nobody,
+            with B's own cold_audit.py 4073424b by digest
+            (b10/B10V12_PREDICTIONS.txt c1f8e733; b10/ona/b10_paste.txt
+            9e9c3631): five classes of five; release-vsa-rekor
+            CONVERGENCE PASS at log_index 237035698 under the trust root
+            from Sigstore's TUF repository, 6494e21e; both tampered
+            copies, without index.json, FAIL at the inclusion leg.
+
+    D511-13 THE CLOSE, 12-08. ON A, RULE 0 from 13:06:32Z
+            (r3/R3_PREDICTIONS.txt 8b0be7fc; ona/r3_run_lf.txt a46fd54e):
+            20 held; HEAD and origin 9c106724; A and B on 12.0.0; the
+            suite 5677 passed, 13 skipped; 42 release VSAs served equal;
+            PyPI 12.0.0; the integrity run CLEAN. C2F
+            (ona/r3_c2f.txt 68dabd88): one failed unit on A,
+            baseline-dsh-check, where three were predicted; C2G
+            (ona/r3_c2g.txt 270a5199): the two Oracle ARM backups
+            succeeded by their own timers, at 03:18:18Z and 13:17:10Z.
+
+    D511-14 THE NUMBERS 510 AND 511 COUNTED, 12-08. OPERATOR, 13:23Z: 511,
+            for this entry. NUM505's instrument with 510 and 511 put
+            first and one block that prints where each hit lies, on a
+            mirror of GitHub at main 9c106724, 232 refs (N297 moved
+            nothing): detached, 13:26:23Z to 13:40:16Z, rc 0
+            (numbers/NUM510_PREDICTIONS.txt 01199d25). 511: 0 in 18
+            cells, VERDICT 511 FREE. 510: 33 in 18 cells, every hit in a
+            blob or message brought in by this seat's commits or by
+            D509's record of S509's count: VERDICT 510 ATTRIBUTED, not
+            free (numbers/rec510_out.txt 8d9b2dac); the controls each as
+            named (numbers/ctl_num510_out.txt 58b2c745).
+
+    D511-15 THE SLIPS. Two network calls ran before they were named, a git
+            ls-remote beside N227 and a gh run list beside N259. CA510's
+            G2 was pasted by its tail only, so its two suite counts were
+            not seen on A. A tool generator ran with CA510's first count
+            of new tests, 6 for 9; its outputs set aside unused. A
+            message named a predictions file by a digest no command had
+            printed, 3fd4bbd0 for 8b0be7fc; corrected before its command
+            ran (FG-S510-E). Log lines were refused for width before
+            their act several times; each act waited for its line.
+            Restart readings were corrected three times on 12-07.
+
+    FINDINGS
+
+            FG-S510-A  A RELEASE VSA CANNOT LAND ALONE. S502's census
+                       test pins the count of served release-vsa
+                       directories and the last version; the twelve files
+                       alone fail it. Found by a run in the container
+                       before B9L's predictions were written; the landing
+                       commit carries the census.
+
+            FG-S510-B  A REHEARSAL FOUND A FAILURE AFTER AN IRREVERSIBLE
+                       ACT. S500's anchor kit allowed the modules of
+                       11.0.0; at 46e4215d cli_verify_release imports
+                       release_index, so the run would have posted to
+                       Rekor and then failed its own check. The
+                       rehearsal runs the kit on the release's tree.
+
+            FG-S510-C  A CLOCK GUARD MEETS A PERSON'S PACE. G4's window is
+                       about thirteen minutes in each half hour; it
+                       refused twice. Then a pause of 22 h between G4 and
+                       D1 left the served site behind the live tree for
+                       every integrity run between: drift, expected, not
+                       tamper. G4 and D1 to D3 belong to one sitting.
+
+            FG-S510-D  THE NEGATIVE CONTROL WENT SILENT UNDER THE INDEX
+                       LEG (B510-1). From 12.0.0 the INDEX leg failed
+                       cold_audit's tampered copy by itself while
+                       index.json was in it, so a broken inclusion check
+                       went unseen. Measured by DMC; fixed by CA510.
+
+            FG-S510-E  A DIGEST NAMED THAT NO COMMAND PRINTED. A message
+                       gave R3_PREDICTIONS as 3fd4bbd0; the file is
+                       8b0be7fc, as the log had it. A digest goes to the
+                       operator only from the output of the command that
+                       computed it (FG-S505-B).
