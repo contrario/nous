@@ -1426,6 +1426,21 @@ def _format_expected_sorted(exc: UnexpectedInput, expected: Iterable[str]) -> st
     return type(exc)._format_expected(exc, sorted(expected))
 
 
+def _keep_model_part_text(tree: Tree) -> None:  # __s512_f5_model_text_v1__
+    # S512 F5: an INT part of a model name keeps its source text
+    # (gpt-4o-2024-08-06, not gpt-4o-2024-8-6). NousTransformer.INT
+    # turns every INT token into an int; the INT tokens directly
+    # under model_part and model_int_name are retyped MODEL_INT,
+    # which no callback converts. Other INT literals stay int.
+    for sub in tree.iter_subtrees():
+        if sub.data in ("model_part", "model_int_name"):
+            sub.children = [
+                Token.new_borrow_pos("MODEL_INT", c, c)
+                if isinstance(c, Token) and c.type == "INT" else c
+                for c in sub.children
+            ]
+
+
 def parse_nous(source: str) -> NousProgram:
     parser = _get_parser()
     try:
@@ -1433,6 +1448,7 @@ def parse_nous(source: str) -> NousProgram:
     except UnexpectedInput as exc:  # __s381_pe_hook_v1__
         exc._format_expected = MethodType(_format_expected_sorted, exc)
         raise
+    _keep_model_part_text(tree)  # __s512_f5_model_text_v1__
     transformer = NousTransformer()
     return transformer.transform(tree)
 
