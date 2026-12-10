@@ -58,7 +58,7 @@ def _bare_cert(schema_version: int, sequence_ok: bool = True, conformant: bool =
 
 
 def test_constant_bumped_to_v4() -> None:  # __s156_u2_stage5b_schema_v4__
-    assert CERTIFICATE_SCHEMA_VERSION == 4
+    assert CERTIFICATE_SCHEMA_VERSION == 5  # __s512_f17_billed_v1__
 
 
 def test_obligation_fields_for() -> None:

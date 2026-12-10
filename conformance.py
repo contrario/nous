@@ -128,11 +128,12 @@ def _bounds_from_spec(spec: "SMTSpec") -> dict[str, _SoulBound]:
 
 
 def _event_cost(event: TraceEvent, bound: _SoulBound) -> Decimal:
+    # S512 F17: recorded tokens are billed tokens (reasoning included,
+    # as OpenAI, DeepSeek and Anthropic report them); the multiplier
+    # belongs to the declared bound only.  # __s512_f17_billed_v1__
     return (
         bound.input_per_1m * Decimal(event.input_tokens)
-        + bound.output_per_1m
-        * Decimal(event.output_tokens)
-        * bound.reasoning_token_multiplier
+        + bound.output_per_1m * Decimal(event.output_tokens)
     ) / _MILLION
 
 
@@ -571,11 +572,13 @@ def verify_conformance(
                 f"discharge: seq={ev.seq} soul {ev.soul} input_tokens "
                 f"{ev.input_tokens} > max {b.max_input_tokens}"
             )
-        if ev.output_tokens > b.max_output_tokens:
+        _mult = b.reasoning_token_multiplier  # __s512_f17_billed_v1__
+        if Decimal(ev.output_tokens) > Decimal(b.max_output_tokens) * _mult:
             assumption_discharge_ok = False
             errors.append(
                 f"discharge: seq={ev.seq} soul {ev.soul} output_tokens "
                 f"{ev.output_tokens} > max {b.max_output_tokens}"
+                + ("" if _mult == 1 else f" x {_mult}")
             )
         if ev.kind == "llm_call":
             call_count[ev.soul] += 1
@@ -703,7 +706,7 @@ from cryptography.hazmat.primitives.serialization import (  # __nous_conformance
     PublicFormat,
 )
 
-CERTIFICATE_SCHEMA_VERSION: int = 4  # __s156_u2_cert_schema_v4__ (was 3; +codegen leg)  # __s144_u4_cert_trust_fields_v1__ (was 2; +trust mirror)
+CERTIFICATE_SCHEMA_VERSION: int = 5  # __s512_f17_billed_v1__ (was 4; recorded tokens billed)  # __s156_u2_cert_schema_v4__ (was 3; +codegen leg)  # __s144_u4_cert_trust_fields_v1__ (was 2; +trust mirror)
 
 
 class CertificateSignature(BaseModel):  # __nous_conformance_certificate_v1__
@@ -1698,7 +1701,11 @@ def _conf_rc_parse_canon(canon_text):
     return out
 
 
-def _conf_rc_obligations(manifest, trace, canon_text):
+def _conf_rc_obligations(manifest, trace, canon_text, legacy_mult=False):
+    # legacy_mult (S512 F17): True recomputes a certificate of schema 4
+    # or less, which charged the reasoning multiplier on recorded output
+    # tokens; False, recorded tokens are billed tokens and discharge
+    # compares output with max_out x mult. __s512_f17_billed_v1__
     # The four obligations in scope, recomputed. ("refused", why) where
     # the online path raises a precondition, else
     # ("ok", {name: bool}, realized_total Fraction, [errors]).
@@ -1790,14 +1797,16 @@ def _conf_rc_obligations(manifest, trace, canon_text):
     for e in norm:
         rin, max_in, rout, max_out, mult = souls[e["soul"]]
         max_tick = max(max_tick, e["tick"])
-        if e["input_tokens"] > max_in or e["output_tokens"] > max_out:
+        if e["input_tokens"] > max_in or e["output_tokens"] > (
+                max_out if legacy_mult else max_out * mult):
             discharge = False
             errors.append("discharge: seq=%d tokens over the declared "
                           "bound" % e["seq"])
         if e["kind"] == "llm_call":
             calls[e["soul"]] += 1
             realized += (rin * e["input_tokens"]
-                         + rout * e["output_tokens"] * mult) / 1000000
+                         + rout * e["output_tokens"]
+                         * (mult if legacy_mult else 1)) / 1000000
     for name, n in sorted(calls.items()):
         if n > c["mt"]:
             discharge = False
@@ -1823,7 +1832,9 @@ def _conf_recompute(manifest, cert, trace, canon_text):
         return ("absent", {})
     if not isinstance(cert, dict):
         return ("refused", {"reason": "certificate is not a JSON object"})
-    r = _conf_rc_obligations(manifest, trace, canon_text)
+    sv = cert.get("certificate_schema_version", 1)
+    r = _conf_rc_obligations(manifest, trace, canon_text,
+                             legacy_mult=not (type(sv) is int and sv >= 5))
     if r[0] == "refused":
         return ("refused", {"reason": r[1]})
     _ok, ob, realized, errors = r

@@ -136,4 +136,4 @@ def test_build_certificate_carries_manifest_codegen() -> None:
     )
     assert cert.codegen_sha256 == cg
     assert cert.codegen_binding_ok is True
-    assert cert.certificate_schema_version == 4
+    assert cert.certificate_schema_version == 5  # __s512_f17_billed_v1__

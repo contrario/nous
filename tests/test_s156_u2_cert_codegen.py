@@ -52,7 +52,7 @@ def _base_cert(**over) -> ConformanceCertificate:
 
 
 def test_constant_is_v4() -> None:
-    assert CERTIFICATE_SCHEMA_VERSION == 4
+    assert CERTIFICATE_SCHEMA_VERSION == 5  # __s512_f17_billed_v1__
 
 
 def test_model_defaults_codegen() -> None:
