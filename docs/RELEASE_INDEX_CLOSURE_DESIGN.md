@@ -283,3 +283,9 @@ container on an export of b7cff195 on 2026-11-26.
   tests/test_s510_cold_audit_control.py runs the controls on the tracked
   10.0.0 and 11.0.0 bytes, with each broken check and without.
   <!-- __s510_ca_b510_1_v1__ -->
+- B512-1. Count note (seat S512, 2026-12-11). The counts of 41 served
+  directories above, before B510-1, are S502's: the release-VSA
+  directories served on 2026-11-26. 12.0.0 made them 42 (seat S510,
+  B9L), and tests/test_s502_release_index_closure.py pins 42. The
+  text above stays as it was recorded.
+  <!-- __s512_dg6_count_v1__ -->

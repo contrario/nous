@@ -72,7 +72,7 @@ Each file has a `<name>.sha256` sidecar.
 
 ### 1.1 Fetch the bundle and check the sidecars
 
-    V=5.75.0
+    V=12.0.0
     B=https://nous-lang.org/.well-known/nous/release-vsa/$V
     mkdir rel && cd rel
     for f in index.json \
@@ -199,7 +199,11 @@ From the `rel` directory of 1.1:
 
 Expect `CONVERGENCE: PASS`, exit `0`: the operator signature (ROOT 1); the
 Merkle inclusion, the checkpoint signature and the RFC 3161 timestamp (ROOT 2);
-and the log's digest equal to the sha256 of the VSA payload (BINDING).
+the log's digest equal to the sha256 of the VSA payload (BINDING); and, from
+12.0.0 on, `index.json` equal byte for byte to the image of the verified
+inputs (INDEX). This procedure ran as written at V=12.0.0 on 2026-12-11
+(Server A, a fresh directory, the live site): every leg PASS, exit `0`.
+<!-- __s512_dg6_guide_v1__ -->
 
 Stop if `update-trust-root` does not exit `0`. sigstore-python writes its
 embedded copy of `trusted_root.json` at that path before it updates, so the
