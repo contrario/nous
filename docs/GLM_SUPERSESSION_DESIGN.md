@@ -36082,3 +36082,272 @@ document itself.
             PyPI during this seat, after the 14:58Z answer, and wrote
             nothing to core, A or B (OPERATOR, 15:57Z); the answer held
             as asked.
+
+  - S515 the number the operator gave the record of the seat S512,
+    written by that seat before its own landing and seal: the landing
+    of D513 and D514; the board of 12-08 in its order (README.md:32,
+    the Node 24 re-pin in core and nous-langchain, seal completeness,
+    F5 and F17, the release guide at 12.0.0); a host check on A that
+    is not NOUS; NUM515; the gate for D513's FG-S512-E; the codes
+    FG-S512-F to FG-S512-I; what is owed
+
+    R24 GOVERNS EVERY VALUE BELOW. THIS RECORD WAS WRITTEN BY THE SEAT
+    S512, ON 12-12, with D514's labels. A path with its digest names a
+    file of this seat's evidence, which S512's seal carries. A value ON
+    A was printed on A by a command the operator ran and pasted back;
+    the pastes are kept in this seat's evidence. Times are UTC; each
+    section names its day. Each run, control and readback below
+    evidences; nothing here is a Z3 or Farkas result. The checker that
+    built this record resolved every path and digest below and found
+    every other number in a cited file or in this seat's running log.
+
+    D515-1  WHAT D514 DOES NOT HOLD. D513 and D514 were written at
+            16:08:55Z on 12-08, before their landing, as D511 was
+            before its own (D514-1). Their landing, the board the
+            operator set that day and the rest of this seat are
+            recorded here. D515 is written before its own landing and
+            before S512's seal; the next seat records both.
+
+    D515-2  D513 AND D514 LANDED, 12-08, 16:13Z TO 17:18Z. Predictions
+            d513/D513_LANDING_PREDICTIONS.txt ce4b627d. The fixture's
+            first run missed (d513/land/fx_d513_out_run1.txt 928b177f:
+            CASES 24 OK 22, MUTANTS 17 KILLED 14): the container's
+            python3.12 lacked the tree's dependencies, the iso leg's
+            "import cli" failed (S509-N8's slip again); after N311 (a
+            pip install of them) the fixture held
+            (d513/land/fx_d513_out.txt 5e7b9b1f: CASES 24 OK 24,
+            MUTANTS 17 KILLED 17). The apply tool on copies: APPLY,
+            SKIP, REFUSED x3 (d513/apply_out.txt d1df4d47); claim lint
+            414 files, 0 violations (d513/x2_lint_out.txt d43cfd85).
+            L1 (d513/l1_out.txt e38cfbc8): commit 0fc584be, parent
+            288a7f6e, M docs/GLM_SUPERSESSION_DESIGN.md, blob 0171160d
+            to 182ca74e, COMMIT_GREEN, NOT_PUSHED. G1b, N312, was first
+            refused by the session's git proxy, nothing written
+            (d513/g1b_out_refused.txt ecf86387); after add_repo with
+            push access at the operator's pame it held
+            (d513/g1b_out.txt 1f2f2396). ON A, D513_A and D513_C: the
+            three kit names absent, then found by digest, both tools
+            OK. ON A, G2, N313 (d513/ona/g2_paste.txt 8cf09160): 5677
+            passed 13 skipped at parent and branch, OUTCOMES 5690
+            3000b704e633d0d7 both, OUTCOME_DIFF 0, VERIFY_RC 0. G3,
+            N314 (d513/g3_out.txt 1ee4b2d4): main 0fc584be,
+            FF_MAIN_GREEN. ON A, G4, N315 (d513/ona/g4_paste.txt
+            72217b1d): HEAD 288a7f6e to 0fc584be, FFLIVE_GREEN.
+            Readback N316 (numbers/refs_after_n316.txt 32e18edf): 234
+            refs; the ledger at main is the ledger at 288a7f6e with
+            D513 and D514 appended, byte for byte.
+
+    D515-3  BOARD ITEM 1, README.md:32 (RM32), 12-08 17:20Z TO 12-10
+            10:50Z. Line 32 said the toolchain is one PyPI package with
+            no LangChain dependency; still true (FG-S509-Q); the
+            sentence that names the adapter as its own package went on
+            line 32 itself, so later line numbers stay. Predictions
+            rm32/RM32_LANDING_PREDICTIONS.txt 55a3f667. Fixture
+            (rm32/land/fx_rm32_out.txt 17a08fbe): CASES 24 OK 24,
+            MUTANTS 17 KILLED 17. L1 (rm32/l1_out.txt f522c86d): commit
+            f7cc1c90 on 0fc584be, M README.md, blob cf7a0cdb to
+            fee3cf55. A pause from 17:28Z on 12-08 to 10:17Z on 12-10;
+            G1b, N317 (rm32/g1b_out.txt 50e2c5e3): main had not moved.
+            ON A, G2, N318 (rm32/ona/g2_paste.txt d962e8ed): OUTCOMES
+            5690 3000b704e633d0d7 both, OUTCOME_DIFF 0. G3, N319
+            (rm32/g3_out.txt 6cd2f0be): main f7cc1c90. ON A, G4, N320
+            (rm32/ona/g4_paste.txt e46038d9): HEAD 0fc584be to
+            f7cc1c90, FFLIVE_GREEN. Readback N321
+            (numbers/refs_after_n321.txt dddcbdc9): 235 refs.
+
+    D515-4  BOARD ITEM 2, THE NODE 24 RE-PIN, 12-10. GitHub's runners no
+            longer carry Node 20; JavaScript actions that target it run
+            on Node 24 with a warning (FG-S509-P). Read first: core's
+            release.yml and release-dryrun.yml pinned by SHA;
+            nous-diff.yml used mutable tags on a pull_request trigger
+            (FG-S512-F). N322 to N334 read each action's tags and its
+            action.yml. Predictions np24/NP24_PREDICTIONS.txt 5fbe82fc.
+            Each action moved to the first major whose action.yml runs
+            on node24, at its newest patch, pinned by full SHA;
+            nous-diff.yml pinned the same and its checkouts keep no
+            credentials. Fixture (np24/land/fx_np24_out.txt c5b9589e):
+            CASES 24 OK 24, MUTANTS 17 KILLED 17; actionlint 1.7.12
+            found nothing before or after. L1 (np24/l1_out.txt
+            99fc026c): commit 023acb40 on f7cc1c90, 3 files M. G1b,
+            N336 (np24/g1b_out.txt dc65d850): the proxy took the
+            workflow-file push. A dry run of release-dryrun.yml on the
+            branch, N337 (drn/n337_out.txt 8ab214df), predicted in
+            drn/DRN_PREDICTIONS.txt 87eed573: run 48532196876; count
+            5677 passed 13 skipped; build ABORT at PRE-FLIGHT, the gate
+            as designed (023acb40 is not v12.0.0's 46e4215d); 0 lines
+            "Node.js 20" (drn/n339_log.txt aa5c11a8; drn/rec_drn_out.txt
+            0abcfa2a: ROWS 9 HELD 9). ON A, G2
+            (np24/ona/g2_paste.txt c3130a30): OUTCOMES 5690
+            3000b704e633d0d7 both, OUTCOME_DIFF 0. G3, N340
+            (np24/g3_out.txt 3eeadde0): main 023acb40. ON A, G4
+            (np24/ona/g4_paste.txt 290b7ba8): HEAD f7cc1c90 to
+            023acb40, FFLIVE_GREEN. Readback N341
+            (numbers/refs_after_n341_t.txt 23815f72): 236 refs.
+            NOUS-LANGCHAIN (NLC24). Its release.yml header says it pins
+            core's SHAs, so it followed. Predictions
+            nlc24/NLC24_PREDICTIONS.txt 54b37a39. In a venv of N343:
+            412 passed before and after, outcomes equal; two mutants
+            each failed one test. Fixture (nlc24/land/fx_nlc24_out.txt
+            c7d6a9ed): CASES 14 OK 14, MUTANTS 8 KILLED 8. L1
+            (nlc24/l1_out.txt b25a4aa5): fbeacf8f on 5116442d, 1 file
+            M. G1b, N344, after add_repo for that repository
+            (nlc24/g1b_out.txt 6cbee978); G3, N345 (nlc24/g3_out.txt
+            4e8f69a4): main fbeacf8f. Readback N346
+            (k509/nlc_refs_after_n346.txt dbf2db73): 3 refs, tag
+            v0.1.0 unchanged. No release: the workflow runs on a tag.
+
+    D515-5  BOARD ITEM 3, SEAL COMPLETENESS, THE GATE FOR FG-S512-E
+            (D513: a seal that names a landing must carry its gates'
+            outputs), 12-10. A tool,
+            tools/sealcheck512.py 1fae5399, reads a seat's log and an
+            evidence tree; every "<path> <8hex>" in the log must be
+            recoverable by its digest, or listed in an allow file with
+            a reason. Controls on S510's real seal
+            (tools/ctl_sealcheck512_out.txt 8d3c2f19): CONTROLS 5 GOOD
+            5. MEASURED, S510's seal against its own log: 410 pairs, 24
+            not recoverable (19 MISSING, 5 CHANGED). S512 at 12:46Z on
+            12-10 (tools/sc512_now.txt 4a290f1b): PAIRS 170, CHANGED 4,
+            MISSING 8. S512's seal is GREEN only with every such pair
+            recovered or allowed.
+
+    D515-6  BOARD ITEM 4, F5 AND F17, 12-10 TO 12-11.
+            F5. MEASURED on 023acb40: gpt-4o-2024-08-06 parsed to
+            gpt-4o-2024-8-6 (the INT token made an int before the model
+            name joins it); no shipped .nous file and no key of
+            pricing/defaults.toml holds such a segment; a user program
+            naming such a model is hit. Predictions
+            f5/F5_PREDICTIONS.txt fc8f9b20: 16 cases, RED 9 failed 7
+            passed (f5/red_run.txt 8cfe1baf), GREEN 16
+            (f5/green_run.txt a095f08b); mutants 3 of 3 killed
+            (f5/mut_f5_out.txt befba129). Fixture
+            (f5/land/fx_f5_out.txt 9ca83980): CASES 24 OK 24. L1
+            (f5/l1_out.txt 9f2b2b16): c8681c58 on 023acb40. G1b, N347
+            (f5/g1b_out.txt 50ac349d). ON A, G2 (f5/ona/g2_paste.txt
+            83042ad6): parent 5677 passed, branch 5693 passed, 13
+            skipped each; OUTCOMES 5690 to 5706 42c32480a1a116fc;
+            OUTCOME_DIFF 16 NEW_PASSED 16. G3, N348 (f5/g3_out.txt
+            6535fe4b). ON A, G4 (f5/ona/g4_paste.txt 1738f2a6): HEAD
+            023acb40 to c8681c58. Readback N349
+            (numbers/refs_after_n349_t.txt 1d333638): 237 refs.
+            F17. MEASURED on c8681c58: conformance applied the
+            reasoning multiplier to recorded output tokens, while the
+            discharge check compared recorded tokens with the declared
+            maximum without it. N350 to N354 (web, read): OpenAI,
+            DeepSeek and Anthropic count reasoning tokens inside output
+            tokens; raw Gemini reports them apart; LangChain's
+            output_tokens is the sum. A claim of 13:37:36Z that a fix
+            must change the SMT canon was wrong and was corrected at
+            13:40:18Z before any write: the static side is consistent.
+            The gate f17/F17_GATE.md 0471e657 set three options; the
+            operator chose A: under certificate schema 5 recorded
+            tokens are billed tokens, discharge is recorded output
+            against max_out times mult, and schema 4 or lower keeps the
+            old formula, so old certificates still verify; the served
+            v3 verifier stays frozen. Predictions
+            f17/F17_PREDICTIONS.txt 196a9d70: 12 cases, RED 5 failed 7
+            passed (f17/red_run.txt dae12226), GREEN 12
+            (f17/green_run.txt 7c75ccd2); mutants 6 of 6 killed
+            (f17/mut_f17_out.txt 3ab56732; the first run,
+            f17/mut_f17_out_run1.txt 76eaa4f0, misread a parametrized
+            id and was the harness's fault). Fixture
+            (f17/land/fx_f17_out.txt 2b997e7f): CASES 24 OK 24. L1
+            (f17/l1_out.txt b7c4e721): dfa5af59 on c8681c58, 8 files.
+            G1b, N355 (f17/g1b_out.txt 58c70085). A pause of 9 h 41
+            min; ON A, G2 (f17/ona/g2_paste.txt 0885be65): no drift;
+            branch 5705 passed 13 skipped, OUTCOMES 5718
+            f3c475e29b2689fa; OUTCOME_DIFF 12 NEW_PASSED 12. G3, N356
+            (f17/g3_out.txt a46dfc02). ON A, G4 (f17/ona/g4_paste.txt
+            77ebfe36): HEAD c8681c58 to dfa5af59. Readback N357
+            (numbers/refs_after_n357_t.txt 91ed14f3): 238 refs.
+
+    D515-7  BOARD ITEM 6, 12-11 TO 12-12. Predictions
+            it6/ITEM6_PREDICTIONS.txt 206a0e16. ON A, one paste
+            (it6/ona/item6_a_paste.txt ef57d26b; N358 to N360 inside
+            it): the guide docs/VERIFYING_A_RELEASE.md run as written
+            at V=12.0.0 in a scratch dir it removed: every leg PASS
+            (1.3 re-derived 1 of 2 subjects, the wheel; the guide
+            fetches no sdist), PIN_EQUAL, 1.5 CONVERGENCE PASS with its
+            INDEX row PASS.
+            The guide pinned V=5.75.0 and its 1.5 expected no INDEX
+            row; RELEASE_INDEX_CLOSURE_DESIGN.md said 41 where the
+            census pins 42. DG6 (predictions dg6/DG6_PREDICTIONS.txt
+            f0016430): the guide at V=12.0.0 with INDEX in 1.5 and a
+            dated note of that run; a dated count note B512-1 in the
+            design; dated ledger entries saying 41 stay. Fixture
+            (dg6/land/fx_dg6_out.txt 886b0e51): CASES 24 OK 24. L1
+            (dg6/l1_out.txt f1bac634): c5ded24c on dfa5af59, 2 files.
+            G1b, N361 (dg6/g1b_out.txt 20c1829c). ON A, G2
+            (dg6/ona/g2_paste.txt 6cb44dd5): 5705 passed 13 skipped
+            both, OUTCOMES 5718 f3c475e29b2689fa both, OUTCOME_DIFF 0.
+            G3, N362 (dg6/g3_out.txt 0102bd21). After 34 h, ON A, G4
+            (dg6/ona/g4_paste.txt 144bba86): HEAD dfa5af59 to
+            c5ded24c. Readback N363 (numbers/refs_after_n363_t.txt
+            49a5e9b4): 239 refs, main c5ded24c.
+            ON A, NOT NOUS. The same paste showed baseline-dsh-check
+            failing daily on "diff control 2": the baseline held
+            /var/lib/deepseek-harness/settings.yaml at 6cbc47d7, 739 B;
+            the file was 670afc6e, 764 B. Read (it6/ona/r1_paste.txt
+            555fd127; it6/ona/r2_paste.txt 8c508de4): one write at
+            04:12:37Z on 11-21 by the harness app; the baseline keeps
+            digests only, so the old values exist nowhere on A; values
+            were printed masked. The operator made that change himself
+            (12-12). Re-based by it6/dsh_rebase512.sh 1018eeef,
+            rehearsed (it6/rh_w1_out.txt dac6e234: CASES 9 OK 9,
+            MUTANTS 4 KILLED 4), ON A (it6/ona/w1_paste.txt 11b52c4a):
+            the old pair kept as .v12, line 27 changed, sums 761ecf3a
+            (= it6/w1_sums_expected.txt 761ecf3a); the check run once
+            (it6/ona/v1_paste.txt e13f3d4e): diff control 0, rc=0.
+
+    D515-8  NUM515, 12-12. Predictions numbers/NUM515_PREDICTIONS.txt
+            49fdd1db; N364 brought nothing new
+            (numbers/refs_after_n364_t.txt 49a5e9b4). On main c5ded24c,
+            239 refs (numbers/rec515_out.txt b8046cbd): 515 FREE, 0 in
+            all 18 cells, outside [0, 0, 0], no WHERE line; 514
+            ATTRIBUTED to 0fc584be; 513 NOT ATTRIBUTED to that set
+            alone: f7cc1c90's message cites D513, a risk the
+            predictions named. Controls with wants that assumed 513
+            ATTRIBUTED: 3 BAD (numbers/ctl_num515_out.txt fd6586c5);
+            rebased on the measured main: CONTROLS 3 CONTROLS_BAD 0
+            (numbers/ctl_num515b_out.txt ea46591c).
+
+    D515-9  THE CODES.
+            FG-S512-E (D513) has its gate in D515-5: a seal can miss
+            files its own log cites by digest (S510's, 24 of 410);
+            sealcheck512 makes every pair recoverable or allowed with a
+            reason, before a seal.
+            FG-S512-F WORLD. A workflow on a pull_request trigger ran
+            actions by mutable tags with default credentials. Closed by
+            023acb40.
+            FG-S512-G SEAT. A control's expected set is a prediction
+            too. Four times in this seat a control or harness failed
+            and the expectation, not the instrument, was wrong: the DR
+            control (R9), the F17 mutant harness, the W1 rehearsal's
+            resummed case, NUM515's controls. Each kept its first run.
+            FG-S512-H SEAT. A command pasted with a heredoc echoes the
+            heredoc into its output (it6/ona/r1_paste.txt 555fd127):
+            the paste no longer shows the command, so its equality to
+            the file cannot be read. A kit with a heredoc goes to A as
+            a file, run after its digest check.
+            FG-S512-I WORLD, NOT NOUS. A drift check that keeps only
+            digests names a changed file but cannot say what changed;
+            for small files that hold no credentials, a root-only copy
+            in the baseline would let the next drift be diffed, masked.
+            SLIPS, each logged when seen: an N number asked twice
+            (N350 for N355); "no restart" logged at 11:05:06Z on 12-10
+            where uptime showed one; N357 ran before its line was
+            accepted (FG-S500-C); two typed digests caught before use;
+            an inference about the DSH baseline's archive habit logged
+            as fact at 11:39:00Z on 12-12 and marked an inference four
+            seconds later.
+
+    D515-10 WHAT IS OWED. The next release: CHANGELOG lines for F5 and
+            F17 (F17 moves verdicts for schema 5 certificates over
+            models with mult other than 1), the realized formula in
+            the docs, nous-api restarted at its G5 to load F5 and F17,
+            the guide's cold audit at 12.0.0 run live (Section 5).
+            nous-langchain sees F5 and F17 when its core pin moves.
+            The operator's, in the GitHub UI: branches s510-ca510,
+            s510-b1, s510-b3, s510-b9l, s510-d511, s509-d509,
+            s512-d513, s512-rm32, s512-np24, s512-f5, s512-f17,
+            s512-dg6 in contrario/nous; s512-nlc24 in nous-langchain.
+            The next seat: D515's landing and S512's seal, recorded.
