@@ -4,6 +4,41 @@
 
 ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
 
+### Changed  <!-- __s512_dc6_changelog_changed_v1__ -->
+
+- Runtime conformance certificates are schema 5. Recorded output
+  tokens are taken as billed tokens, reasoning included, as OpenAI,
+  DeepSeek and Anthropic report them: an event costs input rate x input
+  tokens + output rate x output tokens, with no reasoning multiplier,
+  and assumption discharge accepts recorded output tokens up to
+  max_output_tokens x the multiplier. The static per-call bound (input
+  rate x max input + output rate x max output x multiplier) is
+  unchanged, and so are the SMT canon and `smt_spec_sha256`. A
+  certificate of schema 4 or lower is recomputed under its own rule
+  (the multiplier charged on recorded output, discharge against
+  max_output_tokens), so certificates already issued verify as before;
+  the served v3 offline verifier is unchanged. For a model whose
+  multiplier is above 1 (in `pricing/defaults.toml`, deepseek-r1 at
+  5.0), a schema 5 certificate reports a lower realized total than
+  schema 4 did for the same trace and admits more output per event: a
+  run that failed bound_transfer or assumption_discharge under schema 4
+  can conform under schema 5. (F17)
+
+### Fixed  <!-- __s512_dc6_changelog_fixed_v1__ -->
+
+- A model name keeps its text. A segment of digits with a leading zero
+  was read as a number and lost the zero: `gpt-4o-2024-08-06` became
+  `gpt-4o-2024-8-6` and `o3-2025-04-16` became `o3-2025-4-16`, and such
+  a name then missed its row in a pricing table. No shipped program and
+  no key of `pricing/defaults.toml` holds such a segment. (F5)
+
+### Release process  <!-- __s512_dc6_changelog_release_v1__ -->
+
+- The workflows' actions moved to the first major whose `action.yml`
+  runs on Node 24, each pinned by full SHA; `nous-diff.yml`, on a
+  pull_request trigger, no longer uses mutable tags, and its checkouts
+  keep no credentials. (NP24)
+
 
 ## [12.0.0]  <!-- __s510_changelog_v12_0_0__ -->
 

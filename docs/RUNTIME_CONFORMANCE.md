@@ -27,10 +27,13 @@ probabilistic, the evidence is signed, byte-deterministic, and offline-checkable
 
 ---
 
-## The six obligations
+## The obligations
 
-`verify_conformance` computes six independent booleans; the overall verdict
-(`conformant`) is their conjunction, so an auditor sees exactly which one broke.
+<!-- __s512_dc6_conf_v1__ -->
+`verify_conformance` computes eight independent booleans (a certificate of
+schema 1 carries six; `sequence_ok` came with schema 2 and
+`codegen_binding_ok` with schema 4); the overall verdict (`conformant`) is
+their conjunction, so an auditor sees exactly which one broke.
 
 1. **binding** -- the re-derived spec and supplied pricing match the manifest's
    signed source/spec/pricing hashes, and the trace claims those same hashes.
@@ -38,14 +41,27 @@ probabilistic, the evidence is signed, byte-deterministic, and offline-checkable
    proof (an undeclared soul raises a precondition error, not a soft pass).
 3. **assumption_discharge** -- per-event token counts are within each soul's
    declared bounds; per-soul call count is within max_ticks; the max observed
-   tick is below max_ticks.
+   tick is below max_ticks. Under certificate schema 5 a recorded output count is
+   within its bound when it is at most max_output_tokens x the soul's
+   reasoning multiplier; schema 4 or lower compares it with max_output_tokens.
 4. **bound_transfer** -- the realized total, recomputed in Decimal under the
-   proof's own rates, is at or below the cost cap.
+   proof's own rates, is at or below the cost cap. Under schema 5 an event
+   costs input rate x input tokens + output rate x output tokens: recorded
+   output tokens are billed tokens, reasoning included, and the multiplier
+   does not apply to them. Schema 4 or lower charged the multiplier on
+   recorded output tokens, and its certificates are recomputed under that
+   rule.
 5. **authorization** -- every gated-action event carries a valid approver
    attestation bound to that exact event (vacuously true when no gated actions
    are declared; the gated set is declared in signed source via
    `law gated(<action>)` and re-derived by the verifier -- S141).
 6. **trace_signature** -- the trace's own Ed25519 signature verifies.
+7. **sequence** -- every sequence law of the re-derived spec holds over the
+   trace's action-labelled events (vacuous when the spec declares none).
+8. **codegen_binding** -- the `codegen_sha256` values present among the
+   trace, the manifest and the re-derived program agree (vacuous when fewer
+   than two are present). It evidences that the trace names the compiled
+   program; it does not show that the run executed it.
 
 Structural impossibilities -- a soul the proof never declared, an unknown event
 kind, a priced tool_call the cost MVP cannot model -- raise a typed precondition
@@ -73,7 +89,7 @@ nous conformance certify <trace.json> \
 ```
 
 The command re-derives the spec from the signed source and pricing, runs the
-six checks, builds the certificate, signs it with a persistent Ed25519 key
+checks, builds the certificate, signs it with a persistent Ed25519 key
 (default `~/.local/share/nous/keys/signing.key`), and writes
 `conformance.json`. A non-conformant run is still a legitimate signed result:
 the certificate records `conformant: false` with the failing obligations in its
@@ -81,7 +97,9 @@ the certificate records `conformant: false` with the failing obligations in its
 reserved for precondition errors (structurally unusable inputs).
 
 `nous conformance verify` re-derives the bounds from the source and prints
-the six booleans without emitting a certificate. It checks the manifest's
+six of the booleans (all but sequence and codegen_binding; a failure of
+either is printed among the failures, and a certificate carries both)
+without emitting a certificate. It checks the manifest's
 Ed25519 signature under the key the manifest carries and refuses one that
 does not verify (INTEGRITY, exit 1). With `--expect-signer`, and
 `--expect-manifest-signer` when the manifest's key differs, the trace and
@@ -301,7 +319,9 @@ the offline verifiers. It is not built and needs its own Innovation Gate.
   sequence/ordering obligations (authenticate-before-access, no-send-after-read,
   per-tick call limits) are future work and are where Z3 becomes load-bearing
   for the runtime path; the cost MVP itself needs only interval checks and a
-  Decimal sum.
+  Decimal sum. (S512: obligation 7 checks the declared sequence laws, and
+  assumption_discharge checks per-soul call counts against max_ticks; priced
+  tool calls remain future work.)
 
 ## Authorization obligation (#5): scope and limits
 <!-- __s139_u3_authorization_scope_doc__ -->
