@@ -36351,3 +36351,180 @@ document itself.
             s512-d513, s512-rm32, s512-np24, s512-f5, s512-f17,
             s512-dg6 in contrario/nous; s512-nlc24 in nous-langchain.
             The next seat: D515's landing and S512's seal, recorded.
+
+  - S517 the number the operator gave the entry the ledger owes for
+    the seat S512 after D515, written by the seat S516: D515's
+    landing; the debt measured and DC6; the closing RULE 0, twice,
+    and its C2F; N371; S512's seal and its check; FG-S512-G met twice
+    more; the codes FG-S512-J and FG-S512-K; what is owed
+
+    R24 GOVERNS EVERY VALUE BELOW. THIS RECORD WAS WRITTEN BY THE SEAT
+    S516, ON 12-14, with D515's labels, from S512's seal (its handoff,
+    its running log, its evidence), which S516 verified by the
+    kickoff's digests before reading it (D517-6). A path with its
+    digest names a file of S512's evidence, which S512's seal carries;
+    a path that starts s516/ names a file of S516's own evidence. A
+    value ON A was printed on A by a command the operator ran and
+    pasted back; the pastes are kept in that evidence. Times are UTC;
+    each section names its day. Each run, control and readback below
+    evidences; nothing here is a Z3 or Farkas result. The checker
+    that built this record resolved every path and digest below and
+    found every other number in a cited file or in a running log.
+
+    D517-1  WHAT D515 DOES NOT HOLD. D515 was written at 12:47:35Z on
+            12-12 and rewritten at 12:49:53Z, before its own landing
+            (D515-1). Its landing, the debt the operator named, DC6,
+            the closing runs and S512's seal came after it; S512's
+            handoff names them as owed (its section 6). They are
+            recorded here.
+
+    D517-2  D515 LANDED, 12-12, 12:48Z TO 13:35Z. Predictions
+            d515/D515_LANDING_PREDICTIONS.txt 0256d977. SLIP, seen
+            before L1: the entry as first written
+            (led/entry515_v1.txt e53e4770) defined FG-S512-E anew,
+            which D513 holds; it was rewritten (led/entry515.txt
+            7b6c1e86; checked, led/check515b_out.txt e89c4251: PAIRS
+            88 BAD 0, UNSEEN 0) and applied again; the X1 run on the
+            first tree was stopped, its output kept. The apply tool on
+            copies: APPLY, SKIP, REFUSED x3 (d515/drv_out.txt
+            2af3292c); applied (d515/apply_out.txt b765b603): +16847
+            B, the ledger's blob 182ca74e to f1767848. Claim lint 414
+            files, 0 violations (d515/x2_lint_out.txt ed12abf7).
+            Fixture (d515/land/fx_d515_out.txt 9761e9b1): CASES 24 OK
+            24, MUTANTS 17 KILLED 17. X1: 172 failed, 5509 passed, 37
+            skipped at c5ded24c and at the D515 tree, normalized
+            outcomes 57358b92 at both, OUTCOME_DIFF 0. L1
+            (d515/l1_out.txt 7a0244f0): commit 4e90b46e on c5ded24c,
+            COMMIT_GREEN, NOT_PUSHED. Controls, first run, 11 of 12
+            (d515/ctl_d515_out_run1.txt 98169e03): the G2_REALDG6 want
+            came from F17's set; the want fixed, 12 of 12
+            (d515/ctl_d515_out.txt b91c3560). G1b, N365
+            (d515/g1b_out.txt f9c3d3fd): PUSH_BRANCH_GREEN. ON A,
+            D515_A (d515/ona/d515_a_paste.txt 3e54de44): the three kit
+            names absent; D515_C (d515/ona/d515_c_paste.txt 266425af):
+            found by digest, verify and fflive OK. ON A, G2
+            (d515/ona/g2_paste.txt bc027dbe): 5705 passed, 13 skipped
+            at parent and branch, OUTCOMES 5718 f3c475e29b2689fa at
+            both, OUTCOME_DIFF 0, VERIFY_RC 0; 10 rows of 10. G3, N366
+            (d515/g3_out.txt 5534a8e2): FF_MAIN_GREEN. ON A, G4
+            (d515/ona/g4_paste.txt 27969bec): HEAD c5ded24c to
+            4e90b46e, FFLIVE_GREEN. Readback N367
+            (numbers/refs_after_n367_t.txt 7bb7453e): 240 refs,
+            s512-d515 added, nothing else; the ledger at main is the
+            ledger at c5ded24c with led/entry515.txt appended, byte
+            for byte.
+
+    D517-3  THE CLOSING RULE 0, RUN 1, 12-12, 13:36Z TO 13:47Z.
+            Predictions r3/R3_PREDICTIONS.txt 110acded: the opening
+            run's rows with HEAD, log and SUITE moved. Controls, first
+            run, 2 of 5 (r3/ctl_close_out_run1.txt 248c3056): the
+            harness read the ROWS summary line as a DIFF row; its
+            parse fixed, the reconcilers not: 5 of 5
+            (r3/ctl_close_out.txt ffc5bfd6). ON A, from 13:38:58Z
+            (r3/ona/r0_close_lf.txt a514146e): 20 rows of 20
+            (r3/rec_close_out.txt 4f72e3f0): HEAD 4e90b46e, SUITE
+            5705, CLAIM LINT 445 (the 447 risk named did not occur).
+            DC6 superseded this run.
+
+    D517-4  THE DEBT AND DC6, 12-12, 13:47Z TO 14:30Z. At the
+            operator's remark that technical debt should not pile up
+            (13:38Z), the seat measured it on main 4e90b46e. Bound to
+            the release: CHANGELOG [Unreleased] empty while F5 and F17
+            are on main; nous-api on A and B loaded 12.0.0 on 12-07;
+            PYTEST_FLOOR 5674 against 5705 passed; nous-langchain's
+            core pin; the guide's Section 5 cold audit names 5.75.0.
+            Payable then, docs only: docs/RUNTIME_CONFORMANCE.md
+            without schema 5's billed-token rule, and "six
+            obligations". The operator's word (13:49Z): DC6 now, the
+            release first in the next seat. Predictions
+            dc6/DC6_PREDICTIONS.txt 5156e260. Patch dc6/apply_dc6.py
+            d2941347; its first form (dc6/apply_dc6_v1.py 10f153c9)
+            said the certificate lists the failures where verify
+            prints them, reworded before L1. On copies
+            (dc6/drv_out.txt 4fce756c): APPLY, SKIP, REFUSED x2.
+            Applied (dc6/apply_out.txt 80594665): CHANGELOG,
+            RUNTIME_CONFORMANCE, ANNEX_IV; lint 414 files, 0
+            (dc6/x2_lint_out.txt d9c0ed35). Fixture
+            (dc6/land/fx_dc6_out.txt eb33d5c4): CASES 24 OK 24,
+            MUTANTS 17 KILLED 17. X1: outcomes 57358b92 at 4e90b46e
+            and at the DC6 tree. L1 (dc6/l1_out.txt e87451b6): commit
+            658f1eff on 4e90b46e. Controls 12 of 12, first run
+            (dc6/ctl_dc6_out.txt b91c3560). G1b, N368
+            (dc6/g1b_out.txt dc3ffde5): PUSH_BRANCH_GREEN. ON A, DC6_A
+            (dc6/ona/dc6_a_paste.txt 46608411) and DC6_C
+            (dc6/ona/dc6_c_paste.txt 8246fba2). ON A, G2
+            (dc6/ona/g2_paste.txt e830eeb6): 5705 passed, 13 skipped
+            at both, OUTCOMES 5718 at both, OUTCOME_DIFF 0, VERIFY_RC
+            0; 10 rows of 10. G3, N369 (dc6/g3_out.txt d67991db):
+            FF_MAIN_GREEN. ON A, G4 (dc6/ona/g4_paste.txt 9ee5b825):
+            HEAD 4e90b46e to 658f1eff, FFLIVE_GREEN. Readback N370
+            (numbers/refs_after_n370_t.txt 3d9eb12c): 241 refs,
+            s512-dc6 added; the three files at main are the seat's,
+            byte for byte. At 14:29:45Z, where C2 had been asked, A ran
+            G4DC6 a second time (dc6/ona/g4_rerun_paste.txt 16a5b2c0):
+            ALREADY_FF, no change to the tree.
+
+    D517-5  THE CLOSING RULE 0, RUN 2, AND C2F, 12-12 AND 12-13. The
+            reconciler with HEAD and log moved for DC6
+            (r3/reconcile_close512b.py ae346202); its controls held
+            (r3/ctlb_out.txt 42aea382). ON A, from 14:31:55Z on 12-12
+            (r3/ona/r0_close2_lf.txt 38221f1a): 20 rows of 20
+            (r3/rec_close2_out.txt 306b5722): HEAD = ORIGIN 658f1eff,
+            A 12.0.0 MainPID 2614073, B 12.0.0 MainPID 3556777, the
+            suite 5705 passed. ON A, C2F at 08:58Z on 12-13
+            (r3/ona/c2f_close_paste.txt 0b8e0954): A_FAILED_UNITS 0,
+            B_FAILED_UNITS 0, SSH_RC 0 (r3/rec_c2f_close_out.txt
+            2a15462a). N371 at 08:58:29Z
+            (numbers/refs_after_n371_t.txt 3d9eb12c): 241 refs,
+            nothing new after about 18 h.
+
+    D517-6  S512'S SEAL, 12-13, AND ITS CHECK, 12-14. Staged at
+            09:03:25Z on 12-13 after sealcheck512 on its dry run:
+            GREEN, 331 pairs, 20 allowed, each with its reason
+            (scr/seal512_allow.txt e50c5086). The kickoff named five
+            digests (s516/k/kick_digests.txt 5a19416c). S516 found
+            each once among the uploads, a flipped one not; the sums
+            file's four lines held; the archive held no link and no
+            absolute or .. path (s516/k/tar_list.txt 8208bae5); its
+            inner sums held for 1055 files. sealcheck512 on the
+            carried log: GREEN, PAIRS 334, CHANGED 0, MISSING 0,
+            ALLOWED 20 (s516/sealv/sc_out.txt 07128b4c); predicted
+            331 (s516/sealv/SEALV_PREDICTIONS.txt c8394f5f), a miss:
+            the staging line itself adds three pairs. handoff_vs_ev3:
+            1055 named, 0 bad, 0 not named (s516/sealv/hv_out.txt
+            f131db81). ON A, C1 at 00:44Z on 12-14
+            (s516/ona/c1_check_004400.txt fc1deba2): FOUND_COUNT 1 for
+            the sums file's digest, rule0_owner2.sh: OK, RC 0. S516's
+            opening RULE 0 found the state at the seal: 20 rows of 20
+            (s516/r0/rec_open_out.txt 1bd8a23c), C2F 4 of 4
+            (s516/r0/rec_c2f_out.txt 2a15462a).
+
+    D517-7  THE CODES.
+            FG-S512-G (D515) met twice more after D515 was written:
+            D515's controls (D517-2) and the closing controls
+            (D517-3); six times in S512 in all.
+            FG-S512-J SEAT. A digest named in a reply is copied from
+            a tool output shown in the same turn. A log line computes
+            its digests unseen; twice on 12-12 a reply named a digest
+            that no output had shown: the D515_C paste's (266425af)
+            and the second G4DC6 paste's (16a5b2c0). Each was
+            corrected in the next reply and logged.
+            FG-S512-K WORLD. nous conformance verify and certify print
+            six of the eight obligation booleans, and the module's
+            docstring says six; the verdict is the conjunction of
+            eight. Owed to the release.
+
+    D517-8  WHAT IS OWED. P0, the operator's word (13:49Z on 12-12):
+            release 12.1.0, carrying the [Unreleased] changelog (F17,
+            F5, NP24); nous-api restarted on A at its G5 and on B,
+            which loads F5 and F17; PYTEST_FLOOR with the hero stat;
+            the conformance CLI's docstring and printout (FG-S512-K,
+            code, with a test); the guide's Section 5 cold audit at
+            the new version; the release VSA with test_s502's census
+            (FG-S510-A); then nous-langchain's core pin. The
+            operator's, in the GitHub UI: branches s510-ca510, s510-b1,
+            s510-b3, s510-b9l, s510-d511, s509-d509, s512-d513,
+            s512-rm32, s512-np24, s512-f5, s512-f17, s512-dg6,
+            s512-d515, s512-dc6 in contrario/nous; s512-nlc24 in
+            nous-langchain. The next record: D517's own landing and
+            the seat S516.
