@@ -3,15 +3,16 @@
 `nous conformance verify <trace.json> --manifest <m.json> --prices <p.toml>
 --source <s.nous>` re-derives the SMT spec from the SIGNED source + pricing
 (Option B: bounds are never read from the unsigned proof_assumptions sibling),
-parses the manifest and trace, runs verify_conformance, and prints the six
+parses the manifest and trace, runs verify_conformance, and prints the eight
 independent obligation booleans plus a derived verdict.
 
 Exit codes:
-  0 = PASS (all six obligations hold)
+  0 = PASS (all eight obligations hold)
   1 = FAIL (a verdict: at least one obligation is False)
   2 = precondition error (structurally unusable inputs; refuse over guess)
 
 # __nous_cli_conformance_module_v1__
+# __s516_k1_docstring_v1__
 """
 from __future__ import annotations
 
@@ -337,6 +338,8 @@ def _print_detail(detail: "ConformanceDetail") -> None:  # __nous_cli_conformanc
     print(f"  bound_transfer       {_mark(detail.bound_transfer_ok)}")
     print(f"  authorization        {_mark(detail.authorization_ok)}")
     print(f"  trace_signature      {_mark(detail.trace_signature_ok)}")
+    print(f"  sequence             {_mark(detail.sequence_ok)}")  # __s516_k1_eight_marks_v1__
+    print(f"  codegen_binding      {_mark(detail.codegen_binding_ok)}")  # __s516_k1_eight_marks_v1__
     print("-" * 56)
     print(f"  realized_total       {detail.realized_total}")
     print(f"  cost_cap             {detail.cost_cap}")
@@ -466,6 +469,8 @@ def cmd_conformance(args: argparse.Namespace) -> int:
     print(f"  bound_transfer       {_mark(detail.bound_transfer_ok)}")
     print(f"  authorization        {_mark(detail.authorization_ok)}")
     print(f"  trace_signature      {_mark(detail.trace_signature_ok)}")
+    print(f"  sequence             {_mark(detail.sequence_ok)}")  # __s516_k1_eight_marks_v1__
+    print(f"  codegen_binding      {_mark(detail.codegen_binding_ok)}")  # __s516_k1_eight_marks_v1__
     print("-" * 56)
     print(f"  realized_total       {detail.realized_total}")
     print(f"  cost_cap             {detail.cost_cap}")
