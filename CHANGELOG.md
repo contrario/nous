@@ -4,6 +4,9 @@
 
 ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
 
+
+## [13.0.0]  <!-- __s516_changelog_v13_0_0__ -->
+
 ### Changed  <!-- __s512_dc6_changelog_changed_v1__ -->
 
 - Runtime conformance certificates are schema 5. Recorded output
@@ -31,6 +34,11 @@
   `gpt-4o-2024-8-6` and `o3-2025-04-16` became `o3-2025-4-16`, and such
   a name then missed its row in a pricing table. No shipped program and
   no key of `pricing/defaults.toml` holds such a segment. (F5)
+- `nous conformance verify` and `nous conformance certify` print all
+  eight obligations. `sequence` and `codegen_binding` were not
+  printed, so a run that failed either showed six PASS marks above
+  `VERDICT: FAIL`. The verdict, the exit codes and the certificate are
+  unchanged. (K1)  <!-- __s516_changelog_k1_v1__ -->
 
 ### Release process  <!-- __s512_dc6_changelog_release_v1__ -->
 
@@ -38,6 +46,22 @@
   runs on Node 24, each pinned by full SHA; `nous-diff.yml`, on a
   pull_request trigger, no longer uses mutable tags, and its checkouts
   keep no credentials. (NP24)
+
+### Notes  <!-- __s516_changelog_why_major_v1__ -->
+
+- 13.0.0 is a major version because a certificate it issues can
+  give another verdict for the same trace than 12.0.0 gave: under
+  schema 5 (F17, above), for a model whose multiplier is above 1, a
+  run that failed bound_transfer or assumption_discharge under
+  schema 4 can conform. A certificate of schema 4 or lower verifies
+  as it did under 12.0.0.
+- A consumer that compares verdicts across versions should read
+  `certificate_schema_version`; no command, option or module is
+  removed.
+- Apart from `_version`, `parser`, `conformance`,
+  `conformance_verifier`, `vsa_verifier` (the offline verifier text
+  it embeds) and `cli_conformance`, no module in the wheel changed.
+- The test floor is 5715; the suite passes 5716.
 
 
 ## [12.0.0]  <!-- __s510_changelog_v12_0_0__ -->

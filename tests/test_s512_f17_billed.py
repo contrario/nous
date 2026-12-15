@@ -8,6 +8,7 @@ max_out x mult. Certificates of schema 5 carry this; a certificate of
 schema 4 or less is recomputed under the formula it was signed with.
 __s512_f17_billed_v1__"""
 import dataclasses
+import hashlib  # __s516_b1_spec_version_free_v1__
 import tomllib
 from datetime import date
 from decimal import Decimal
@@ -15,6 +16,7 @@ from fractions import Fraction
 
 import pytest
 
+import _version  # __s516_b1_spec_version_free_v1__
 import conformance
 import conformance_verifier
 import offline_verifier_builder
@@ -46,7 +48,10 @@ verified_date = "2026-04-28"
 SRC = ("world W {\n    cost_cap: 1.00 USD\n    max_ticks: 5\n}\n"
        "soul R {\n    mind: m5 @ Tier1\n    tokens: input=1000 output=1000\n}\n"
        "soul P {\n    mind: m1 @ Tier1\n    tokens: input=1000 output=1000\n}\n")
-SPEC_SHA = "9928b92be7c5834cf0fadc3f73c82c7ddd231e0dc808fdf56ef873e91c3dba81"
+# The spec's canonical text carries the NOUS version on its NV: line,
+# so its digest moves at every release; the static side is pinned
+# without that line (seat S516, B1).  # __s516_b1_spec_version_free_v1__
+SPEC_SHA_NO_NV = "3c16469d8c88ad5806ac6e35fc8bf8126b0bce4b1b56dec1ce17567fb5dccf85"
 BILLED = Fraction(143, 20000)
 LEGACY = Fraction(671, 20000)
 
@@ -142,6 +147,10 @@ def test_b09_region_copies_equal_canonical(name):
 
 def test_b10_static_side_unchanged(world):
     _, spec, _ = world
-    assert spec.sha256() == SPEC_SHA
+    c = spec.canonical_str()  # __s516_b1_spec_version_free_v1__
+    assert [x for x in c.split("\n") if x.startswith("NV:")] == ["NV:" + _version.__version__]
+    rest = "\n".join(x for x in c.split("\n") if not x.startswith("NV:"))
+    assert hashlib.sha256(rest.encode("utf-8")).hexdigest() == SPEC_SHA_NO_NV
+    assert spec.sha256() == hashlib.sha256(c.encode("utf-8")).hexdigest()
     souls = conformance._conf_rc_parse_canon(spec.canonical_str())["souls"]
     assert souls["R"][4] == 5 and souls["P"][4] == 1
