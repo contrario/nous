@@ -101,10 +101,10 @@ def _mint(d: Path, i: dict) -> bytes:
 # ------------------------------------------------------- the served indexes
 
 
-def test_t00_forty_two_served_directories():
-    # __s510_b9l_census_v1__ S510 B9L: 12.0.0 served, 41 -> 42
-    assert len(DIRS) == 42 and VERSIONS[0] == "5.60.1"
-    assert VERSIONS[-1] == "12.0.0"
+def test_t00_forty_three_served_directories():
+    # __s516_b9l_census_v1__ S516 B9L: 13.0.0 served, 42 -> 43
+    assert len(DIRS) == 43 and VERSIONS[0] == "5.60.1"
+    assert VERSIONS[-1] == "13.0.0"
 
 
 @pytest.mark.parametrize("v", VERSIONS)
