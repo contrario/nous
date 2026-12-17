@@ -36528,3 +36528,218 @@ document itself.
             s512-d515, s512-dc6 in contrario/nous; s512-nlc24 in
             nous-langchain. The next record: D517's own landing and
             the seat S516.
+
+  - S519 the number the operator gave the record of the release 13.0.0,
+    written by the seat S516: D517's landing; K1; the release B1 to
+    B10; NLC13 in nous-langchain; DOC13; the closing RULE 0 and its
+    C2F; the slips; what is owed
+
+    R24 GOVERNS EVERY VALUE BELOW. THIS RECORD WAS WRITTEN BY THE SEAT
+    S516, ON 12-17, from its own running log and evidence. A path that
+    starts s516/ names a file of S516's evidence, which its seal
+    carries. A value ON A or ON B was printed there by a command the
+    operator ran and pasted back; the pastes are kept in that evidence.
+    Times are UTC; each section names its day. Each run, control and
+    readback below evidences; nothing here is a Z3 or Farkas result.
+    The checker that built this record resolved every path and digest
+    below and found every other number in a cited file or in the
+    running log.
+
+    D519-1  WHAT D517 DOES NOT HOLD. D517 was drafted at 01:48:40Z on
+            12-14, before its own landing (s516/led/entry517.txt
+            3f09c2db). Its landing and the seat's later work are
+            recorded here. D517-8's list of what was owed to P0 is met
+            below, at 13.0.0 in place of 12.1.0, by the operator's
+            ruling.
+
+    D519-2  D517 LANDED, 12-14, 02:13Z TO 23:25Z. Predictions
+            s516/d517/D517_LANDING_PREDICTIONS.txt 5838da09. Applied
+            (s516/d517/apply_out.txt d994c461): the ledger's blob
+            f1767848 to ee64d4ad. X1: OUTCOME_DIFF 0. L1
+            (s516/d517/l1_out.txt 199ba4d6): commit f7302399 on
+            658f1eff. G1b first REFUSED (s516/d517/g1b_out.txt
+            6fd12438, rc 40): the session's git proxy did not hold
+            contrario/nous; nothing written; the attach with push
+            access at the operator's pame, then G1b
+            (s516/d517/g1b_out2.txt 6d30f7eb): PUSH_BRANCH_GREEN. ON A,
+            G2 (s516/d517/ona/g2_paste.txt 8013358d): 5705 passed, 13
+            skipped at both, OUTCOME_DIFF 0. G3 (s516/d517/g3_out.txt
+            fd8b9982): FF_MAIN_GREEN. After a pause of about 20.5 h,
+            N384 read nothing moved; ON A, G4
+            (s516/d517/ona/g4_paste.txt f4f310f6): FFLIVE_GREEN.
+            Readback N385: the ledger at main, blob ee64d4ad, is the
+            ledger at 658f1eff with the entry appended.
+
+    D519-3  K1, 12-14 TO 12-15 (FG-S512-K). Predictions
+            s516/k1/K1_PREDICTIONS.txt 3afd8116. The conformance CLI
+            printed six marks in verify and certify, without sequence
+            and codegen_binding, and its docstring said six, where
+            DetailedConformance.ok is the conjunction of eight. K1
+            prints the eight and says eight, and a test holds it
+            (s516/k1/test_s516_k1_conformance_eight.py 4330cc9a): RED
+            11 failed, GREEN 11 passed, MUTANTS 4 KILLED 4
+            (s516/k1/drv_out.txt 9f87b15a). L1 (s516/k1/l1_out.txt
+            eb733bd7): commit 93e9b7b0 on f7302399. ON A, G2
+            (s516/k1/ona/g2_paste.txt 5b669a1d): 5705 passed at the
+            parent, 5716 at the branch, NEW_PASSED 11; G4
+            (s516/k1/ona/g4_paste.txt 3bced8ef): FFLIVE_GREEN. GitHub
+            main and A's tree 93e9b7b0.
+
+    D519-4  THE RELEASE AND B1, 12-14 TO 12-15. The whole release in
+            this seat, the operator's word (23:28Z on 12-14); the
+            version 13.0.0, his ruling (00:14Z on 12-15), and the notes
+            approved (00:22Z). Predictions
+            s516/p0/b1/B1_PREDICTIONS.txt cfe4b344, amended after an X1
+            miss (s516/p0/b1/B1_AMENDMENT_1.txt 745fc7d7). Commit
+            d35f2c07 on 93e9b7b0, seven files: the version, README, the
+            floor 5715, the notes, the two served pages, and F17's
+            test. ON A, G2 (s516/p0/b1/ona/g2_paste.txt 6c2a3517): 5716
+            passed, 13 skipped at both, OUTCOME_DIFF 0. The sitting: D3
+            (s516/p0/b1/sit/ona/d3_paste.txt c66f3144) served
+            index.html and docs/index.html, COPIED 2 EQUAL 2, 644,
+            owner root:root (not predicted; the integrity checker
+            compares sha256 only); R6 (s516/p0/b1/sit/ona/r6_paste.txt
+            9452d564) renewed the editable install, META 13.0.0; G5
+            (s516/p0/b1/sit/ona/g5_paste.txt 09536314) restarted
+            nous-api, MainPID 2614073 to 3729924, health 13.0.0.
+
+    D519-5  B2 TO B4, 12-15 TO 12-16. B2 (s516/p0/b2/ona/b2_paste.txt
+            f0c1a1b2): release.py --check stopped at 5c, 7 registry
+            digests MISSING, CHECK_RC 2, as predicted. B3: the registry
+            13.0.0, 189 entries, built and signed ON A from a tarball
+            of d35f2c07's tree, 1734 files
+            (s516/p0/b3/ona/b3a_paste.txt f25a5de9), and anchored
+            (s516/p0/b3/ona/b3b_paste.txt 24b3c05c): log_index
+            252932222; checked here offline
+            (s516/p0/b3/sv/verify_v13_out.txt 4f0e04e7). B3c: commit
+            b98e60ff carries the registry f212c81e and its sidecar; ON
+            A, G2 (s516/p0/b3c/ona/g2_paste.txt 55c65bc2), G4
+            (s516/p0/b3c/ona/g4_paste.txt 9c2c1c9a) and D3
+            (s516/p0/b3c/sit/ona/d3_paste.txt e805b31f). IR1
+            (s516/p0/b4/ona/ir1_paste.txt 5d8a5958): the 17:01:21Z
+            integrity run, after D3, CLEAN, 617 of 617; the public
+            registry f212c81e; FINDING, read: one failed unit on A,
+            sec-pending-check.service, a weekly read-only patch report,
+            not NOUS. B4 (s516/p0/b4/rec_b4_out.txt 879722a4): 15 of
+            15, all gates green for v13.0.0.
+
+    D519-6  THE DRY RUN, THE TAG, PYPI AND B, 12-16. DR
+            (s516/p0/dr/rec_dr_out.txt 29542acd): 17 of 17, the first
+            full build on S512's Node 24 pins, green. The tag v13.0.0,
+            object ca530e51 to b98e60ff, made and pushed from the
+            operator's computer (s516/p0/b5/rec_runA_out.txt 47995d66,
+            s516/p0/b5/rec_runB_out.txt b436c14e). The release run
+            built (s516/p0/b6/rec_rel_v13_out.txt 345e4ae9); the
+            operator approved the publish in the browser
+            (s516/p0/b7/b6_screenshot.png e042a392). PyPI: nous-lang
+            13.0.0, the wheel d6d24a8a and the sdist 2ccd2f5e, the
+            release build's and DR's, with their PEP 740 provenance
+            (s516/p0/b7/prov_nous_lang-13.0.0-py3-none-any.whl.json
+            6b35875b); the wheel against the tree, 162 equal, 0 differ
+            (s516/p0/b7/p6_wheel_vs_tree.txt 3b2222ba). B8 ON B
+            (s516/p0/b8/ona/r8a_paste.txt add41720,
+            s516/p0/b8/ona/r8b_paste.txt c5ad909f): HEAD 46e4215d to
+            b98e60ff, guard 59, nous-api as nousapi, PID 3556777 to
+            1484612, health 13.0.0.
+
+    D519-7  B9 AND B9L, THE RELEASE VSA, 12-16. Rehearsed here on the
+            release's own tree with a throwaway pin
+            (s516/p0/b9/reh_b9v13_out.txt 8f3335b5). ON A, B9a
+            (s516/p0/b9/ona/b9a_paste.txt 976aeea8): MINT_RC 0, FACTS
+            18/18, B9V13 GREEN, vsaPayloadSha256 a01a8977. B9b
+            (s516/p0/b9/ona/b9b_paste.txt 1922f1a8): anchored,
+            log_index 258201603, tree_size 258202408, FACTS 21/21,
+            TAR_SHA a574cdbd. The pack checked offline here, P0, V1 to
+            V4 and C1 to C3 as predicted
+            (s516/p0/b9/vo13/VO13_PREDICTIONS.txt ec30331d). FINDING
+            before B9L: the twelve files alone fail test_s502's census
+            (42 dirs, the last 12.0.0); it moves in the same commit to
+            43, the last 13.0.0 (FG-S510-A). Commit 35be70e1, 12 A and
+            1 M. ON A, G2 (s516/p0/b9/l/ona/g2_paste.txt a1771f99):
+            5716 passed at the parent, 5718 at the branch, OUTCOME_DIFF
+            4, the four census lines. G4 and the sitting; D3
+            (s516/p0/b9/l/ona/d3_paste.txt f39c8fda): COPIED 12 EQUAL
+            12, closed 19:14:35Z, before the integrity run due
+            19:30:42Z. IR2 (s516/p0/b9/l/ir2/ir2_paste.txt 9f2669b5):
+            that run CLEAN, 629 of 629; the public index.json 06ef7eb1.
+
+    D519-8  B10, THE COLD AUDIT, 12-16. ON B, as nobody, in an empty
+            environment (s516/p0/b10/ona/b10_paste.txt d0a59131): PASS
+            preflight, release-vsa, release-vsa-rekor, provenance,
+            vsa-vectors and verifier-registry; RESULT 5/5; AUDIT_RC 0;
+            checked here (s516/p0/b10/ona/rec_b10_out.txt 52805e08): 19
+            of 19.
+
+    D519-9  NLC13, NOUS-LANGCHAIN'S CORE PIN, 12-16 TO 12-17. Its
+            release.yml tested against core v12.0.0. FINDING
+            (s516/p0/nlc13/x1_base.txt 0da2317c): since 12-11 three
+            tests in tests/test_seal_flow.py fail on either core
+            release, 409 passed: their soul Router declared gpt-5-mini,
+            which core's pricing table marks removed_after 2026-12-11,
+            and nous verify --smt reads today's date. At the operator's
+            word, the pin and the fix in one commit
+            (s516/p0/nlc13/NLC13_AMENDMENT_1.txt 65dfd47b): that flow's
+            Router on gpt-4o-mini; 412 passed with core 13.0.0 and with
+            12.0.0 (s516/p0/nlc13/out_pt13.txt a1246a21). Commit
+            b43c6f92 on fbeacf8f; G3 (s516/p0/nlc13/g3_out.txt
+            1c593ca9): nous-langchain main b43c6f92.
+
+    D519-10 DOC13, THE GUIDE'S SECTION 5, 12-16 TO 12-17. Section 5
+            named 5.75.0; it names 13.0.0 and the B10 run
+            (s516/p0/doc13/DOC13_PREDICTIONS.txt 9bd5d62d). Commit
+            be6b3ff8 on 35be70e1. ON A, G2
+            (s516/p0/doc13/ona/g2_paste.txt c85391f6): 5718 passed at
+            both, OUTCOME_DIFF 0; G4 (s516/p0/doc13/ona/g4_paste.txt
+            48c15387): FFLIVE_GREEN. No deploy: docs/ is not served.
+
+    D519-11 THE CLOSE, 12-17. Closing RULE 0
+            (s516/r3/R3_PREDICTIONS.txt b3d37d03;
+            s516/r3/rec_close_out.txt a3e82694): 20 rows of 20: HEAD
+            be6b3ff8, v13.0.0 to b98e60ff, A 13.0.0 MainPID 3729924, B
+            13.0.0 1484612, FLOOR 5715, 5718 passed, lint 445, sidecars
+            295, mirror 629 CLEAN, registry 189 at 252932222, 43 VSA,
+            PyPI 13.0.0, Asklepios 3 healthy. C2F
+            (s516/r3/rec_c2f_close_out.txt fe33c544): 4 of 4, A's one
+            failed unit sec-pending-check, B none. The operator gave
+            519 (my read's next free was 518, which stays unused);
+            NUM519 counted both FREE before use
+            (s516/numbers/rec519_out.txt e281e14e).
+
+    D519-12 THE MISSES, each logged and read before the next act. K1's
+            X1 read 13 lines, not 11: a test at the base saw the other
+            suite's temp dir; alone it passed three times
+            (s516/k1/x1/rerun_s7b.txt 9107fd75); from then concurrent
+            suites get their own TMPDIR. B1's X1: F17's test pinned a
+            digest whose canonical text carries the version; amendment
+            1, a seventh file. B1's rehearsal served 664, predicted
+            644: rsync keeps an existing file's mode. IR1's word is
+            CLEAN, predicted OK. B9L_C's first paste: FOUND_COUNT 0,
+            the upload had not landed in /root; nothing ran. NLC13's
+            count, the finding in D519-9.
+
+    D519-13 THE SLIPS, MINE. None changed what reached A, B, GitHub or
+            PyPI. 12-14 02:10:07Z: an env listing printed one
+            variable's value whose name holds TOKEN, in this seat's own
+            tool output, sent nowhere; env is read by name only since.
+            Two digests no command had printed: "5b..." in the
+            18:47:29Z line of 12-16, corrected at 18:47:41Z; "5838ea53"
+            in the first draft of NLC13's amendment, replaced before
+            its hash (FG-S502-A). B3c's G3 sent without its COMMIT
+            argument (15:28:50Z on 12-16): refused rc 2 before any git
+            or network call. A sed moved a second pin (16:48:59Z on
+            12-16); PINS_FAIL 1 caught it. Reads of my own: a shell
+            compare that called IR1's command different (corrected
+            17:05:09Z); B5 RUN A's reconciler first run on the raw
+            paste; B9L's X1 compare blind to a SKIPPED reason cut at
+            another width; NLC13's inline fixture check; N409, a log
+            read refused while the run waited. Container tools: K1's
+            driver, B1's fixture paths, B8's control script. A mtime
+            stated as fact, qualified at 18:56:27Z.
+
+    D519-14 WHAT IS OWED. The operator's, in the GitHub UI: the
+            branches s516-d517, s516-k1, s516-b1, s516-b3, s516-b9l and
+            s516-doc13 in contrario/nous, and s516-nlc13 in
+            nous-langchain, with those D517-8 names, where they remain.
+            The failed unit on A is not NOUS; it is left as read. The
+            next record: D519's own landing and the seal of the seat
+            S516.
