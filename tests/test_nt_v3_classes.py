@@ -414,7 +414,11 @@ def test_r5_dossier_another_key_pinned(dated, tmp_path):
 # ------------------------------------------------------------------ R6
 
 
-def test_r6_gap_witness_is_outside(tmp_path):
+def test_r6_gap_witness_is_outside(tmp_path, dated_shipped_prices):
+    # __s520_a_dated_v1__ the shipped table dated to the run day, as the
+    # module mark of test_s134_gapw_e2e does for its own tests; that mark
+    # does not travel with its imported _issue (S520 X1: from 2027-01-25
+    # this test alone failed).
     import test_s134_gapw_e2e as gw
     if not gw.TEMPLATE.is_file():
         pytest.skip("aml demo source not present")

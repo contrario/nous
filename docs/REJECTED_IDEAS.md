@@ -273,3 +273,37 @@ One block per rejected idea:
   recomputes the cost obligations from the trace (798c6cfd), V3 gives
   exit classes, a mandatory auditor key and the manifest's signature
   under it (7263d725).
+
+### R8 -- a production clock override (--as-of) for the --smt price freshness rule (S520)
+
+<!-- __s520_r8_as_of_v1__ -->
+- Idea: a flag (--as-of DATE), an environment variable or an API
+  field that sets the day get_price_for_smt judges a price's age and
+  its removed_after at, on the commands that issue evidence (nous
+  verify --smt, nous conformance, ledger --source, emit-smt), so that
+  an issuance stops depending on the day it runs.
+- Searches run: the OBJ1 Innovation Gate, seat S520, 2026-12-18. The
+  tree at 1245e7ef: pricing.py (days_since, lifecycle_status),
+  smt_emit.emit_smt (a missing day is filled from the wall clock),
+  docs/ONE_PRICE_SOURCE_DESIGN.md sections 22.2 and 23.3. The shipped
+  table read with the tree's own code: every paid entry refused under
+  --smt from 2027-01-25. Container runs of the whole suite with the
+  clock at 2027-01-24 and 2027-01-25, and with the table's dates moved
+  instead: one test depended on the day. An issued dossier and the demo
+  conformance certificate verified offline at 2026-12-18, 2027-01-25
+  and 2030-01-01: the same result each time. Outside:
+  SOURCE_DATE_EPOCH, Sigstore's checks at a signed time
+  (CVE-2024-55655, CVE-2026-48816), RFC 5280's validation time, the
+  LiteLLM cost map.
+- Rejection reason: violates the honest boundary. The 90-day rule
+  exists so that a stale price cannot underwrite a new bound; a day the
+  caller sets defeats it (a backdating switch), and nothing binds that
+  day to trusted time. Already decided in
+  docs/ONE_PRICE_SOURCE_DESIGN.md section 23.3 D4 (S371, "No
+  production clock override"); this entry records it here. The deadline
+  it was proposed for is met by re-reading the prices by the S405
+  procedure.
+- Revisit trigger: never, for a day the caller chooses. Separate, and
+  still the operator's open decision: section 22.2 D4 (S369), reading
+  the day from the signed manifest's timestamp_utc when a dossier is
+  built.
