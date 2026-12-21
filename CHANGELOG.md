@@ -4,6 +4,30 @@
 
 ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
 
+### Changed  <!-- __s520_changelog_d7_reread_v1__ -->
+
+- `pricing/defaults.toml`: seven entries re-verified on 2026-12-21 against
+  first-party pages fetched and hashed on the release host:
+  `claude-opus-4-7`, `claude-sonnet-4-6`, `claude-haiku-4-5`,
+  `deepseek-flash`, `gpt-5-2`, `gpt-4o-mini` and `gemini-3-1-pro`. Every
+  rate equals the page; `verified_date` and `notes` change, and each
+  entry's notes name the page and its sha256. `gemini-3-1-pro`'s
+  `source_url` becomes `https://aistudio.google.com/docs/pricing`, where
+  the former address now redirects. Under `--smt` these entries, except
+  `gpt-4o-mini` (next item), are refused from 2027-03-22. 13.0.0 refuses
+  every paid entry of its table under `--smt` from 2027-01-25 (UTC). The
+  canonical pricing digest written into manifests moves from b87b1836 to
+  b90b45a8. Design: docs/ONE_PRICE_SOURCE_DESIGN.md section 27 (D520-1 to
+  D520-6).
+- `gpt-4o-mini` carries `removed_after = "2027-01-14"`. OpenAI's
+  deprecations page now lists the alias with the snapshot
+  `gpt-4o-mini-2024-07-18` for shutdown on that day. From 2027-01-15
+  `--smt` refuses it ("removed on 2027-01-14"), also for the shipped
+  `greek_tax_advisor.nous` and `noosphere_migrated.nous`, which name it;
+  its listed replacement has no entry in the table (D520-4).
+- `tests/test_s405_d8_reread.py`, which pinned the 2026-10-26 read, is
+  replaced by `tests/test_s520_d7_reread.py` (D520-5).
+
 
 ## [13.0.0]  <!-- __s516_changelog_v13_0_0__ -->
 

@@ -2565,3 +2565,123 @@ Kill criterion: a stored copy whose sha256 differs from this section, a
 re-asserted line or phrase that is no longer in it, or a date leg that
 fails in a way only a code change would fix, stops the data patch before
 it writes.
+
+## 27. S520 decisions (D520-1 to D520-6: the re-read of seven prices before the 2027-01-25 refusal, gpt-4o-mini removed after 2027-01-14), written before the data change
+
+<!-- __s520_doc_d7_reread_v1__ -->
+
+Read on Server A on 2026-12-21, 00:25:39Z, by /root/fetch_s520b.sh
+(sha256 3ec6045a...). The S405 read scripts were not kept, so the fetch
+was rebuilt: it checked that the live tree's pricing/defaults.toml was
+b18c80cc (read as aetherlang), refused unless every output name was
+absent, stored each page under /root with mode 0644 only on curl rc 0
+and HTTP 200, and printed its HTTP code, the address that answered,
+its size and its sha256. Nothing in the repository was written. The
+rows were read off the host, from the stored copies, each checked
+against its printed sha256 first (obj1/b/parse_b.py in the seat).
+
+Stored copies, all fetched on A on 2026-12-21:
+
+- /root/anthropic_pricing_s520.html, 904614 bytes, sha256
+  dec9fafba9dbdd449a8b6595cb1e788d11aad01f88951b155ce415f584b4da80
+- /root/anthropic_pricing_s520.md, 40321 bytes, sha256
+  6a0af8753acf19844612b1de8a4594c15db72301e46071c5ddb196ab93c4e99f
+- /root/anthropic_deprecations_s520.html, 635838 bytes, sha256
+  fb0417225b2ae7d219991c770c136389a21cf79e6130bd66228470c267d00b55
+- /root/anthropic_deprecations_s520.md, 14319 bytes, sha256
+  e49c854c8e3b776deff6411de04cc26f3b0f2c3cdf9caffe9b284d86ef963d06
+- /root/deepseek_pricing_s520.html, 29608 bytes, sha256
+  6e125bc1b2492bb43c6b0457339500964e2023c845b162962ebf1f3cd6b201f3,
+  fetched from https://api-docs.deepseek.com/quick_start/pricing/, its
+  canonical link the same address
+- /root/oai_pricing_s520.md, 28205 bytes, sha256
+  989a130e835d578177551c3cad14b97d1294fa60763c2d98fb02d67d06ddac86
+- /root/oai_deprecations_s520.md, 72391 bytes, sha256
+  6e68c1eea9dfacbd8696770516d3e3d53bf5c32182583fb6c0facf934009e2f0
+- /root/gemini_pricing_s520.html, 123600 bytes, sha256
+  c0866e9257fed36f8dbc1bfbaaefbd4a81c46d0194304b92fe1843b653d5dde8,
+  asked of https://ai.google.dev/gemini-api/docs/pricing and answered
+  by https://aistudio.google.com/docs/pricing after a redirect; titled
+  "Gemini Developer API pricing"
+
+- D520-1 Scope. The seven dated per-token entries of D405-1 that are
+  not removed: claude-opus-4-7, claude-sonnet-4-6, claude-haiku-4-5,
+  deepseek-flash, gpt-5-2, gpt-4o-mini and gemini-3-1-pro. gpt-5-mini
+  is removed after 2026-12-11 (D405-4) and is not re-read. deepseek-r1
+  stays as it is: the stored DeepSeek page names neither deepseek-r1,
+  deepseek-reasoner nor R1, so by D405-2 its date does not move; it has
+  been refused under --smt since 2026-09-28, and no removal date is on
+  the page, so none is written (ruled by the operator on 2026-12-21,
+  R3). llama-3-3-70b-local stays (per_hour, refused at any date, R4).
+  gpt-5.6-terra is not added (R5).
+- D520-2 Rule. D388-2 unchanged: an entry moves to verified_date
+  2026-12-21 only when its row on the stored page is present and equal
+  on every rate the entry records. All seven are:
+  - claude-opus-4-7, claude-sonnet-4-6, claude-haiku-4-5: input, 5m
+    cache write, cache hit and output in the Model pricing table of
+    the .md, the Batch table at half, and the .html text giving the
+    same five prices in its own column order;
+  - deepseek-flash: peak cache-miss input 0.3 and output 1.2 in the
+    deepseek-flash column; model version now DeepSeek-V4.1-Flash-1214;
+  - gpt-5-2 and gpt-4o-mini: in the second table under "### Standard
+    pricing data" (header Model, Input, Output, Cached input),
+    1.75/14.00/0.175 and 0.15/0.60/0.075;
+  - gemini-3-1-pro: under "## Gemini 3.1 Pro Preview", Standard, 2.00,
+    12.00 and 0.20 for prompts up to 200k tokens and the 4.00, 18.00 and
+    0.40 band above that its notes name.
+  Lifecycle, same run: claude-opus-4-7 Active, not before April 16,
+  2027; claude-sonnet-4-6 Active, not before February 17, 2027;
+  claude-haiku-4-5-20251001 Active ("Not sooner than October 15,
+  2026"); claude-opus-4-20250514 retired on 2026-06-15. OpenAI lists
+  gpt-5-mini (shutdown 2026-12-11) with gpt-6.1-terra as its listed
+  replacement, and no deprecation row names gpt-5.2.
+- D520-3 Notes and source. As D405-3: each moved entry's notes name the
+  page, the read day and the stored sha256 (the .html for the claude
+  entries); the costs the --smt bound does not cover stay named.
+  deepseek-flash's notes name DeepSeek-V4.1-Flash-1214. gemini-3-1-pro's
+  source_url becomes https://aistudio.google.com/docs/pricing, the
+  address that answered (R2), and its notes say that the former address
+  redirects there. One header comment records the re-read;
+  _last_verified stays 2026-06-29 and no rate changes. verified_date,
+  source_url, removed_after and notes are inside canonical_bytes, so
+  the canonical pricing digest moves; the CHANGELOG states the new
+  value.
+- D520-4 gpt-4o-mini lifecycle. The stored deprecations page lists, in
+  Upcoming deprecations, "Jan 14, 2027 | gpt-4o-mini,
+  gpt-4o-mini-2024-07-18 | Deprecated | gpt-6-luna | Oct 14, 2026". In
+  S405 the row named only the snapshot (D405-5, FG-S360-I); the alias is
+  now named, as gpt-5-mini's was in D405-4. gpt-4o-mini gets
+  removed_after = "2027-01-14" (R1). From 2027-01-15 get_price_for_smt
+  refuses it ("model 'gpt-4o-mini' cannot be used: removed on
+  2027-01-14"). No renamed_to: gpt-6-luna has no entry. Shipped
+  programs that name it (greek_tax_advisor.nous, noosphere_migrated.nous)
+  are not changed; under --smt they are refused from that day, which is
+  the provider's shutdown, and the CHANGELOG names them.
+- D520-5 Tests. tests/test_s520_d7_reread.py reads the shipped table
+  with fixed dates (D1, as D405-6). For each of the six entries not
+  removed it prices under --smt on 2027-03-21 and refuses on
+  2027-03-22 with "verified 91 days ago", which pins the date to
+  2026-12-21; gpt-5-mini refuses on 2026-12-12 and prices on 2026-12-11;
+  gpt-4o-mini refuses on 2027-01-15 with "removed on 2027-01-14" and
+  prices on 2027-01-14; the seven entries' notes name their stored
+  sha256 and the read day; deepseek-flash's source_url keeps its
+  trailing slash and gemini-3-1-pro's is the AI Studio address. 25
+  cases. tests/test_s405_d8_reread.py is deleted in the same commit
+  (it pins READ_DAY 2026-10-26 and the S405 sha256 values); section 26
+  and git keep it. The suite count does not move (25 out, 25 in).
+- D520-6 Release. The table ships in the wheel, so the change needs a
+  release before 2027-01-25, when 13.0.0 starts refusing every paid
+  entry under --smt; its notes say so in those words, with the new
+  refusal day 2027-03-22.
+
+Scope: pricing/defaults.toml (seven entries, one source_url, one
+removed_after and one header comment), the new test, the deleted test
+and a CHANGELOG [Unreleased] entry. No module, codegen, template or
+regression baseline moves. Before the commit the suite runs in the
+container on the real date and under faked clocks at 2027-01-15,
+2027-01-25 and 2027-03-22, at the parent and at the patched tree.
+
+Kill criterion: a stored copy whose sha256 differs from this section, a
+re-asserted value that is no longer on its page, or a clock leg that
+fails in a way only a code change would fix, stops the data patch
+before it writes.

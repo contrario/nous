@@ -57,6 +57,14 @@ _source_url     = "https://www.digitalapplied.com/blog/llm-api-pricing-index-q2-
 # 2026-12-11 (docs/ONE_PRICE_SOURCE_DESIGN.md section 26).
 # _last_verified stays at 2026-06-29 because four entries still carry
 # that date.  __s405_pricing_d8_reread_v1__
+# On 2026-12-21 seven of those entries (all but gpt-5-mini, removed)
+# were re-verified against first-party pages fetched and hashed on
+# Server A; each entry's notes name the page and its sha256,
+# gpt-4o-mini carries removed_after 2027-01-14, and gemini-3-1-pro's
+# source_url is the address that now serves its page
+# (docs/ONE_PRICE_SOURCE_DESIGN.md section 27). _last_verified stays at
+# 2026-06-29 because four entries still carry that date.
+# __s520_pricing_d7_reread_v1__
 _last_verified  = "2026-06-29"
 _currency       = "USD"
 
@@ -85,10 +93,10 @@ batch_discount_pct = 50
 # Increase for o3-class / R1-class models that emit invisible CoT.
 reasoning_token_multiplier = "1.0"
 
-verified_date = "2026-10-26"
+verified_date = "2026-12-21"
 source_url    = "https://platform.claude.com/docs/en/about-claude/pricing"
 verified_by   = "manual"
-notes         = "Verified from platform.claude.com/docs/en/about-claude/pricing fetched on Server A 2026-10-26, sha256 f600adb0254ce08f0dfd821b381b61d20bc8ef325007b039ab24016991ae6faf: input, output, 5-minute cache write, cache hit and the Batch API row equal this entry. The sha256 identifies the stored copy; a later fetch of the page need not match it byte for byte. The --smt bound prices input and output tokens at these rates; cache writes (1.25x the input rate for 5 minutes, 2x for 1 hour) and US-only inference (inference_geo, 1.1x on every token price) cost more and are not bounded."
+notes         = "Verified from platform.claude.com/docs/en/about-claude/pricing fetched on Server A 2026-12-21, sha256 dec9fafba9dbdd449a8b6595cb1e788d11aad01f88951b155ce415f584b4da80: input, output, 5-minute cache write, cache hit and the Batch API row equal this entry. The sha256 identifies the stored copy; a later fetch of the page need not match it byte for byte. The --smt bound prices input and output tokens at these rates; cache writes (1.25x the input rate for 5 minutes, 2x for 1 hour) and US-only inference (inference_geo, 1.1x on every token price) cost more and are not bounded."
 
 
 [models."claude-opus-4"]
@@ -105,10 +113,10 @@ input_cached_per_1m      = "0.30"
 input_cache_write_per_1m = "3.75"
 batch_discount_pct = 50
 reasoning_token_multiplier = "1.0"
-verified_date = "2026-10-26"
+verified_date = "2026-12-21"
 source_url    = "https://platform.claude.com/docs/en/about-claude/pricing"
 verified_by   = "manual"
-notes         = "Verified from platform.claude.com/docs/en/about-claude/pricing fetched on Server A 2026-10-26, sha256 f600adb0254ce08f0dfd821b381b61d20bc8ef325007b039ab24016991ae6faf: input, output, 5-minute cache write, cache hit and the Batch API row equal this entry. The sha256 identifies the stored copy; a later fetch of the page need not match it byte for byte. The --smt bound prices input and output tokens at these rates; cache writes (1.25x the input rate for 5 minutes, 2x for 1 hour) and US-only inference (inference_geo, 1.1x on every token price) cost more and are not bounded."
+notes         = "Verified from platform.claude.com/docs/en/about-claude/pricing fetched on Server A 2026-12-21, sha256 dec9fafba9dbdd449a8b6595cb1e788d11aad01f88951b155ce415f584b4da80: input, output, 5-minute cache write, cache hit and the Batch API row equal this entry. The sha256 identifies the stored copy; a later fetch of the page need not match it byte for byte. The --smt bound prices input and output tokens at these rates; cache writes (1.25x the input rate for 5 minutes, 2x for 1 hour) and US-only inference (inference_geo, 1.1x on every token price) cost more and are not bounded."
 
 
 [models."claude-haiku-4-5"]
@@ -121,10 +129,10 @@ input_cached_per_1m      = "0.10"
 input_cache_write_per_1m = "1.25"
 batch_discount_pct = 50
 reasoning_token_multiplier = "1.0"
-verified_date = "2026-10-26"
+verified_date = "2026-12-21"
 source_url    = "https://platform.claude.com/docs/en/about-claude/pricing"
 verified_by   = "manual"
-notes         = "Verified from platform.claude.com/docs/en/about-claude/pricing fetched on Server A 2026-10-26, sha256 f600adb0254ce08f0dfd821b381b61d20bc8ef325007b039ab24016991ae6faf: input, output, 5-minute cache write, cache hit and the Batch API row equal this entry. The sha256 identifies the stored copy; a later fetch of the page need not match it byte for byte. The --smt bound prices input and output tokens at these rates; cache writes (1.25x the input rate for 5 minutes, 2x for 1 hour) cost more and are not bounded."
+notes         = "Verified from platform.claude.com/docs/en/about-claude/pricing fetched on Server A 2026-12-21, sha256 dec9fafba9dbdd449a8b6595cb1e788d11aad01f88951b155ce415f584b4da80: input, output, 5-minute cache write, cache hit and the Batch API row equal this entry. The sha256 identifies the stored copy; a later fetch of the page need not match it byte for byte. The --smt bound prices input and output tokens at these rates; cache writes (1.25x the input rate for 5 minutes, 2x for 1 hour) cost more and are not bounded."
 
 
 # ---------------------------------------------------------------------
@@ -145,10 +153,10 @@ prompt_caching_supported = true
 input_cached_per_1m      = "0.175"
 batch_discount_pct = 50
 reasoning_token_multiplier = "1.0"
-verified_date = "2026-10-26"
+verified_date = "2026-12-21"
 source_url    = "https://developers.openai.com/api/docs/pricing"
 verified_by   = "manual"
-notes         = "Standard tier. Verified from developers.openai.com/api/docs/pricing.md fetched on Server A 2026-10-26, sha256 606acc6693f882253e203e30da2fbfd23f28b02540a98f26fce93c5cdc04e9dd. Fast mode (formerly Priority) bills at a higher published rate and is not bounded by this entry."
+notes         = "Standard tier. Verified from developers.openai.com/api/docs/pricing.md fetched on Server A 2026-12-21, sha256 989a130e835d578177551c3cad14b97d1294fa60763c2d98fb02d67d06ddac86. Fast mode (formerly Priority) bills at a higher published rate and is not bounded by this entry."
 
 
 [models."gpt-5-mini"]
@@ -180,10 +188,10 @@ prompt_caching_supported = true
 input_cached_per_1m      = "0.20"
 batch_discount_pct = 50
 reasoning_token_multiplier = "1.0"
-verified_date = "2026-10-26"
-source_url    = "https://ai.google.dev/gemini-api/docs/pricing"
+verified_date = "2026-12-21"
+source_url    = "https://aistudio.google.com/docs/pricing"
 verified_by   = "manual"
-notes         = "Standard tier, prompts <=200K tokens, published for gemini-3.1-pro-preview. Verified from ai.google.dev/gemini-api/docs/pricing fetched on Server A 2026-10-26, sha256 51f4314aa6d4c39c14bd4ebab3c54c283158784fe46db07ba0195e4e78c329f5. Not bounded by this entry: prompts >200K (4.00 input, 18.00 output, 0.40 cached), cache storage (4.50 per 1M tokens per hour), and the Priority tier. Tiered pricing is a v2.x schema feature (deferred). No cache-write rate is published, so none is recorded."
+notes         = "Standard tier, prompts <=200K tokens, published for gemini-3.1-pro-preview. Verified from aistudio.google.com/docs/pricing (ai.google.dev/gemini-api/docs/pricing redirects there) fetched on Server A 2026-12-21, sha256 c0866e9257fed36f8dbc1bfbaaefbd4a81c46d0194304b92fe1843b653d5dde8. Not bounded by this entry: prompts >200K (4.00 input, 18.00 output, 0.40 cached), cache storage (4.50 per 1M tokens per hour), and the Priority tier. Tiered pricing is a v2.x schema feature (deferred). No cache-write rate is published, so none is recorded."
 
 
 # ---------------------------------------------------------------------
@@ -226,10 +234,10 @@ output_per_1m = "1.20"
 prompt_caching_supported = true
 batch_discount_pct = 0
 reasoning_token_multiplier = "1.0"
-verified_date = "2026-10-26"
+verified_date = "2026-12-21"
 source_url    = "https://api-docs.deepseek.com/quick_start/pricing/"
 verified_by   = "manual"
-notes         = "Verified from api-docs.deepseek.com/quick_start/pricing/ fetched on Server A 2026-10-26, sha256 b856a6e93fa4793ecc8f3fd03a01bb7d8f7572f78a4739da8ce6dbdb09328d66: the peak cache-miss input and output rates in the deepseek-flash column (model version DeepSeek-V4.1-Flash-1017) equal this entry. Off-peak rates are half of peak; the bound uses peak. The page also publishes cache-hit rates, which this entry does not record."
+notes         = "Verified from api-docs.deepseek.com/quick_start/pricing/ fetched on Server A 2026-12-21, sha256 6e125bc1b2492bb43c6b0457339500964e2023c845b162962ebf1f3cd6b201f3: the peak cache-miss input and output rates in the deepseek-flash column (model version DeepSeek-V4.1-Flash-1214) equal this entry. Off-peak rates are half of peak; the bound uses peak. The page also publishes cache-hit rates, which this entry does not record."
 
 
 [models."deepseek-v4-flash"]  # __s361_deepseek_v4flash_alias_v1__
@@ -289,10 +297,11 @@ pricing_model  = "per_token"
 input_per_1m  = "0.15"
 output_per_1m = "0.60"
 input_cached_per_1m = "0.075"
-verified_date = "2026-10-26"
+verified_date = "2026-12-21"
 source_url    = "https://developers.openai.com/api/docs/pricing"
 verified_by   = "manual"
-notes         = "Inference (standard API) rates, NOT fine-tuning rates. Standard tier. Verified from developers.openai.com/api/docs/pricing.md fetched on Server A 2026-10-26, sha256 606acc6693f882253e203e30da2fbfd23f28b02540a98f26fce93c5cdc04e9dd. Fast mode bills at a higher published rate and is not bounded by this entry. developers.openai.com/api/docs/deprecations.md (fetched on Server A 2026-10-26, sha256 b5d1cafefc8a491f2c095d77359a6ca185498baa5f65a66bac1cb722e188855f) gives only the dated snapshot gpt-4o-mini-2024-07-18 for shutdown on 2027-01-14 (notice of 2026-10-14), so no lifecycle is recorded on this alias."
+removed_after = "2027-01-14"
+notes         = "Inference (standard API) rates, NOT fine-tuning rates. Standard tier. Verified from developers.openai.com/api/docs/pricing.md fetched on Server A 2026-12-21, sha256 989a130e835d578177551c3cad14b97d1294fa60763c2d98fb02d67d06ddac86. Fast mode bills at a higher published rate and is not bounded by this entry. developers.openai.com/api/docs/deprecations.md (fetched on Server A 2026-12-21, sha256 6e68c1eea9dfacbd8696770516d3e3d53bf5c32182583fb6c0facf934009e2f0) lists the alias gpt-4o-mini with the snapshot gpt-4o-mini-2024-07-18 for shutdown on 2027-01-14 (notice of 2026-10-14; listed replacement gpt-6-luna, which has no entry), so removed_after records that day."
 
 # ---------------------------------------------------------------------
 # OpenRouter -- free variants dispatched by nous_runtime.RUNTIME_TIERS
