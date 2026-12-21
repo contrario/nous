@@ -28,6 +28,15 @@ jobs:
         run: rsync --version
       - name: Run both suites
         run: python -B controls/r34/run.py source results
+      - name: Report paired outcome
+        if: always()
+        run: |
+          if test -f results/result.json; then
+            cat results/result.json
+          else
+            echo "HOLD - no result file"
+            exit 1
+          fi
       - name: Keep test results
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
