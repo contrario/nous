@@ -82,6 +82,8 @@ def build_continuity_parser(sub: "argparse._SubParsersAction") -> None:
     pv = cs.add_parser(
         "verify", help="Walk a continuity ledger fail-closed (in-process)"
     )
+    pv.add_argument("--evidence-report", action="store_true",
+                    help="Add per-link receipt status to in-process --json output")
     pv.add_argument("--ledger", required=True, help="Dir of link subdirs")
     pv.add_argument(
         "--key", default=None,
@@ -300,6 +302,14 @@ def _verify_with_checkpoint(args: argparse.Namespace) -> int:  # __s180_p4_check
 
 
 def _cmd_verify(args: argparse.Namespace) -> int:
+    report = getattr(args, "evidence_report", False)
+    if report:
+        checkpoint_options = ("log_key", "prior_checkpoint", "witness_key", "witness_name")
+        if not args.json or any(getattr(args, opt, None) is not None
+                                for opt in checkpoint_options):
+            print("verify: --evidence-report requires --json without checkpoint "
+                  "or witness options", file=sys.stderr)
+            return 2
     if getattr(args, "log_key", None) or getattr(args, "prior_checkpoint", None):  # __s180_p4_checkpoint_verify_v1__  # __s183_p3_prior_dispatch_v1__
         return _verify_with_checkpoint(args)
     ledger = Path(args.ledger)
@@ -335,6 +345,10 @@ def _cmd_verify(args: argparse.Namespace) -> int:
         print("verify: " + what + ": " + str(e), file=sys.stderr)
         return 1
 
+    if report:
+        receipt_presence = [
+            ("receipt" in b, b.get("receipt") is not None) for b in bundles
+        ]
     keys = None
     if args.key:
         if not args.iss:
@@ -357,11 +371,38 @@ def _cmd_verify(args: argparse.Namespace) -> int:
         return 1
 
     if args.json:
-        print(json.dumps({
+        output = {
             "verdict": "PASS", "n_links": rep["n_links"],
             "n_witnessed": rep["n_witnessed"],
             "witnessed_ratio": rep["witnessed_ratio"], "order": rep["order"],
-        }, sort_keys=True))
+        }
+        if report:
+            presence = {b["link"]["this_link_digest"]: state
+                        for b, state in zip(bundles, receipt_presence)}
+            links = []
+            for item in rep["per_link"]:
+                digest = item["this_link_digest"]
+                exists, supplied = presence[digest]
+                if item["witnessed"]:
+                    status = "VERIFIED"
+                elif not exists:
+                    status = "ABSENT"
+                elif not supplied:
+                    status = "EMPTY"
+                else:
+                    status = "NOT_CHECKED"
+                links.append({"link": digest, "counterparty_receipt": status})
+            output["evidence_report"] = {
+                "schema": "nous.continuity.evidence.v1-draft",
+                "integrity": "VERIFIED",
+                "scope": "supplied_continuity_links",
+                "counterparty_key_supplied": bool(args.key),
+                "links": links,
+                "completeness": "UNKNOWN",
+                "freshness": "UNKNOWN",
+                "receiver_ack": "UNKNOWN",
+            }
+        print(json.dumps(output, sort_keys=True))
     else:
         print("VERDICT: PASS  " + str(rep["n_links"])
               + " contiguous certified link(s), " + str(rep["n_witnessed"])
