@@ -4,6 +4,20 @@
 
 ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
 
+
+## [14.0.0]  <!-- __s520_changelog_v14_0_0__ -->
+
+### Added  <!-- __s520_changelog_evidence_report_v1__ -->
+
+- `nous continuity verify --evidence-report`, with `--json`: on a
+  passing verify the JSON output gains an `evidence_report` object
+  (schema `nous.continuity.evidence.v1-draft`) that gives each link's
+  counterparty receipt as `VERIFIED`, `ABSENT`, `EMPTY` or
+  `NOT_CHECKED` and reports completeness, freshness and receiver
+  acknowledgement as `UNKNOWN`. The flag exits 2 without `--json` or
+  with a checkpoint or witness option. Without the flag the output is
+  unchanged. (PR #2)
+
 ### Changed  <!-- __s520_changelog_d7_reread_v1__ -->
 
 - `pricing/defaults.toml`: seven entries re-verified on 2026-12-21 against
@@ -27,6 +41,18 @@
   its listed replacement has no entry in the table (D520-4).
 - `tests/test_s405_d8_reread.py`, which pinned the 2026-10-26 read, is
   replaced by `tests/test_s520_d7_reread.py` (D520-5).
+
+### Notes  <!-- __s520_changelog_why_major_v1__ -->
+
+- 14.0.0 is a major version because it refuses what 13.0.0 accepted:
+  under `--smt`, from 2027-01-15 to 2027-01-24 (UTC), 13.0.0 prices
+  `gpt-4o-mini` and 14.0.0 refuses it as removed. No command, option
+  or module is removed.
+- A consumer on 13.0.0 that compiles with `--smt` against a paid model
+  of the table needs 14.0.0 before 2027-01-25 (UTC).
+- Apart from `_version` and `cli_continuity`, no module in the wheel
+  changed; of its data files, `pricing/defaults.toml` changed (above).
+- The test floor is 5725; the suite passes 5726.
 
 
 ## [13.0.0]  <!-- __s516_changelog_v13_0_0__ -->
