@@ -1,0 +1,140 @@
+--- a/cli_continuity.py
++++ b/cli_continuity.py
+@@ -82,6 +82,8 @@
+     pv = cs.add_parser(
+         "verify", help="Walk a continuity ledger fail-closed (in-process)"
+     )
++    pv.add_argument("--evidence-report", action="store_true",
++                    help="Add per-link receipt status to in-process --json output")
+     pv.add_argument("--ledger", required=True, help="Dir of link subdirs")
+     pv.add_argument(
+         "--key", default=None,
+@@ -300,6 +302,14 @@
+ 
+ 
+ def _cmd_verify(args: argparse.Namespace) -> int:
++    report = getattr(args, "evidence_report", False)
++    if report:
++        checkpoint_options = ("log_key", "prior_checkpoint", "witness_key", "witness_name")
++        if not args.json or any(getattr(args, opt, None) is not None
++                                for opt in checkpoint_options):
++            print("verify: --evidence-report requires --json without checkpoint "
++                  "or witness options", file=sys.stderr)
++            return 2
+     if getattr(args, "log_key", None) or getattr(args, "prior_checkpoint", None):  # __s180_p4_checkpoint_verify_v1__  # __s183_p3_prior_dispatch_v1__
+         return _verify_with_checkpoint(args)
+     ledger = Path(args.ledger)
+@@ -335,6 +345,10 @@
+         print("verify: " + what + ": " + str(e), file=sys.stderr)
+         return 1
+ 
++    if report:
++        receipt_presence = [
++            ("receipt" in b, b.get("receipt") is not None) for b in bundles
++        ]
+     keys = None
+     if args.key:
+         if not args.iss:
+@@ -357,11 +371,38 @@
+         return 1
+ 
+     if args.json:
+-        print(json.dumps({
++        output = {
+             "verdict": "PASS", "n_links": rep["n_links"],
+             "n_witnessed": rep["n_witnessed"],
+             "witnessed_ratio": rep["witnessed_ratio"], "order": rep["order"],
+-        }, sort_keys=True))
++        }
++        if report:
++            presence = {b["link"]["this_link_digest"]: state
++                        for b, state in zip(bundles, receipt_presence)}
++            links = []
++            for item in rep["per_link"]:
++                digest = item["this_link_digest"]
++                exists, supplied = presence[digest]
++                if item["witnessed"]:
++                    status = "VERIFIED"
++                elif not exists:
++                    status = "ABSENT"
++                elif not supplied:
++                    status = "EMPTY"
++                else:
++                    status = "NOT_CHECKED"
++                links.append({"link": digest, "counterparty_receipt": status})
++            output["evidence_report"] = {
++                "schema": "nous.continuity.evidence.v1-draft",
++                "integrity": "VERIFIED",
++                "scope": "supplied_continuity_links",
++                "counterparty_key_supplied": bool(args.key),
++                "links": links,
++                "completeness": "UNKNOWN",
++                "freshness": "UNKNOWN",
++                "receiver_ack": "UNKNOWN",
++            }
++        print(json.dumps(output, sort_keys=True))
+     else:
+         print("VERDICT: PASS  " + str(rep["n_links"])
+               + " contiguous certified link(s), " + str(rep["n_witnessed"])
+--- /dev/null
++++ b/tests/test_evidence_report.py
+@@ -0,0 +1,59 @@
++import json
++
++import pytest
++
++from test_s177_cli_continuity import _AUD, _ISS, _build_two_link_ledger, _keys, _run
++
++
++@pytest.fixture
++def ledger(tmp_path, capsys):
++    path = _build_two_link_ledger(tmp_path, *_keys(tmp_path))
++    capsys.readouterr()
++    return path
++
++
++def verify(path):
++    return ["continuity", "verify", "--ledger", str(path), "--evidence-report"]
++
++
++@pytest.mark.parametrize("flag", [
++    "--witness-key", "--witness-name", "--prior-checkpoint", "--log-key",
++])
++def test_checkpoint_options_require_separate_verification(ledger, capsys, flag):
++    rc = _run(verify(ledger) + ["--json", flag, "unused"])
++    captured = capsys.readouterr()
++    assert rc == 2
++    assert "--evidence-report" in captured.err
++    assert not captured.out
++
++
++def test_json_required(ledger):
++    assert _run(verify(ledger)) == 2
++
++
++@pytest.mark.parametrize("key", [True, False])
++def test_report_in_chain_order(ledger, capsys, key):
++    (ledger / "001" / "receipt.jws").unlink()
++    (ledger / "000").rename(ledger / "zzz")
++    args = verify(ledger) + ["--json"]
++    if key:
++        args += ["--key", str(ledger.parent / "cp_pub.pem"), "--iss", _ISS, "--aud", _AUD]
++    assert _run(args) == 0
++    data = json.loads(capsys.readouterr().out)
++    report = data.pop("evidence_report")
++    assert [r["link"] for r in report["links"]] == data["order"]
++    expected = ["VERIFIED" if key else "NOT_CHECKED", "ABSENT"]
++    assert [r["counterparty_receipt"] for r in report["links"]] == expected
++    for field in ("freshness", "completeness", "receiver_ack"):
++        assert report[field] == "UNKNOWN"
++    args.remove("--evidence-report")
++    assert _run(args) == 0
++    assert json.loads(capsys.readouterr().out) == data
++
++
++def test_failed_input_has_no_positive_report(ledger, capsys):
++    (ledger / "001" / "trace.json").unlink()
++    assert _run(verify(ledger) + ["--json"]) == 1
++    data = json.loads(capsys.readouterr().out)
++    assert data["verdict"] == "FAIL"
++    assert "evidence_report" not in data

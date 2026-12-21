@@ -1,0 +1,47 @@
+name: R8.34 paired regression
+on:
+  push:
+    branches:
+      - verify/r8-34-279ee8bc
+permissions:
+  contents: read
+jobs:
+  paired:
+    if: github.repository == 'contrario/nous'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          path: controls
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          path: source
+          ref: 279ee8bc79225a5316916db64d449e124aa4c23c
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Check rsync
+        run: rsync --version
+      - name: Run both suites
+        run: python -B controls/r34/run.py source results
+      - name: Keep test results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: r8-34-results
+          path: |
+            results/result.json
+            results/*.deps
+            results/*.editable
+            results/*.pip-check
+            results/*.xml
+            results/*.log
+            results/*.cleanlint
+            results/*.packages
+            results/*.tags
+          if-no-files-found: error
+          retention-days: 7

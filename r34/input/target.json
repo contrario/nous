@@ -1,0 +1,53 @@
+{
+  "base": "e7cdc3196034f883ac11452548afa831001289f9ab5a233c1b30fbc65364e699",
+  "new": [
+    "tests.test_evidence_report::test_checkpoint_options_require_separate_verification[--log-key]",
+    "tests.test_evidence_report::test_checkpoint_options_require_separate_verification[--prior-checkpoint]",
+    "tests.test_evidence_report::test_checkpoint_options_require_separate_verification[--witness-key]",
+    "tests.test_evidence_report::test_checkpoint_options_require_separate_verification[--witness-name]",
+    "tests.test_evidence_report::test_failed_input_has_no_positive_report",
+    "tests.test_evidence_report::test_json_required",
+    "tests.test_evidence_report::test_report_in_chain_order[False]",
+    "tests.test_evidence_report::test_report_in_chain_order[True]"
+  ],
+  "patched": "0bca4f7a61f8f3367e2360a95fa2b3bf5c6d709d21b4df61edca88695d3667ff",
+  "recovery": {
+    "tests.test_nt_v3_deploy::test_p2_rsync_with_the_script_options_skips_bytecode": "no rsync",
+    "tests.test_policy_pack::test_identity_mismatch_refuses_startup": "AF_UNIX permission denied",
+    "tests.test_policy_pack::test_obligations_index_populated_from_pack": "AF_UNIX permission denied",
+    "tests.test_policy_pack::test_policy_pack_run_verifies_and_no_deployment_key": "AF_UNIX permission denied",
+    "tests.test_s485_lint_scope::test_V07_tracked_files_only_print_nothing": "no rsync",
+    "tests.test_s485_lint_scope::test_V08_an_ignored_served_file_is_printed": "no rsync",
+    "tests.test_s485_lint_scope::test_V09_what_rsync_excludes_is_not_printed": "no rsync",
+    "tests.test_s485_lint_scope::test_V10_a_failing_rsync_is_not_a_clean_list": "no rsync",
+    "tests.test_signer_persistence::test_audit_log_records_rejects": "AF_UNIX permission denied",
+    "tests.test_signer_persistence::test_second_signature_same_session_refused": "AF_UNIX permission denied",
+    "tests.test_signer_persistence::test_sign_before_hello_refused": "AF_UNIX permission denied",
+    "tests.test_signer_persistence::test_single_session_second_hello_refused": "AF_UNIX permission denied",
+    "tests.test_signer_persistence::test_state_survives_restart_and_refuses_rollback": "AF_UNIX permission denied",
+    "tests.test_signer_persistence::test_writeahead_signatures_still_verify": "AF_UNIX permission denied",
+    "tests.test_tracebridge_uds_swap::test_uds_keys_json_uses_signer_pubkey": "AF_UNIX permission denied",
+    "tests.test_tracebridge_uds_swap::test_uds_path_verifies_and_key_isolated": "AF_UNIX permission denied",
+    "tests.test_uds_signer::test_allow_uid_refuses_wrong_uid": "AF_UNIX permission denied",
+    "tests.test_uds_signer::test_checkpoint_root_matches_inprocess": "AF_UNIX permission denied",
+    "tests.test_uds_signer::test_event_signature_matches_inprocess": "AF_UNIX permission denied",
+    "tests.test_uds_signer::test_event_signatures_verify_and_chain": "AF_UNIX permission denied",
+    "tests.test_uds_signer::test_hello_and_key_isolation": "AF_UNIX permission denied",
+    "tests.test_uds_signer::test_monotonic_and_prevhash_messages_verbatim": "AF_UNIX permission denied"
+  },
+  "skips": {
+    "tests.test_c3_anchors::test_production_anchor_end_to_end": "live test; pass --run-live to run",
+    "tests.test_c4_rekor_anchors::test_production_rekor_anchor_end_to_end": "live test; pass --run-live to run",
+    "tests.test_runner_codegen_equiv::test_worldless_source_defaults_agree": "minimal world-less source did not parse on this build",
+    "tests.test_s172_p0b2_anchor_orchestrator::test_anchor_selfverify_converges_with_real_verifier": "durable operator trusted_root.json not present or not readable by this user",
+    "tests.test_s189_mldsa_cosign::test_build_verify_round_trip": "ML-DSA-44 unavailable (needs cryptography>=49 + PQC OpenSSL)",
+    "tests.test_s189_mldsa_cosign::test_cosigned_message_byte_exact_kat": "ML-DSA-44 unavailable (needs cryptography>=49 + PQC OpenSSL)",
+    "tests.test_s189_mldsa_cosign::test_key_id_matches_spec_formula": "ML-DSA-44 unavailable (needs cryptography>=49 + PQC OpenSSL)",
+    "tests.test_s189_mldsa_cosign::test_mldsa_line_ignored_by_ed25519_verifier": "ML-DSA-44 unavailable (needs cryptography>=49 + PQC OpenSSL)",
+    "tests.test_s189_mldsa_cosign::test_tamper_root_hash_fails": "ML-DSA-44 unavailable (needs cryptography>=49 + PQC OpenSSL)",
+    "tests.test_s189_mldsa_cosign::test_wrong_name_or_key_ignored": "ML-DSA-44 unavailable (needs cryptography>=49 + PQC OpenSSL)",
+    "tests.test_s191_pce_anchor_verifier::test_relational_two_real_tokens_matches_ordering": "v2ts token does not verify over v2ts_sig (not a pair)",
+    "tests.test_trace_bundle_anchor_conformance::test_B1_live_imprint_binding": "live test; pass --run-live to run",
+    "tests.test_trace_bundle_anchor_conformance::test_P1_live_full_chain": "live test; pass --run-live to run"
+  }
+}
