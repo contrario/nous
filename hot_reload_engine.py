@@ -36,6 +36,7 @@ class HotReloadEngine:
         self._alive = True
         self._last_mtime: float = 0.0
         self._reload_count = 0
+        self._retry_busy = False
         self._last_reload_time: float = 0.0
         self._errors: list[str] = []
         self._soul_versions: dict[str, int] = {}
@@ -50,7 +51,7 @@ class HotReloadEngine:
             try:
                 await asyncio.sleep(self._poll_interval)
                 current_mtime = self._get_mtime()
-                if current_mtime > self._last_mtime:
+                if current_mtime > self._last_mtime or self._retry_busy:
                     self._last_mtime = current_mtime
                     log.info(f"═══ HOT RELOAD: change detected in {self._source_path.name} ═══")
                     await self._reload()
@@ -70,6 +71,7 @@ class HotReloadEngine:
     async def _reload(self) -> None:
         t0 = time.perf_counter()
         self._errors.clear()
+        self._retry_busy = False
 
         new_program = self._parse()
         if new_program is None:
@@ -191,70 +193,101 @@ class HotReloadEngine:
             gen_path.unlink(missing_ok=True)
 
     async def _swap_souls(self, module: Any, program: Any) -> bool:
-        if not hasattr(module, 'build_runtime'):
-            log.error("  Swap FAILED: no build_runtime() in generated module")
-            return True
+        def refuse(reason: str) -> bool:
+            self._errors.append(f"Swap refused: {reason}")
+            log.error(f"  Swap refused: {reason}; world unchanged")
+            return False
 
-        new_soul_names = {s.name for s in program.souls}
-        old_soul_names = {r.name for r in self._runtime._runners}
-
-        added = new_soul_names - old_soul_names
-        removed = old_soul_names - new_soul_names
-        common = new_soul_names & old_soul_names
+        if not callable(getattr(module, "build_runtime", None)):
+            return refuse("missing build_runtime")
 
         from runtime import UnpriceableSoulModel  # __s366_swap_build_first_v1__
         try:
             new_rt = module.build_runtime()
         except UnpriceableSoulModel as exc:
-            self._errors.append(f"Swap refused: {exc}")
-            log.error(f"  Swap refused: {exc}; world unchanged")
-            return False
+            return refuse(str(exc))
 
-        if removed:
-            for name in removed:
-                self._runtime.remove_soul(name)
-                log.info(f"  Soul REMOVED: {name}")
+        old = {r.name: r for r in self._runtime._runners}
+        new = {r.name: r for r in new_rt._runners}
+        if len(old) != len(self._runtime._runners) or len(new) != len(new_rt._runners):
+            return refuse("duplicate runner name")
+        if new.keys() != {s.name for s in program.souls}:
+            return refuse("runner set differs from program")
+        added = new.keys() - old.keys()
+        removed = old.keys() - new.keys()
+        common = old.keys() & new.keys()
 
-        if added or common:
-            new_runners = {r.name: r for r in new_rt._runners}
+        current_engine = self._runtime._mitosis_engine
+        next_engine = new_rt._mitosis_engine
+        if current_engine and any(current_engine._clones.values()):
+            return refuse("retire active clones before reloading")
+        if (set(current_engine._configs) if current_engine else set()) != (
+                set(next_engine._configs) if next_engine else set()):
+            return refuse("mitosis registrations changed")
+        for name in common:
+            previous, replacement = old[name], new[name]
+            if (previous.wake_strategy != replacement.wake_strategy
+                    or previous._listen_channel != replacement._listen_channel):
+                return refuse(f"wake route changed for {name}")
+            if (self._runtime._runner_group is not None
+                    and (previous._delivery is None) != (replacement._delivery is None)):
+                return refuse(f"live delivery mode changed for {name}, restart required")
+        owners = []
+        for name, runner in new.items():
+            owner = getattr(runner._instinct, "__self__", None)
+            if owner is None or getattr(owner, "_runtime", None) is not new_rt:
+                return refuse(f"invalid instance for {name}")
+            for callback in (runner._heal, runner._delivery):
+                if callback is not None and getattr(callback, "__self__", None) is not owner:
+                    return refuse(f"inconsistent callback for {name}")
+            owners.append(owner)
+        if any(r._active_deliveries for r in old.values()):
+            self._retry_busy = True
+            return refuse("listener cycle in progress")
 
-            for name in common:
-                old_runner = None
-                for r in self._runtime._runners:
-                    if r.name == name:
-                        old_runner = r
-                        break
+        active_contracts = getattr(self._runtime, "_message_contracts", None)
+        next_contracts = getattr(new_rt, "_message_contracts", None)
+        if not isinstance(active_contracts, tuple) or not isinstance(next_contracts, tuple):
+            return refuse("message contracts unavailable, restart required")
+        if active_contracts != next_contracts:
+            return refuse("message contracts changed, restart required")
 
-                new_runner = new_runners.get(name)
-                if old_runner and new_runner:
-                    old_runner._instinct = new_runner._instinct
-                    old_runner._heal = new_runner._heal
-                    old_runner._tier = new_runner._tier
-                    old_runner._model = new_runner._model  # __s366_swap_model_v1__
-                    old_runner._heartbeat = new_runner._heartbeat
-                    version = self._soul_versions.get(name, 0) + 1
-                    self._soul_versions[name] = version
-                    log.info(f"  Soul SWAPPED: {name} (v{version})")
+        for owner in owners:
+            owner._runtime = self._runtime
+        for name in removed:
+            self._runtime.remove_soul(name)
+            log.info(f"  Soul REMOVED: {name}")
+        for name in common:
+            old_runner, new_runner = old[name], new[name]
+            old_runner._instinct = new_runner._instinct
+            old_runner._delivery = new_runner._delivery
+            old_runner._heal = new_runner._heal
+            old_runner._tier = new_runner._tier
+            old_runner._model = new_runner._model  # __s366_swap_model_v1__
+            old_runner._heartbeat = new_runner._heartbeat
+            if old_runner._supervisor is not None:
+                old_runner._supervisor.rebound()
+            version = self._soul_versions.get(name, 0) + 1
+            self._soul_versions[name] = version
+            log.info(f"  Soul SWAPPED: {name} (v{version})")
+        for name in added:
+            new_runner = new[name]
+            self._runtime.add_soul(new_runner)
+            self._runtime._start_runner(new_runner)
+            self._soul_versions[name] = 1
+            log.info(f"  Soul ADDED: {name} (v1)")
 
-            for name in added:
-                new_runner = new_runners.get(name)
-                if new_runner:
-                    self._runtime.add_soul(new_runner)
-                    asyncio.create_task(new_runner.run(self._runtime.channels))
-                    self._soul_versions[name] = 1
-                    log.info(f"  Soul ADDED: {name} (v1)")
-
-        if new_rt._mitosis_engine and self._runtime._mitosis_engine:
-            me = new_rt._mitosis_engine
-            for soul_name, config in me._configs.items():
-                if soul_name in self._runtime._mitosis_engine._configs:
-                    self._runtime._mitosis_engine._configs[soul_name] = config
-                    log.info(f"  Mitosis config UPDATED: {soul_name}")
+        if current_engine and next_engine:
+            current_engine._configs.update(next_engine._configs)
+            current_engine._clone_factories.update(next_engine._clone_factories)
+            current_engine._soul_listen_channels.update(next_engine._soul_listen_channels)
 
         log.info(
             f"  Swap summary: {len(added)} added, {len(common)} swapped, "
             f"{len(removed)} removed"
         )
+
+        return True
 
     def stop(self) -> None:
         self._alive = False

@@ -318,6 +318,34 @@ class NousCodeGen:
             self._emit_blank()
             self._emit_soul(soul)
 
+    def _delivery_binding(self, soul: SoulNode) -> str | None:
+        if self.program.topology and self.program.topology.servers:
+            return None
+        if self._replay_on or (soul.emotions and soul.emotions.enabled):
+            return None
+        if not soul.instinct or not soul.instinct.statements:
+            return None
+        first = soul.instinct.statements[0]
+        if not isinstance(first, LetNode) or not isinstance(first.value, dict):
+            return None
+        expr = first.value
+        if expr.get("kind") != "listen" or first.name == "self":
+            return None
+        src, kind = expr.get("soul"), expr.get("type")
+        if not src or not kind or self._incoming.get(soul.name) != [src]:
+            return None
+        sender = self._find_soul(src)
+        if not sender or self._find_speak_type(sender) != kind:
+            return None
+        channel = f"{src}_{kind}"
+        if any(other.name != src and channel.startswith(other.name + "_")
+               and any(channel == f"{other.name}_{msg.name}" for msg in self.program.messages)
+               for other in self.program.souls):
+            return None
+        if soul.memory and any(f.name == "_deliver" for f in soul.memory.fields):
+            return None
+        return first.name
+
     def _emit_soul(self, soul: SoulNode) -> None:
         is_listener = soul.name in self._listeners
         wake = "LISTENER" if is_listener else "HEARTBEAT"
@@ -414,6 +442,15 @@ class NousCodeGen:
         self._emit("async def instinct(self) -> None:")
         self._indent()
         self._emit(f'"""Instinct cycle for {soul.name}"""')
+        binding = self._delivery_binding(soul)
+        if binding:
+            self._emit_statement(soul.instinct.statements[0], soul.name)
+            self._emit(f"await self._deliver({binding})")
+            self._dedent()
+            self._emit_blank()
+            self._emit(f"async def _deliver(self, {binding}: Any) -> None:")
+            self._indent()
+            self._emit('"""Continue with the parcel already removed from the wake channel."""')
         _has_mood = soul.emotions is not None and soul.emotions.enabled
         _replay_on = getattr(self, "_replay_on", False)
         if _replay_on:
@@ -426,7 +463,7 @@ class NousCodeGen:
             self._emit("try:")
             self._indent()
         if soul.instinct and soul.instinct.statements:
-            for stmt in soul.instinct.statements:
+            for stmt in soul.instinct.statements[1 if binding else 0:]:
                 self._emit_statement(stmt, soul.name)
         else:
             self._emit("pass")
@@ -490,6 +527,8 @@ class NousCodeGen:
                 self._emit(f'"{f.name}": self.{f.name},')
         self._dedent()
         self._emit("}")
+        if self._delivery_binding(soul):
+            self._emit('if _metrics is not None: metrics["queue_depth"] = _metrics.get("queue_depth", metrics["queue_depth"])')
         trigger_code = self._expr_to_python(m.trigger)
         trigger_code = trigger_code.replace("scan_count", 'metrics.get("scan_count", 0)')
         trigger_code = trigger_code.replace("queue_depth", 'metrics.get("queue_depth", 0)')
@@ -518,6 +557,8 @@ class NousCodeGen:
                     self._emit(f'"{f.name}": self.{f.name},')
             self._dedent()
             self._emit("}")
+            if self._delivery_binding(soul):
+                self._emit('if _metrics is not None: metrics["queue_depth"] = _metrics.get("queue_depth", metrics["queue_depth"])')
             retire_code = self._expr_to_python(m.retire_trigger)
             retire_code = retire_code.replace("scan_count", 'metrics.get("scan_count", 0)')
             retire_code = retire_code.replace("queue_depth", 'metrics.get("queue_depth", 0)')
@@ -745,6 +786,15 @@ class NousCodeGen:
             self._emit("replay_config=_replay_config,")
         self._dedent()
         self._emit(")")
+        contracts = tuple(
+            (msg.name, tuple(
+                (field.name, field.type_expr,
+                 None if field.default is None else self._value_to_python(field.default))
+                for field in msg.fields
+            ))
+            for msg in sorted(self.program.messages, key=lambda msg: msg.name)
+        )
+        self._emit(f"rt._message_contracts = {contracts!r}")
         self._emit_custom_sense_registration()
         has_telemetry = self.program.world and self.program.world.telemetry and self.program.world.telemetry.enabled
         if has_telemetry:
@@ -766,6 +816,7 @@ class NousCodeGen:
             self._emit(f"rt._telemetry_engine = _telemetry")
         self._emit_blank()
 
+        wake_channels: dict[str, str] = {}
         for soul in self.program.souls:
             sname = soul.name
             is_listener = sname in self._listeners
@@ -783,12 +834,15 @@ class NousCodeGen:
                         if msg_type:
                             listen_ch = f'"{first_src}_{msg_type}"'
 
+            wake_channels[sname] = listen_ch
             self._emit(f"_soul_{sname.lower()} = Soul_{sname}(rt)")
             self._emit(f"rt.add_soul(SoulRunner(")
             self._indent()
             self._emit(f'name="{sname}",')
             self._emit(f"wake_strategy={wake},")
             self._emit(f"instinct_fn=_soul_{sname.lower()}.instinct,")
+            if self._delivery_binding(soul):
+                self._emit(f"delivery_fn=_soul_{sname.lower()}._deliver,")
             self._emit(f"heal_fn=_soul_{sname.lower()}.heal,")
             self._emit(f"listen_channel={listen_ch},")
             self._emit(f"heartbeat_seconds=HEARTBEAT_SECONDS,")
@@ -822,7 +876,8 @@ class NousCodeGen:
                     self._emit(f"verify={m.verify},")
                     self._dedent()
                     self._emit(f"),")
-                    self._emit(f"clone_factory=lambda name, tier, rt=rt: Soul_{sn}.clone_factory(name, tier, rt),")
+                    self._emit(f"clone_factory=lambda name, tier, parent=_soul_{sn.lower()}: Soul_{sn}.clone_factory(name, tier, parent._runtime),")
+                    self._emit(f"listen_channel={wake_channels[sn]},")
                     self._dedent()
                     self._emit(f")")
                     if m.retire_trigger is not None:
