@@ -1,4 +1,4 @@
-name: NOUS R10.19 listener integration verification
+name: NOUS R10.21 listener integration verification
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -37,6 +37,9 @@ jobs:
             git apply --index "$gate/tests-only.patch"
             git diff --cached --check
             test "$(git write-tree)" = "$(cat "$gate/integration-tree.txt")"
+            git apply --index "$gate/from-R10_19.patch"
+            git diff --cached --check
+            test "$(git write-tree)" = "$(cat "$gate/tree.txt")"
           fi
           command -v rsync
           python -m pip install -e '.[all]' pytest build pyflakes
@@ -58,7 +61,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-19-${{ matrix.version }}
+          name: r10-21-${{ matrix.version }}
           path: ${{ runner.temp }}/suite.xml
           retention-days: 7
           if-no-files-found: error

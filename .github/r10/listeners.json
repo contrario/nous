@@ -212,6 +212,14 @@
     "test_watcher_retries_after_admission"
   ],
   [
+    "tests.listener_delivery.test_live_mode.LiveModeTests",
+    "test_faulted_listener_keeps_recovery_ticket"
+  ],
+  [
+    "tests.listener_delivery.test_live_mode.LiveModeTests",
+    "test_legacy_listener_keeps_consuming"
+  ],
+  [
     "tests.listener_delivery.test_one_send.OneSend",
     "test_direct_control"
   ],

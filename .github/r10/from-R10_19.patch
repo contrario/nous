@@ -1,0 +1,81 @@
+diff --git a/hot_reload_engine.py b/hot_reload_engine.py
+index 993ea31ca495174cdf387e3c749f770bf73d9896..a88ab323bbe060fe0eff9a46c2c3029227494afa 100644
+--- a/hot_reload_engine.py
++++ b/hot_reload_engine.py
+@@ -229,6 +229,9 @@ class HotReloadEngine:
+             if (previous.wake_strategy != replacement.wake_strategy
+                     or previous._listen_channel != replacement._listen_channel):
+                 return refuse(f"wake route changed for {name}")
++            if (self._runtime._runner_group is not None
++                    and (previous._delivery is None) != (replacement._delivery is None)):
++                return refuse(f"live delivery mode changed for {name}, restart required")
+         owners = []
+         for name, runner in new.items():
+             owner = getattr(runner._instinct, "__self__", None)
+diff --git a/tests/listener_delivery/test_live_mode.py b/tests/listener_delivery/test_live_mode.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..e56662190044e5d34aa4f45cb9c38c8271daa393
+--- /dev/null
++++ b/tests/listener_delivery/test_live_mode.py
+@@ -0,0 +1,61 @@
++import asyncio
++import tempfile
++import unittest
++from pathlib import Path
++
++from .integration import HotReloadEngine, compile_pair, pair
++from .recovery import Trial, until
++
++
++legacy = pair.replace(
++    "let item = listen Sender::Parcel\n        remember seen = item.serial",
++    "remember seen += 1",
++)
++
++
++class LiveModeTests(unittest.IsolatedAsyncioTestCase):
++    async def refuse(self, rt, text):
++        before = [(r, r._instinct, r._delivery, r._heal, r._heartbeat)
++                  for r in rt._runners]
++        with tempfile.TemporaryDirectory() as td:
++            path = Path(td) / "test.nous"
++            path.write_text(text)
++            engine = HotReloadEngine(rt, path)
++            await engine._reload()
++        self.assertEqual(engine._reload_count, 0)
++        self.assertIn("live delivery mode changed for Receiver", str(engine._errors))
++        self.assertFalse(engine._retry_busy)
++        for runner, instinct, delivery, heal, heartbeat in before:
++            self.assertIs(runner._instinct, instinct)
++            self.assertIs(runner._delivery, delivery)
++            self.assertIs(runner._heal, heal)
++            self.assertEqual(runner._heartbeat, heartbeat)
++
++    async def test_legacy_listener_keeps_consuming(self):
++        rt = compile_pair(legacy)[0].build_runtime()
++        sender, receiver = rt._runners
++        sender._heartbeat = 60
++        receiver._heartbeat = .05
++        owner = receiver._instinct.__self__
++        main = asyncio.create_task(rt.run())
++        try:
++            await until(lambda: receiver._cycle_count == 1)
++            await self.refuse(rt, pair)
++            await sender._instinct()
++            await until(lambda: receiver._cycle_count == 2)
++            self.assertEqual(owner.seen, 2)
++        finally:
++            await rt.shutdown()
++            await asyncio.wait_for(main, 3)
++
++    async def test_faulted_listener_keeps_recovery_ticket(self):
++        trial = Trial()
++        ticket = await trial.start()
++        self.addAsyncCleanup(trial.close)
++        await self.refuse(trial.rt, legacy)
++        self.assertIs(trial.status().ticket, ticket)
++        self.assertEqual(trial.ch.pending, 1)
++        self.assertTrue(trial.request(ticket))
++        await until(lambda: trial.r._cycle_count == 1)
++        self.assertEqual(trial.old.seen, 1)
++        self.assertEqual(trial.ch.pending, 0)

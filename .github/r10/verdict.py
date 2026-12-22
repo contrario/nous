@@ -25,8 +25,8 @@ def evaluate(path,version):
     if version not in ("base","candidate"):
         raise ValueError(version)
     expected={tuple(k) for k in json.loads(Path(__file__).with_name("listeners.json").read_text())}
-    if len(expected)!=69:
-        raise ValueError("Expected 69 listener test IDs")
+    if len(expected)!=71:
+        raise ValueError("Expected 71 listener test IDs")
     actual={k for k in rows if k[0].startswith("tests.listener_delivery.")}
     target=expected if version=="candidate" else set()
     listener_ok=actual==target and all(rows[k]=="passed" for k in actual)
