@@ -1,4 +1,4 @@
-name: NOUS R10.21 listener integration verification
+name: NOUS R10.23 listener integration verification
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -27,20 +27,22 @@ jobs:
           set -euo pipefail
           root="$RUNNER_TEMP/nous"
           gate="$GITHUB_WORKSPACE/.github/r10"
-          git worktree add --detach "$root" 1d7daffc91e513dcdfd016240b238eb5de81dfd9
-          cd "$root"
-          test "$(git rev-parse HEAD^{tree})" = "$(cat "$gate/base-tree.txt")"
+          base=04eb145c3c291f228dd3d1544928df6ab9cee8b1
+          candidate=073a211af5d9b5a87ebd41294a83783e28859044
+          git cat-file -e "$candidate^{commit}" || git fetch --no-tags origin refs/heads/integration/r10-listener-delivery
+          test "$(git rev-parse "$candidate^1")" = "0fd8b08c1f86319d0a2382591da7d4e9ca4d4738"
+          test "$(git rev-parse "$candidate^2")" = "$base"
+          test "$(git rev-parse "$base^{tree}")" = "221730446f86cbc8425c7a39bc55c0d24df83a09"
+          test "$(git rev-parse "$candidate^{tree}")" = "a0353854f4a49a6faa5e5f34306574f86df24aab"
+          git diff --check "$base" "$candidate"
+          revision="$base"
           if [ "$VERSION" = candidate ]; then
-            git apply --index "$gate/R10_16.patch"
-            git diff --cached --check
-            test "$(git write-tree)" = "$(cat "$gate/candidate-tree.txt")"
-            git apply --index "$gate/tests-only.patch"
-            git diff --cached --check
-            test "$(git write-tree)" = "$(cat "$gate/integration-tree.txt")"
-            git apply --index "$gate/from-R10_19.patch"
-            git diff --cached --check
-            test "$(git write-tree)" = "$(cat "$gate/tree.txt")"
+            revision="$candidate"
           fi
+          git worktree add --detach "$root" "$revision"
+          cd "$root"
+          test "$(git rev-parse HEAD)" = "$revision"
+          echo "Verified $VERSION $revision $(git rev-parse HEAD^{tree})"
           command -v rsync
           python -m pip install -e '.[all]' pytest build pyflakes
           python -m pip freeze
@@ -61,7 +63,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-21-${{ matrix.version }}
+          name: r10-23-${{ matrix.version }}
           path: ${{ runner.temp }}/suite.xml
           retention-days: 7
           if-no-files-found: error
