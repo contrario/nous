@@ -1,4 +1,4 @@
-name: NOUS R10.18 local listener verification
+name: NOUS R10.19 listener integration verification
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -34,11 +34,16 @@ jobs:
             git apply --index "$gate/R10_16.patch"
             git diff --cached --check
             test "$(git write-tree)" = "$(cat "$gate/candidate-tree.txt")"
+            git apply --index "$gate/tests-only.patch"
+            git diff --cached --check
+            test "$(git write-tree)" = "$(cat "$gate/integration-tree.txt")"
           fi
           command -v rsync
           python -m pip install -e '.[all]' pytest build pyflakes
           python -m pip freeze
-      - name: Run upstream tests and check all 17 required IDs
+      - name: Run suite and verify required test IDs
+        env:
+          VERSION: ${{ matrix.version }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/nous"
@@ -47,13 +52,13 @@ jobs:
           python -m pytest tests/test_grammar_sync.py -q
           status=0
           python -m pytest tests/ -q --tb=short -r fs --junitxml="$RUNNER_TEMP/suite.xml" || status=$?
-          python "$GITHUB_WORKSPACE/.github/r10/verdict.py" "$RUNNER_TEMP/suite.xml"
+          python "$GITHUB_WORKSPACE/.github/r10/verdict.py" "$RUNNER_TEMP/suite.xml" "$VERSION"
           exit "$status"
       - name: Retain test report
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-18-${{ matrix.version }}
+          name: r10-19-${{ matrix.version }}
           path: ${{ runner.temp }}/suite.xml
           retention-days: 7
           if-no-files-found: error

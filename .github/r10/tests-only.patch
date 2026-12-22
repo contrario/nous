@@ -1,0 +1,1496 @@
+diff --git a/tests/listener_delivery/__init__.py b/tests/listener_delivery/__init__.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/tests/listener_delivery/conftest.py b/tests/listener_delivery/conftest.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ce26ba0cef180a458ad3210a8e3a5e5508d13ee8
+--- /dev/null
++++ b/tests/listener_delivery/conftest.py
+@@ -0,0 +1,17 @@
++import signal
++import sys
++
++import pytest
++
++
++@pytest.fixture(autouse=True)
++def restore_process_state():
++    paths = sys.path[:]
++    handlers = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}
++    try:
++        yield
++    finally:
++        sys.path[:] = paths
++        for sig, handler in handlers.items():
++            if handler is not None and signal.getsignal(sig) != handler:
++                signal.signal(sig, handler)
+diff --git a/tests/listener_delivery/fixture.py b/tests/listener_delivery/fixture.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..d2b6374033c15304877f5bbe091beb6da6210d24
+--- /dev/null
++++ b/tests/listener_delivery/fixture.py
+@@ -0,0 +1,10 @@
++from .integration import pair
++
++text = pair.replace("    instinct {\n        let item", """    mitosis {
++        trigger: queue_depth > 5
++        max_clones: 2
++        cooldown: 120s
++        verify: true
++    }
++    instinct {
++        let item""")
+diff --git a/tests/listener_delivery/integration.py b/tests/listener_delivery/integration.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..043894bd9e3c2a8a28f974f2b515995536be6a4d
+--- /dev/null
++++ b/tests/listener_delivery/integration.py
+@@ -0,0 +1,81 @@
++import asyncio
++import tempfile
++from pathlib import Path
++from types import ModuleType
++from parser import parse_nous
++from validator import validate_program
++from typechecker import typecheck_program
++from codegen import generate_python, assert_no_undefined_names
++from hot_reload_engine import HotReloadEngine
++
++path = Path(__file__).with_name("pair.nous")
++pair = path.read_text()
++
++def compile_pair(text):
++    p = parse_nous(text)
++    assert validate_program(p).ok and typecheck_program(p).ok
++    src = generate_python(p)
++    assert_no_undefined_names(src)
++    module = ModuleType("test_pair")
++    exec(compile(src, "test_pair", "exec"), vars(module))
++    return module, p
++
++async def reload_case(after_swap=False):
++    initial, _ = compile_pair(pair)
++    rt = initial.build_runtime()
++    sender, runner = rt._runners
++    old = runner._instinct.__self__
++    if not after_swap:
++        await sender._instinct()
++    with tempfile.TemporaryDirectory() as td:
++        source = Path(td)/"hot.nous"
++        source.write_text(pair.replace("seen = item.serial", "seen = item.serial + 100"))
++        engine = HotReloadEngine(rt, source)
++        await engine._reload()
++        assert not engine._errors, engine._errors
++    current = runner._instinct.__self__
++    assert current is not old
++    if after_swap:
++        parcel = sender._instinct.__func__.__globals__["Parcel"](serial=1)
++        await rt.channels.send("Sender_Parcel", parcel)
++    handoff = getattr(runner, "_delivery", None)
++    ch = await rt.channels.get("Sender_Parcel")
++    cycle = asyncio.create_task(runner._run_listener_cycle(rt.channels))
++    try:
++        done, _ = await asyncio.wait([cycle], timeout=1)
++        if done:
++            await cycle
++    finally:
++        if not cycle.done():
++            cycle.cancel()
++            await asyncio.gather(cycle, return_exceptions=True)
++    state = dict(reload_count=engine._reload_count, completed=runner._cycle_count, removed=ch._total_received,
++                 old_seen=old.seen, current_seen=current.seen, expected_current=101,
++                 delivery_owner="none" if handoff is None else "old" if handoff.__self__ is old else "current" if handoff.__self__ is current else "other",
++                 current_uses_active_runtime=current._runtime is rt)
++    await sender._instinct()
++    state["next_send_active_pending"] = ch.pending
++    state["next_send_replacement_pending"] = (await current._runtime.channels.get("Sender_Parcel")).pending
++    return state
++
++async def clone_case():
++    text = pair.replace("    instinct {\n        let item", """    mitosis {
++        trigger: queue_depth > 5
++        max_clones: 2
++        cooldown: 120s
++        verify: true
++    }
++    instinct {
++        let item""")
++    module, _ = compile_pair(text)
++    rt = module.build_runtime()
++    me = rt._mitosis_engine
++    parent = rt._runners[1]
++    await me._spawn_clone("Receiver", "Receiver_copy", 1, me._configs["Receiver"], "fixture")
++    clone = rt._runners[-1]
++    assert clone.name == "Receiver_copy"
++    clone.stop()
++    await asyncio.sleep(0)
++    return dict(parent_channel=parent._listen_channel, clone_channel=clone._listen_channel,
++                parent_delivery=getattr(parent, "_delivery", None) is not None,
++                clone_delivery=getattr(clone, "_delivery", None) is not None)
+diff --git a/tests/listener_delivery/pair.nous b/tests/listener_delivery/pair.nous
+new file mode 100644
+index 0000000000000000000000000000000000000000..b9bc22047438b5e7923336cc6ce207794ce836f3
+--- /dev/null
++++ b/tests/listener_delivery/pair.nous
+@@ -0,0 +1,35 @@
++world Local {
++    heartbeat = 1s
++}
++message Parcel {
++    serial: int
++}
++soul Sender {
++    mind: local-ollama @ Tier1
++    memory {
++        counter: int = 0
++    }
++    instinct {
++        remember counter += 1
++        speak Parcel(serial: counter)
++    }
++    heal {
++        on timeout => retry(1, exponential)
++    }
++}
++soul Receiver {
++    mind: local-ollama @ Tier1
++    memory {
++        seen: int = 0
++    }
++    instinct {
++        let item = listen Sender::Parcel
++        remember seen = item.serial
++    }
++    heal {
++        on timeout => retry(1, exponential)
++    }
++}
++nervous_system {
++    Sender -> Receiver
++}
+diff --git a/tests/listener_delivery/recovery.py b/tests/listener_delivery/recovery.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..2efc7930f9afb4e033ce9639d6eb13b0a6a6f911
+--- /dev/null
++++ b/tests/listener_delivery/recovery.py
+@@ -0,0 +1,74 @@
++import asyncio
++import tempfile
++from functools import lru_cache
++from pathlib import Path
++from .integration import HotReloadEngine, compile_pair, pair
++from dataclasses import replace
++
++
++
++@lru_cache(None)
++def fixture(double=False):
++    text = pair.replace("remember seen = item.serial",
++                        "remember seen += item.serial\n        let second = listen Sender::Parcel\n        remember seen += second.serial") if double else pair
++    return compile_pair(text)[0]
++
++
++async def until(check):
++    async with asyncio.timeout(4):
++        while not check():
++            await asyncio.sleep(.001)
++
++
++class Trial:
++    def __init__(self, double=False):
++        self.rt = fixture(double).build_runtime()
++        self.s,self.r = self.rt._runners
++        self.old = self.r._instinct.__self__
++        self.request = self.rt.request_listener_recovery
++        self.check = self.rt.cost_tracker.pre_check
++        self.count = 0
++        self.identities = set()
++
++    async def fail(self,*args):
++        self.count += 1
++        self.identities.add(asyncio.current_task())
++        raise TimeoutError("controlled admission timeout")
++
++    async def allow(self,*args):
++        self.count += 1
++        self.identities.add(asyncio.current_task())
++        return await self.check(*args)
++
++    async def start(self):
++        self.ch = await self.rt.channels.get(self.r._listen_channel)
++        self.rt.cost_tracker.pre_check = self.fail
++        self.s._heartbeat=60
++        self.r._heartbeat=.05
++        self.main=asyncio.create_task(self.rt.run())
++        await until(lambda:self.status() and self.status().state=="faulted")
++        self.sup=self.r._supervisor
++        self.task=self.sup.owner
++        assert self.ch.pending==1 and self.ch._total_received==0
++        self.rt.cost_tracker.pre_check=self.allow
++        assert self.rt.listener_status("Sender") is None
++        assert self.rt.listener_status("missing") is None
++        ticket=self.status().ticket
++        assert ticket and not self.request(replace(ticket)) and not self.request(None)
++        return ticket
++
++    def status(self):
++        return self.rt.listener_status(self.r.name)
++
++    async def reload(self):
++        with tempfile.TemporaryDirectory() as td:
++            p=Path(td)/"test.nous"
++            p.write_text(pair.replace("seen = item.serial","seen = item.serial + 100"))
++            engine=HotReloadEngine(self.rt,p)
++            await engine._reload()
++            assert engine._reload_count==1 and not engine._errors
++
++    async def close(self):
++        await self.rt.shutdown()
++        await asyncio.wait_for(self.main,4)
++        assert self.task.done() and self.sup.state=="closed"
+diff --git a/tests/listener_delivery/schema.py b/tests/listener_delivery/schema.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..0458a9f98bbf7618fb580b4a6bdc688078dbfa78
+--- /dev/null
++++ b/tests/listener_delivery/schema.py
+@@ -0,0 +1,32 @@
++import tempfile
++from pathlib import Path
++from .recovery import Trial, until
++from .integration import HotReloadEngine, pair
++
++changed=pair.replace("serial","number")
++compatible=pair.replace("seen = item.serial","seen = item.serial + 100")
++
++
++async def reload(rt,text):
++    with tempfile.TemporaryDirectory() as td:
++        p=Path(td)/"test.nous"
++        p.write_text(text)
++        engine=HotReloadEngine(rt,p)
++        await engine._reload()
++        assert engine._reload_count==1 and not engine._errors
++
++
++async def queued(text):
++    x=Trial()
++    ticket=await x.start()
++    try:
++        await reload(x.rt,text)
++        assert not x.request(ticket) and x.ch.pending==1
++        assert x.request(x.status().ticket)
++        await until(lambda:x.task.done() or x.r._cycle_count>0)
++        st=x.status()
++        return dict(reloads=1,received=x.ch._total_received,pending=x.ch.pending,
++                    claims=st.claims,completed=st.completed,seen=x.r._instinct.__self__.seen,
++                    state=st.state,interruptions=st.interruptions,ticket=bool(st.ticket))
++    finally:
++        await x.close()
+diff --git a/tests/listener_delivery/test_admission.py b/tests/listener_delivery/test_admission.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..6476304c284c28fa64a2a4dc8a0f4f2372004287
+--- /dev/null
++++ b/tests/listener_delivery/test_admission.py
+@@ -0,0 +1,252 @@
++import asyncio
++import unittest
++from unittest.mock import AsyncMock
++from .integration import compile_pair, pair
++from runtime import Channel, SoulRunner
++from .test_delivery import DOUBLE
++
++
++async def until(check):
++    async with asyncio.timeout(2):
++        while not check():
++            await asyncio.sleep(.001)
++
++
++class Admission(unittest.IsolatedAsyncioTestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.module, _ = compile_pair(pair)
++        cls.double, _ = compile_pair(DOUBLE)
++
++    async def asyncSetUp(self):
++        self.rt = self.module.build_runtime()
++        self.s,self.r = self.rt._runners
++        self.ch = Channel(self.r._listen_channel,2)
++        self.rt.channels._channels[self.r._listen_channel] = self.ch
++        self.tracker = self.rt.cost_tracker
++        self.owner = self.r._instinct.__self__
++        self.tasks = []
++        self.original = self.tracker.pre_check
++
++    def start(self, coro):
++        task = asyncio.create_task(coro)
++        self.tasks.append(task)
++        return task
++
++    async def asyncTearDown(self):
++        for task in self.tasks:
++            if not task.done():
++                task.cancel()
++        await asyncio.gather(*self.tasks, return_exceptions=True)
++        await self.rt.sense_executor.close()
++
++    async def cycle(self):
++        await asyncio.wait_for(self.r._run_listener_cycle(self.rt.channels),2)
++
++    def untouched(self,count=1):
++        self.assertEqual((self.ch._total_sent,self.ch._total_received,self.ch.pending,
++                          self.r._cycle_count,self.r._active_deliveries,self.owner.seen),
++                         (count,0,count,0,0,0))
++
++    async def test_real_cost_lock_cancel_capacity_fifo(self):
++        await self.s._instinct()
++        await self.s._instinct()
++        async with self.tracker._lock:
++            t=self.start(self.r._run_listener_cycle(self.rt.channels))
++            await until(lambda:self.r._active_deliveries==1)
++            third=self.start(self.s._instinct())
++            await until(lambda:third.done() or bool(self.ch._queue._putters))
++            self.assertFalse(third.done())
++            t.cancel()
++            with self.assertRaises(asyncio.CancelledError):
++                await t
++            self.untouched(2)
++        for expected in [1,2,3]:
++            await self.cycle()
++            self.assertEqual(self.owner.seen,expected)
++            if expected==1:
++                await asyncio.wait_for(third,1)
++        self.assertEqual(self.ch.pending,0)
++
++    async def test_timeout_does_not_call_heal(self):
++        await self.s._instinct()
++        await self.s._instinct()
++        self.tracker.pre_check=AsyncMock(side_effect=TimeoutError("timeout"))
++        heal=AsyncMock(wraps=self.r._heal)
++        self.r._heal=heal
++        with self.assertLogs(level="ERROR"):
++            await asyncio.wait_for(self.r.run(self.rt.channels),2)
++        self.untouched(2)
++        heal.assert_not_awaited()
++        self.assertEqual(self.r._admission_error,"TimeoutError")
++        self.assertFalse(self.r._alive)
++
++    async def test_check_fault_leaves_parcel_for_peer(self):
++        await self.s._instinct()
++        self.tracker.pre_check=AsyncMock(side_effect=RuntimeError("test"))
++        await self.cycle()
++        self.untouched()
++        self.assertEqual(self.r._admission_error,"RuntimeError")
++        self.tracker.pre_check=self.original
++        other=self.peer()
++        await other._run_listener_cycle(self.rt.channels)
++        self.assertEqual(other._instinct.__self__.seen,1)
++
++    async def test_shutdown_during_admission(self):
++        await self.s._instinct()
++        async with self.tracker._lock:
++            t=self.start(self.r._run_listener_cycle(self.rt.channels))
++            await until(lambda:self.r._active_deliveries==1)
++            await self.rt.shutdown()
++        await asyncio.wait_for(t,1)
++        self.untouched()
++
++    async def test_self_cancel_at_approval(self):
++        async def cancel(*args):
++            asyncio.current_task().cancel()
++            return True
++        self.tracker.pre_check=cancel
++        await self.s._instinct()
++        t=self.start(self.r._run_listener_cycle(self.rt.channels))
++        with self.assertRaises(asyncio.CancelledError):
++            await t
++        self.untouched()
++
++    async def test_backoff_releases_guard_and_wakes_on_shutdown(self):
++        await self.s._instinct()
++        self.r._heartbeat=30
++        self.tracker._spent=self.tracker._ceiling+1
++        self.tracker.pre_check=AsyncMock(wraps=self.original)
++        self.r._sleep_or_shutdown=AsyncMock(wraps=self.r._sleep_or_shutdown)
++        t=self.start(self.r.run(self.rt.channels))
++        await until(lambda:self.r._sleep_or_shutdown.await_count>0)
++        for _ in range(100):
++            await asyncio.sleep(0)
++        self.untouched()
++        self.assertEqual(self.tracker.pre_check.await_count,1)
++        self.r._sleep_or_shutdown.assert_awaited_once_with(30)
++        await self.rt.shutdown()
++        await asyncio.wait_for(t,1)
++        self.untouched()
++
++    async def test_idle_timeout_and_wait_cancel(self):
++        self.tracker.pre_check=AsyncMock(wraps=self.original)
++        self.r._heartbeat=.01
++        await self.cycle()
++        self.r._heartbeat=1
++        t=self.start(self.r._run_listener_cycle(self.rt.channels))
++        await until(lambda:bool(self.ch._queue.ready._waiters))
++        t.cancel()
++        with self.assertRaises(asyncio.CancelledError):
++            await t
++        self.tracker.pre_check.assert_not_awaited()
++        await self.s._instinct()
++        await self.cycle()
++        self.assertEqual(self.owner.seen,1)
++        self.assertFalse(self.ch._queue.ready.is_set())
++
++    def peer(self):
++        obj=type(self.owner)(self.rt)
++        runner=SoulRunner("Peer",self.r.wake_strategy,obj.instinct,obj.heal,self.r._listen_channel,
++                          model=self.r._model,delivery_fn=obj._deliver)
++        self.rt.add_soul(runner)
++        return runner
++
++    async def race(self,direct,deny):
++        other=self.peer()
++        self.r._heartbeat=.01
++        entered,go=asyncio.Event(),asyncio.Event()
++        async def gate(name,*args):
++            if name==self.r.name:
++                entered.set()
++                await go.wait()
++                if deny:
++                    return False
++            return await self.original(name,*args)
++        self.tracker.pre_check=gate
++        await self.s._instinct()
++        t=self.start(self.r._run_listener_cycle(self.rt.channels))
++        await asyncio.wait_for(entered.wait(),1)
++        if direct:
++            await other._instinct()
++        else:
++            await other._run_listener_cycle(self.rt.channels)
++        go.set()
++        await asyncio.wait_for(t,1)
++        self.assertEqual((other._instinct.__self__.seen,self.r._cycle_count,self.owner.seen),(1,0,0))
++        self.assertFalse(self.ch._queue.ready.is_set())
++        self.tracker.pre_check=self.original
++        await self.s._instinct()
++        await self.cycle()
++        self.assertEqual((self.owner.seen,self.ch._total_received,self.ch.pending),(2,2,0))
++
++    async def test_competing_listener(self):
++        await self.race(False,False)
++
++    async def test_competing_direct_read(self):
++        await self.race(True,False)
++
++    async def test_denial_with_allowed_peer(self):
++        await self.race(False,True)
++
++    async def test_late_cancel_not_requeued(self):
++        rt=self.double.build_runtime()
++        try:
++            s,r=rt._runners
++            ch=await rt.channels.get(r._listen_channel)
++            await s._instinct()
++            t=self.start(r._run_listener_cycle(rt.channels))
++            await until(lambda:r._instinct.__self__.seen==1)
++            t.cancel()
++            with self.assertRaises(asyncio.CancelledError):
++                await t
++            self.assertEqual((r._interrupted_deliveries,r._cycle_count,ch.pending,ch._total_received),(1,0,0,1))
++            self.assertEqual(r._instinct.__self__.seen,1)
++        finally:
++            await rt.sense_executor.close()
++
++    async def test_real_runner_retry_after_budget_reset(self):
++        await self.s._instinct()
++        self.r._heartbeat=.05
++        self.tracker._spent=self.tracker._ceiling+1
++        self.r._sleep_or_shutdown=AsyncMock(wraps=self.r._sleep_or_shutdown)
++        t=self.start(self.r.run(self.rt.channels))
++        await until(lambda:self.r._sleep_or_shutdown.await_count>0)
++        self.untouched()
++        self.tracker.reset()
++        await until(lambda:self.r._cycle_count==1)
++        await self.rt.shutdown()
++        await asyncio.wait_for(t,1)
++        self.assertEqual((self.owner.seen,self.ch._total_sent,self.ch._total_received,self.ch.pending),(1,1,1,0))
++
++    async def test_idle_message_while_stopping(self):
++        self.tracker.pre_check=AsyncMock(wraps=self.original)
++        t=self.start(self.r._run_listener_cycle(self.rt.channels))
++        await until(lambda:bool(self.ch._queue.ready._waiters))
++        self.r.stop()
++        await self.s._instinct()
++        await asyncio.wait_for(t,1)
++        self.tracker.pre_check.assert_not_awaited()
++        self.untouched()
++
++    async def test_two_messages_two_approvals(self):
++        other=self.peer()
++        await self.s._instinct()
++        await self.s._instinct()
++        entered,go=asyncio.Event(),asyncio.Event()
++        async def hold(name,*args):
++            if name==self.r.name:
++                entered.set()
++                await go.wait()
++            return await self.original(name,*args)
++        self.tracker.pre_check=hold
++        t=self.start(self.r._run_listener_cycle(self.rt.channels))
++        await asyncio.wait_for(entered.wait(),1)
++        await other._run_listener_cycle(self.rt.channels)
++        self.assertTrue(self.ch._queue.ready.is_set())
++        self.assertEqual(self.ch.pending,1)
++        go.set()
++        await asyncio.wait_for(t,1)
++        self.assertEqual((other._instinct.__self__.seen,self.owner.seen),(1,2))
++        self.assertEqual((other._cycle_count,self.r._cycle_count,self.ch._total_received),(1,1,2))
++        self.assertFalse(self.ch._queue.ready.is_set())
+diff --git a/tests/listener_delivery/test_clones.py b/tests/listener_delivery/test_clones.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..1d0f07c3d7dbb2c3eb14d645a63c12b659687bfb
+--- /dev/null
++++ b/tests/listener_delivery/test_clones.py
+@@ -0,0 +1,176 @@
++import asyncio
++import unittest
++from pathlib import Path
++from unittest.mock import AsyncMock
++from .integration import HotReloadEngine, compile_pair
++from .fixture import text
++from runtime import Channel
++
++
++async def wait(check):
++    async with asyncio.timeout(3):
++        while not check():
++            await asyncio.sleep(.002)
++
++
++class Clones(unittest.IsolatedAsyncioTestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.module, cls.program = compile_pair(text)
++
++    async def asyncSetUp(self):
++        self.rt = self.module.build_runtime()
++        self.me = self.rt._mitosis_engine
++        self.sender, self.parent = self.rt._runners
++        self.ch = await self.rt.channels.get("Sender_Parcel")
++        self.name = "Receiver"
++        self.cfg = self.me._configs[self.name]
++
++    async def asyncTearDown(self):
++        self.me.stop()
++        tasks = list(self.me._clone_tasks.values())
++        for t in tasks:
++            if not t.done():
++                t.cancel()
++        await asyncio.gather(*tasks, return_exceptions=True)
++        await self.rt.sense_executor.close()
++
++    async def send(self, count):
++        for _ in range(count):
++            await self.sender._instinct()
++
++    async def spawn(self):
++        await self.send(6)
++        await self.me._check_all()
++        record, = self.me._clones[self.name]
++        return record, self.me._find_runner(record.clone_name)
++
++    async def test_real_threshold_and_gate(self):
++        self.assertEqual(self.me._soul_listen_channels[self.name], self.parent._listen_channel)
++        self.me.update_metrics(self.name,queue_depth=1000)
++        await self.send(5)
++        await self.me._check_all()
++        self.assertEqual(self.me._total_clones,0)
++        self.me.update_metrics(self.name,queue_depth=0)
++        await self.send(1)
++        await self.me._check_all()
++        rec, = self.me._clones[self.name]
++        c = self.me._find_runner(rec.clone_name)
++        await wait(lambda:c._cycle_count==6)
++        self.assertTrue(rec.verified)
++        self.assertEqual(self.me._total_verified,1)
++        self.assertEqual(c._model,self.parent._model)
++        self.assertIs(c._delivery.__self__,c._instinct.__self__)
++        self.assertIsNot(c._delivery.__self__,self.parent._instinct.__self__)
++        self.assertEqual((self.parent._instinct.__self__.seen,c._instinct.__self__.seen),(0,6))
++
++    async def test_gate_refusal_leaves_queue(self):
++        self.me._verify_clone = AsyncMock(return_value=(False,"denied"))
++        await self.send(6)
++        await self.me._check_all()
++        self.me._verify_clone.assert_awaited_once()
++        self.assertEqual((self.me._total_rejected,self.me._total_clones,self.ch.pending),(1,0,6))
++        self.assertFalse(self.me._clone_tasks)
++
++    async def test_channel_mismatch_refused(self):
++        self.me._soul_listen_channels[self.name]="Wrong"
++        await self.send(6)
++        await self.me._check_all()
++        self.assertEqual((self.me._total_rejected,self.me._total_clones,self.ch.pending),(1,0,6))
++
++    async def test_factory_returning_parent_refused(self):
++        self.me._clone_factories[self.name]=lambda *_: self.parent._instinct.__self__
++        await self.send(6)
++        await self.me._check_all()
++        self.assertEqual((self.me._total_rejected,self.me._total_clones,self.ch.pending),(1,0,6))
++
++    async def test_idle_retirement_and_late_message(self):
++        rec,c=await self.spawn()
++        await wait(lambda:c._cycle_count==6 and bool(self.ch._queue.ready._waiters))
++        handle=self.me._clone_tasks[c.name]
++        self.assertTrue(await self.me._retire_clone(self.name,rec))
++        self.assertTrue(handle.done())
++        self.assertFalse(await self.me._retire_clone(self.name,rec))
++        await self.send(1)
++        self.assertEqual((self.ch.pending,c._cycle_count,self.me._total_retired),(1,6,1))
++        await asyncio.wait_for(self.parent._run_listener_cycle(self.rt.channels),2)
++        self.assertEqual(self.parent._instinct.__self__.seen,7)
++
++    async def test_busy_retirement_deferred(self):
++        release=asyncio.Event()
++        real=self.rt.cost_tracker.pre_check
++        async def hold(*args):
++            await release.wait()
++            return await real(*args)
++        self.rt.cost_tracker.pre_check=hold
++        rec,c=await self.spawn()
++        await wait(lambda:c._active_deliveries==1)
++        self.assertFalse(await self.me._retire_clone(self.name,rec))
++        self.assertEqual(self.me._total_retired,0)
++        release.set()
++        await wait(lambda:c._cycle_count==6)
++        self.assertTrue(await self.me._retire_clone(self.name,rec))
++
++    async def test_retirement_trigger_sees_live_depth(self):
++        src=text.replace("verify: true","verify: true\n        retire_trigger: queue_depth < 1\n        retire_cooldown: 1s\n        min_clones: 0")
++        mod,_=compile_pair(src)
++        rt=mod.build_runtime()
++        me=rt._mitosis_engine
++        try:
++            for _ in range(6):
++                await rt._runners[0]._instinct()
++            await me._check_all()
++            self.assertEqual((me._total_clones,me._total_retired),(1,0))
++            c=rt._runners[-1]
++            await wait(lambda:c._cycle_count==6)
++            await me._check_all()
++            self.assertEqual(me._total_retired,1)
++        finally:
++            me.stop()
++            await asyncio.gather(*me._clone_tasks.values(),return_exceptions=True)
++            await rt.sense_executor.close()
++
++    async def test_reload_before_spawn_refreshes_factory(self):
++        module,p=compile_pair(text.replace("seen = item.serial","seen = item.serial + 100"))
++        hr=HotReloadEngine(self.rt,Path(__file__).with_name("pair.nous"))
++        self.assertTrue(await hr._swap_souls(module,p))
++        rec,c=await self.spawn()
++        await wait(lambda:c._cycle_count==6)
++        self.assertIs(c._instinct.__self__._runtime,self.rt)
++        self.assertEqual(c._instinct.__self__.seen,106)
++        self.assertEqual(self.parent._instinct.__self__.seen,0)
++
++    async def test_reload_with_clone_refused_before_mutation(self):
++        rec,c=await self.spawn()
++        await wait(lambda:c._cycle_count==6)
++        hr=HotReloadEngine(self.rt,Path(__file__).with_name("pair.nous"))
++        before=[(r.name,r._instinct,r._delivery) for r in self.rt._runners]
++        self.assertFalse(await hr._swap_souls(self.module,self.program))
++        self.assertEqual(before,[(r.name,r._instinct,r._delivery) for r in self.rt._runners])
++        self.assertIn("retire active clones",str(hr._errors))
++        self.assertTrue(await self.me._retire_clone(self.name,rec))
++        self.assertTrue(await hr._swap_souls(self.module,self.program))
++
++    async def test_stop_cancels_waiting_clone(self):
++        rec,c=await self.spawn()
++        await wait(lambda:c._cycle_count==6 and bool(self.ch._queue.ready._waiters))
++        t=self.me._clone_tasks[c.name]
++        self.me.stop()
++        await asyncio.gather(t,return_exceptions=True)
++        await self.send(1)
++        self.assertEqual((t.done(),self.ch.pending,c._cycle_count),(True,1,6))
++
++    async def test_channel_timeout_and_cancel(self):
++        ch=Channel("test")
++        self.assertIsNone(await ch.receive(.005))
++        await ch.send(1)
++        self.assertIsNone(await ch.receive(0))
++        self.assertEqual(await ch.receive(.5),1)
++        t=asyncio.create_task(ch.receive(5))
++        await wait(lambda:bool(ch._queue._getters))
++        ch._queue.put_nowait(2)
++        t.cancel()
++        with self.assertRaises(asyncio.CancelledError):
++            await t
++        self.assertEqual(await ch.receive(.5),2)
++        self.assertEqual(ch._total_received,2)
+diff --git a/tests/listener_delivery/test_contracts.py b/tests/listener_delivery/test_contracts.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..43258572544e3fa8b6efab97dd681c8bd0195cee
+--- /dev/null
++++ b/tests/listener_delivery/test_contracts.py
+@@ -0,0 +1,165 @@
++import asyncio
++import tempfile
++import unittest
++from pathlib import Path
++from types import SimpleNamespace
++from .integration import HotReloadEngine, compile_pair, pair
++from .recovery import Trial,until
++from .schema import changed, compatible
++
++
++def doubled():
++    body=pair[pair.index("message Parcel"):pair.index("nervous_system")]
++    extra=body.replace("Parcel","Receipt").replace("Sender","Origin").replace("Receiver","Sink").replace("serial","index")
++    return pair.replace("nervous_system",extra+"nervous_system").replace("Sender -> Receiver","Sender -> Receiver\n    Origin -> Sink")
++
++
++def bindings(rt):
++    return [(r,r._instinct,r._delivery,r._heal,r._listen_channel,r._heartbeat,r._tier,r._model,r._alive)
++            for r in rt._runners]
++
++
++class Contracts(unittest.IsolatedAsyncioTestCase):
++    async def asyncSetUp(self):
++        td=tempfile.TemporaryDirectory()
++        self.addCleanup(td.cleanup)
++        self.path=Path(td.name)/"test.nous"
++
++    def world(self,text=pair):
++        rt=compile_pair(text)[0].build_runtime()
++        self.addAsyncCleanup(rt.sense_executor.close)
++        return rt
++
++    async def refuse(self,rt,text):
++        compile_pair(text)
++        before=bindings(rt)
++        self.path.write_text(text)
++        engine=HotReloadEngine(rt,self.path)
++        await engine._reload()
++        self.assertIn("message contracts",str(engine._errors))
++        self.assertEqual(engine._reload_count,0)
++        self.assertFalse(engine._retry_busy)
++        self.assertEqual(engine._soul_versions,{})
++        self.assertEqual(bindings(rt),before)
++        for old,new in zip(before,bindings(rt),strict=True):
++            for i in range(4):
++                self.assertIs(old[i],new[i])
++
++    async def test_type_change_and_fifo(self):
++        rt=self.world()
++        sender,r=rt._runners
++        ch=await rt.channels.get(r._listen_channel)
++        for _ in range(3):
++            await sender._instinct()
++        await self.refuse(rt,pair.replace("serial: int","serial: float").replace("seen: int","seen: float"))
++        self.assertEqual((ch.pending,ch._total_received),(3,0))
++        for expected in (1,2,3):
++            await r._run_listener_cycle(rt.channels)
++            self.assertEqual(r._instinct.__self__.seen,expected)
++
++    async def test_default_and_field_order(self):
++        text=pair.replace("serial: int","serial: int\n    note: int = 1")
++        rt=self.world(text)
++        await self.refuse(rt,text.replace("note: int = 1","note: int = 2"))
++        await self.refuse(rt,text.replace("serial: int\n    note: int = 1","note: int = 1\n    serial: int"))
++
++    async def test_empty_and_in_flight_send(self):
++        rt=self.world()
++        s,r=rt._runners
++        ch=await rt.channels.get(r._listen_channel)
++        await self.refuse(rt,changed)
++        async with rt.channels._lock:
++            task=asyncio.create_task(s._instinct())
++            await until(lambda:s._instinct.__self__.counter==1)
++            self.assertFalse(task.done())
++            self.assertEqual(ch.pending,0)
++            await self.refuse(rt,changed)
++        await asyncio.wait_for(task,2)
++        await r._run_listener_cycle(rt.channels)
++        self.assertEqual(r._instinct.__self__.seen,1)
++
++    async def test_one_incompatible_channel_prevents_partial_swap(self):
++        text=doubled()
++        rt=self.world(text)
++        for name in ("Sender","Origin"):
++            await rt._listener(name)._instinct()
++        await self.refuse(rt,text.replace("index","number").replace("item.serial","item.serial + 100"))
++        for name in ("Receiver","Sink"):
++            r=rt._listener(name)
++            ch=await rt.channels.get(r._listen_channel)
++            self.assertEqual((ch.pending,ch._total_received),(1,0))
++            await r._run_listener_cycle(rt.channels)
++            self.assertEqual(r._instinct.__self__.seen,1)
++
++    async def test_refusal_precedes_removal_and_addition(self):
++        text=doubled()
++        rt=self.world(text)
++        await rt._listener("Sender")._instinct()
++        replacement=text.replace("Sink","NewSink").replace("serial","number")
++        await self.refuse(rt,replacement)
++        self.assertIsNone(rt._listener("NewSink"))
++        self.assertTrue(rt._listener("Sink")._alive)
++        self.assertEqual((await rt.channels.get("Sender_Parcel")).pending,1)
++
++    async def test_declaration_reordering_is_compatible(self):
++        text=doubled()
++        rt=self.world(text)
++        parcel="message Parcel {\n    serial: int\n}\n"
++        reordered=text.replace(parcel,"").replace("soul Origin {",parcel+"soul Origin {")
++        self.assertNotEqual(text,reordered)
++        self.assertLess(reordered.index("message Receipt"),reordered.index("message Parcel"))
++        await rt._listener("Sender")._instinct()
++        self.path.write_text(reordered)
++        engine=HotReloadEngine(rt,self.path)
++        await engine._reload()
++        self.assertEqual(engine._reload_count,1)
++        r=rt._listener("Receiver")
++        await r._run_listener_cycle(rt.channels)
++        self.assertEqual(r._instinct.__self__.seen,1)
++
++    async def test_add_and_delete_declaration(self):
++        extra=pair.replace("soul Sender", "message Spare { value: int }\nsoul Sender")
++        await self.refuse(self.world(),extra)
++        await self.refuse(self.world(extra),pair)
++
++    async def test_missing_active_contract(self):
++        rt=self.world()
++        await rt._runners[0]._instinct()
++        del rt._message_contracts
++        await self.refuse(rt,compatible)
++        self.assertEqual((await rt.channels.get("Sender_Parcel")).pending,1)
++
++    async def test_missing_replacement_contract(self):
++        rt=self.world()
++        new=self.world(compatible)
++        del new._message_contracts
++        before=bindings(rt)
++        module=SimpleNamespace(build_runtime=lambda:new)
++        engine=HotReloadEngine(rt,self.path)
++        self.assertFalse(await engine._swap_souls(module,compile_pair(compatible)[1]))
++        self.assertIn("contracts unavailable",str(engine._errors))
++        self.assertEqual(before,bindings(rt))
++        for r in new._runners:
++            self.assertIs(r._instinct.__self__._runtime,new)
++
++    async def test_refusal_then_compatible_reload(self):
++        x=Trial()
++        ticket=await x.start()
++        try:
++            self.path.write_text(changed)
++            engine=HotReloadEngine(x.rt,self.path)
++            before=x.status()
++            await engine._reload()
++            self.assertEqual(x.status(),before)
++            self.assertIs(x.status().ticket,ticket)
++            self.path.write_text(compatible)
++            await engine._reload()
++            self.assertEqual(engine._reload_count,1)
++            self.assertEqual(x.status().revision,1)
++            self.assertFalse(x.request(ticket))
++            self.assertTrue(x.request(x.status().ticket))
++            await until(lambda:x.r._cycle_count==1)
++            self.assertEqual(x.r._instinct.__self__.seen,101)
++            self.assertEqual((x.old.seen,x.ch.pending,x.ch._total_received),(0,0,1))
++        finally:
++            await x.close()
+diff --git a/tests/listener_delivery/test_delivery.py b/tests/listener_delivery/test_delivery.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..148aa2f43fdaffd23662dbe2b3a609381ed75d5f
+--- /dev/null
++++ b/tests/listener_delivery/test_delivery.py
+@@ -0,0 +1,151 @@
++import asyncio
++import unittest
++from pathlib import Path
++from unittest.mock import AsyncMock
++from parser import parse_nous
++from validator import validate_program
++from typechecker import typecheck_program
++from codegen import generate_python, assert_no_undefined_names, NousCodeGen
++from runtime import SoulRunner, SoulWakeStrategy
++
++PAIR = Path(__file__).with_name("pair.nous").read_text()
++READ = "let item = listen Sender::Parcel"
++STORE = "remember seen = item.serial"
++DOUBLE = PAIR.replace(STORE, STORE + "\n        let second = listen Sender::Parcel\n        remember seen = seen * 10 + second.serial")
++
++
++def build(text):
++    p = parse_nous(text)
++    if not validate_program(p).ok or not typecheck_program(p).ok:
++        raise ValueError("invalid fixture")
++    src = generate_python(p)
++    assert_no_undefined_names(src)
++    ns = {"__name__": "delivery_fixture"}
++    exec(compile(src, "delivery_fixture", "exec"), ns)
++    return ns["build_runtime"]()
++
++
++class Delivery(unittest.IsolatedAsyncioTestCase):
++    @classmethod
++    def setUpClass(cls):
++        parse_nous(PAIR)
++
++    async def prepare(self, text=PAIR, count=1):
++        self.rt = build(text)
++        self.sender, self.r = self.rt._runners
++        self.mem = self.r._instinct.__self__
++        self.ch = await self.rt.channels.get("Sender_Parcel")
++        for _ in range(count):
++            await self.sender._instinct()
++
++    async def cycle(self):
++        await asyncio.wait_for(self.r._run_listener_cycle(self.rt.channels), 2)
++
++    def state(self):
++        return self.ch._total_received, self.ch.pending, self.r._cycle_count, self.mem.seen
++
++    async def test_double(self):
++        await self.prepare(DOUBLE, 2)
++        await self.cycle()
++        self.assertEqual(self.state(), (2, 0, 1, 12))
++
++    async def test_direct_double(self):
++        await self.prepare(DOUBLE, 2)
++        await asyncio.wait_for(self.r._instinct(), 2)
++        self.assertEqual(self.state(), (2, 0, 0, 12))
++
++    async def test_skip(self):
++        text = PAIR.replace(READ + "\n        " + STORE, "if seen == 99 {\n            " + READ + "\n            " + STORE + "\n        }")
++        await self.prepare(text)
++        self.assertIsNone(self.r._delivery)
++        await self.cycle()
++        self.assertEqual(self.state(), (1, 0, 1, 0))
++
++    async def test_memory_collision(self):
++        await self.prepare(PAIR.replace("seen: int", "_deliver: int = 0\n        seen: int"))
++        self.assertIsNone(self.r._delivery)
++        self.assertEqual(self.mem._deliver, 0)
++
++    async def test_wrong_channel_and_multiple_inputs(self):
++        p = parse_nous(PAIR)
++        generator = NousCodeGen(p)
++        generator.generate()
++        rec = p.souls[1]
++        self.assertEqual(generator._delivery_binding(rec), "item")
++        generator._incoming["Receiver"].append("Other")
++        self.assertIsNone(generator._delivery_binding(rec))
++        generator._incoming["Receiver"].pop()
++        rec.instinct.statements[0].value["type"] = "Other"
++        self.assertIsNone(generator._delivery_binding(rec))
++
++    async def test_denial_retains_then_delivers(self):
++        await self.prepare()
++        self.r._heartbeat = .01
++        self.rt.cost_tracker._spent = self.rt.cost_tracker._ceiling + 1
++        await self.cycle()
++        self.assertEqual(self.state(), (0, 1, 0, 0))
++        self.rt.cost_tracker.reset()
++        self.rt.cost_tracker.__dict__.pop("pre_check",None)
++        await self.cycle()
++        self.assertEqual(self.state(), (1, 0, 1, 1))
++
++    async def test_cancel_precheck_retains_then_delivers(self):
++        await self.prepare()
++        entered = asyncio.Event()
++        async def hold(*args):
++            entered.set()
++            await asyncio.Event().wait()
++        self.rt.cost_tracker.pre_check = hold
++        t = asyncio.create_task(self.r._run_listener_cycle(self.rt.channels))
++        try:
++            await asyncio.wait_for(entered.wait(), 2)
++        finally:
++            t.cancel()
++            with self.assertRaises(asyncio.CancelledError):
++                await t
++        self.assertEqual(self.state(), (0, 1, 0, 0))
++        self.rt.cost_tracker.reset()
++        self.rt.cost_tracker.__dict__.pop("pre_check",None)
++        await self.cycle()
++        self.assertEqual(self.state(), (1, 0, 1, 1))
++
++    async def test_cancel_second_then_fresh_cycle(self):
++        await self.prepare(DOUBLE)
++        t = asyncio.create_task(self.r._run_listener_cycle(self.rt.channels))
++        try:
++            async with asyncio.timeout(2):
++                while self.mem.seen != 1:
++                    await asyncio.sleep(0)
++        finally:
++            t.cancel()
++            with self.assertRaises(asyncio.CancelledError):
++                await t
++        self.assertEqual(self.state(), (1, 0, 0, 1))
++        await self.sender._instinct()
++        await self.sender._instinct()
++        await self.cycle()
++        self.assertEqual(self.state(), (3, 0, 1, 23))
++
++    async def test_legacy_runner(self):
++        await self.prepare()
++        fn = AsyncMock()
++        legacy = SoulRunner("Old", SoulWakeStrategy.LISTENER, fn, AsyncMock(), "Sender_Parcel")
++        await asyncio.wait_for(legacy._run_listener_cycle(self.rt.channels), 2)
++        fn.assert_awaited_once_with()
++        self.assertEqual(legacy._cycle_count, 1)
++
++    async def test_no_retry_type_error(self):
++        await self.prepare()
++        self.r._delivery = AsyncMock(side_effect=TypeError("inside"))
++        self.r._instinct = AsyncMock()
++        with self.assertRaisesRegex(TypeError, "inside"):
++            await self.cycle()
++        self.r._instinct.assert_not_awaited()
++        self.r._delivery.assert_awaited_once()
++        self.assertEqual(self.r._delivery.await_args.args[0].serial, 1)
++        self.assertEqual(self.state(), (1, 0, 0, 0))
++
++    async def test_listen_only(self):
++        await self.prepare(PAIR.replace(STORE, ""))
++        await self.cycle()
++        self.assertEqual(self.state(), (1, 0, 1, 0))
+diff --git a/tests/listener_delivery/test_hot_edges.py b/tests/listener_delivery/test_hot_edges.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..7b54f398a418ce5d1c057640f8430c97b81cfebd
+--- /dev/null
++++ b/tests/listener_delivery/test_hot_edges.py
+@@ -0,0 +1,156 @@
++import asyncio
++import os
++import tempfile
++import unittest
++from pathlib import Path
++from types import SimpleNamespace
++from .integration import HotReloadEngine, compile_pair, pair
++
++def revision(offset):
++    return pair.replace("seen = item.serial", f"seen = item.serial + {offset}")
++
++async def until(check):
++    async with asyncio.timeout(4):
++        while not check():
++            await asyncio.sleep(.002)
++
++class ReloadEdges(unittest.IsolatedAsyncioTestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.module, cls.program = compile_pair(pair)
++
++    async def asyncSetUp(self):
++        self.rt = self.module.build_runtime()
++        self.s, self.r = self.rt._runners
++        self.old = self.r._instinct.__self__
++        self.ch = await self.rt.channels.get(self.r._listen_channel)
++        td = tempfile.TemporaryDirectory()
++        self.addCleanup(td.cleanup)
++        self.path = Path(td.name)/"program.nous"
++        self.path.write_text(revision(100))
++        self.engine = HotReloadEngine(self.rt, self.path, poll_interval=.02)
++
++    def bindings(self):
++        return [(r.name, r._instinct, r._heal, r._delivery, r._listen_channel) for r in self.rt._runners]
++
++    def current(self):
++        soul = self.r._instinct.__self__
++        self.assertIs(soul, self.r._delivery.__self__)
++        self.assertIs(soul, self.r._heal.__self__)
++        self.assertIs(self.rt, soul._runtime)
++        self.assertIs(self.rt, self.s._instinct.__self__._runtime)
++        return soul
++
++    async def cycle(self):
++        await asyncio.wait_for(self.r._run_listener_cycle(self.rt.channels), 2)
++
++    async def test_waiting_runner_follows_two_reloads(self):
++        task = asyncio.create_task(self.r.run(self.rt.channels))
++        try:
++            for i in (1, 2):
++                await until(lambda: any(not g.done() for g in self.ch._queue.ready._waiters))
++                self.path.write_text(revision(100*i))
++                await self.engine._reload()
++                self.assertEqual(self.engine._reload_count, i)
++                owner = self.current()
++                self.assertIsNot(owner, self.old)
++                await self.s._instinct()
++                await until(lambda: self.r._cycle_count == i)
++                self.assertEqual(owner.seen, 100*i+1)
++                self.assertEqual(self.old.seen, 0)
++                self.assertEqual(self.ch.pending, 0)
++        finally:
++            task.cancel()
++            await asyncio.gather(task, return_exceptions=True)
++
++    async def test_channel_change_refused_before_removal(self):
++        before = self.bindings()
++        await self.s._instinct()
++        self.path.write_text(revision(100).replace("Sender", "Replacement"))
++        await self.engine._reload()
++        self.assertEqual(self.bindings(), before)
++        self.assertIn("wake route changed", str(self.engine._errors))
++        self.assertFalse(self.engine._retry_busy)
++        self.assertEqual(self.engine._reload_count, 0)
++        await self.cycle()
++        self.assertEqual(self.old.seen, 1)
++
++    async def test_inconsistent_owner_rejected(self):
++        before = self.bindings()
++        replacement = self.module.build_runtime()
++        replacement._runners[1]._delivery = self.r._delivery
++        builder = SimpleNamespace(build_runtime=lambda: replacement)
++        self.assertFalse(await self.engine._swap_souls(builder, self.program))
++        self.assertEqual(before, self.bindings())
++        self.assertIn("inconsistent callback", str(self.engine._errors))
++
++    async def test_no_builder_refused(self):
++        before = self.bindings()
++        self.assertFalse(await self.engine._swap_souls(SimpleNamespace(), self.program))
++        self.assertEqual(self.bindings(), before)
++
++    async def test_unset_and_restore_delivery(self):
++        self.path.write_text(pair.replace("let item = listen Sender::Parcel\n        remember seen = item.serial","remember seen += 1"))
++        await self.engine._reload()
++        self.assertIsNone(self.r._delivery)
++        await self.s._instinct()
++        await self.cycle()
++        self.assertEqual(self.r._instinct.__self__.seen, 1)
++        self.path.write_text(revision(200))
++        await self.engine._reload()
++        await self.s._instinct()
++        await self.cycle()
++        self.assertEqual(self.current().seen, 201)
++        self.assertEqual(self.engine._reload_count, 2)
++
++    async def test_watcher_retries_after_admission(self):
++        entered, release = asyncio.Event(), asyncio.Event()
++        async def hold(*args):
++            entered.set()
++            await release.wait()
++            return True
++        self.rt.cost_tracker.pre_check = hold
++        await self.s._instinct()
++        cycle = asyncio.create_task(self.cycle())
++        watcher = asyncio.create_task(self.engine.run())
++        try:
++            await asyncio.wait_for(entered.wait(), 2)
++            await until(lambda: self.engine._last_mtime > 0)
++            os.utime(self.path, (self.engine._last_mtime+2,)*2)
++            await until(lambda: self.engine._retry_busy)
++            self.assertIs(self.current(), self.old)
++            self.assertEqual(self.engine._reload_count, 0)
++            release.set()
++            await cycle
++            await until(lambda: self.engine._reload_count == 1)
++            self.assertEqual(self.old.seen, 1)
++            self.assertFalse(self.engine._retry_busy)
++            await self.s._instinct()
++            await self.cycle()
++            self.assertEqual(self.current().seen, 101)
++        finally:
++            release.set()
++            watcher.cancel()
++            cycle.cancel()
++            await asyncio.gather(watcher, cycle, return_exceptions=True)
++
++    async def test_cancel_second_read_releases_guard(self):
++        text = pair.replace("remember seen = item.serial","remember seen = item.serial\n        let next_item = listen Sender::Parcel\n        remember seen = next_item.serial")
++        self.path.write_text(text)
++        await self.engine._reload()
++        await self.s._instinct()
++        t = asyncio.create_task(self.r._run_listener_cycle(self.rt.channels))
++        try:
++            await until(lambda: self.current().seen == 1)
++            self.path.write_text(revision(100))
++            await self.engine._reload()
++            self.assertTrue(self.engine._retry_busy)
++        finally:
++            t.cancel()
++            await asyncio.gather(t, return_exceptions=True)
++        self.assertEqual(self.r._active_deliveries, 0)
++        await self.engine._reload()
++        self.assertEqual(self.engine._reload_count, 2)
++        await self.s._instinct()
++        await self.cycle()
++        self.assertEqual(self.current().seen, 101)
+diff --git a/tests/listener_delivery/test_one_send.py b/tests/listener_delivery/test_one_send.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..86cebebeb8a6983dedc5d3d0e0e77889b1a77a5f
+--- /dev/null
++++ b/tests/listener_delivery/test_one_send.py
+@@ -0,0 +1,65 @@
++import asyncio
++import unittest
++from pathlib import Path
++
++from parser import parse_nous_file
++from validator import validate_program
++from typechecker import typecheck_program
++from codegen import generate_python, assert_no_undefined_names
++
++
++def waiting_on(task):
++    frame = task.get_coro()
++    names = []
++    while hasattr(frame, "cr_code"):
++        names.append(frame.cr_code.co_qualname)
++        frame = frame.cr_await
++    return names
++
++
++class OneSend(unittest.IsolatedAsyncioTestCase):
++    @classmethod
++    def setUpClass(cls):
++        program = parse_nous_file(Path(__file__).with_name("pair.nous"))
++        if not validate_program(program).ok or not typecheck_program(program).ok:
++            raise ValueError("Invalid fixture")
++        source = generate_python(program)
++        assert_no_undefined_names(source)
++        module = {"__name__": "pair_fixture"}
++        exec(compile(source, "pair_fixture", "exec"), module)
++        cls.build = staticmethod(module["build_runtime"])
++
++    async def asyncSetUp(self):
++        self.rt = self.build()
++        sender, self.receiver = self.rt._runners
++        self.memory = self.receiver._instinct.__self__
++        self.channel = await self.rt.channels.get("Sender_Parcel")
++        self.assertEqual(self.receiver._listen_channel, "Sender_Parcel")
++        self.assertEqual(self.state(), (0, 0, 0, 0, 0))
++        await sender._instinct()
++        self.assertEqual(self.state(), (1, 0, 1, 0, 0))
++
++    def state(self):
++        ch = self.channel
++        return (ch._total_sent, ch._total_received, ch.pending,
++                self.receiver._cycle_count, self.memory.seen)
++
++    async def test_direct_control(self):
++        await asyncio.wait_for(self.receiver._instinct(), timeout=2)
++        self.assertEqual(self.state(), (1, 1, 0, 0, 1))
++
++    async def test_one_send_one_listener_cycle(self):
++        cycle = asyncio.create_task(self.receiver._run_listener_cycle(self.rt.channels))
++        try:
++            done, _ = await asyncio.wait({cycle}, timeout=2)
++            if not done:
++                chain = waiting_on(cycle)
++                if self.state() == (1, 1, 0, 0, 0) and chain[-2:] == ["Channel.receive", "Queue.get"]:
++                    self.fail(f"Blocked after dequeue: {self.state()} expected (1, 1, 0, 1, 1). Await chain: {chain}")
++                raise TimeoutError(f"Inconclusive: {self.state()} {chain}")
++            await cycle
++            self.assertEqual(self.state(), (1, 1, 0, 1, 1))
++        finally:
++            if not cycle.done():
++                cycle.cancel()
++                await asyncio.gather(cycle, return_exceptions=True)
+diff --git a/tests/listener_delivery/test_reload_delivery.py b/tests/listener_delivery/test_reload_delivery.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..188a896390e1678f27499ee7f64f479fa65da345
+--- /dev/null
++++ b/tests/listener_delivery/test_reload_delivery.py
+@@ -0,0 +1,35 @@
++import asyncio
++import unittest
++from .integration import compile_pair, pair, reload_case, clone_case
++
++
++class ListenerIntegration(unittest.TestCase):
++    def test_new_code_without_reload(self):
++        async def run():
++            module, _ = compile_pair(pair.replace("seen = item.serial", "seen = item.serial + 100"))
++            runtime = module.build_runtime()
++            sender, receiver = runtime._runners
++            await sender._instinct()
++            await asyncio.wait_for(receiver._run_listener_cycle(runtime.channels), 2)
++            self.assertEqual(receiver._instinct.__self__.seen, 101)
++            self.assertEqual(receiver._cycle_count, 1)
++        asyncio.run(run())
++
++    def test_only_current_receiver_handles_queued_message(self):
++        row = asyncio.run(reload_case())
++        self.assertEqual((row["completed"], row["old_seen"], row["current_seen"]), (1, 0, 101))
++
++    def test_message_injected_after_swap(self):
++        row = asyncio.run(reload_case(after_swap=True))
++        self.assertEqual((row["completed"], row["old_seen"], row["current_seen"]), (1, 0, 101))
++
++    def test_next_send_reaches_active_queue(self):
++        row = asyncio.run(reload_case())
++        self.assertEqual(row["next_send_active_pending"], 1)
++
++    def test_reload_count(self):
++        self.assertEqual(asyncio.run(reload_case())["reload_count"], 1)
++
++    def test_clone_inherits_channel_and_delivery(self):
++        row = asyncio.run(clone_case())
++        self.assertEqual((row["clone_channel"], row["clone_delivery"]), ("Sender_Parcel", True))
+diff --git a/tests/listener_delivery/test_schema_gate.py b/tests/listener_delivery/test_schema_gate.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..8742b875233349a3fe5f3d604ef02f50237ac14b
+--- /dev/null
++++ b/tests/listener_delivery/test_schema_gate.py
+@@ -0,0 +1,36 @@
++import asyncio
++import tempfile
++import unittest
++from pathlib import Path
++from .schema import changed, compatible, queued
++from .recovery import Trial
++from .integration import HotReloadEngine, compile_pair
++
++
++class SchemaGate(unittest.IsolatedAsyncioTestCase):
++    async def test_incompatible_reload_preserves_old_binding_and_queue(self):
++        compile_pair(changed)
++        x=Trial()
++        ticket=await x.start()
++        try:
++            with tempfile.TemporaryDirectory() as td:
++                p=Path(td)/"test.nous"
++                p.write_text(changed)
++                engine=HotReloadEngine(x.rt,p)
++                await engine._reload()
++                self.assertEqual(engine._reload_count,0,"incompatible queued message accepted")
++                self.assertTrue(engine._errors)
++            self.assertIs(x.r._instinct.__self__,x.old)
++            self.assertIs(x.status().ticket,ticket)
++            self.assertEqual((x.ch.pending,x.ch._total_received),(1,0))
++            self.assertTrue(x.request(ticket))
++            async with asyncio.timeout(2):
++                while x.r._cycle_count!=1:
++                    await asyncio.sleep(.001)
++            self.assertEqual(x.old.seen,1)
++        finally:
++            await x.close()
++
++    async def test_compatible_queued_reload(self):
++        row=await queued(compatible)
++        self.assertEqual((row["seen"],row["completed"],row["pending"]),(101,1,0))
+diff --git a/tests/listener_delivery/test_supervisor.py b/tests/listener_delivery/test_supervisor.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..287f1914f368d99f44a860d508e0dc6b269d2305
+--- /dev/null
++++ b/tests/listener_delivery/test_supervisor.py
+@@ -0,0 +1,118 @@
++import asyncio
++import unittest
++
++from .recovery import Trial, until
++
++
++class ListenerSupervisor(unittest.IsolatedAsyncioTestCase):
++    async def start(self, double=False):
++        self.trial = Trial(double)
++        self.ticket = await self.trial.start()
++        self.addAsyncCleanup(self.trial.close)
++        return self.trial
++
++    async def test_one_owner_accepts_one_request(self):
++        trial = await self.start()
++        gate = asyncio.Event()
++
++        async def submit():
++            await gate.wait()
++            return trial.request(self.ticket)
++
++        requests = [asyncio.create_task(submit()) for _ in range(32)]
++        gate.set()
++        self.assertEqual(sum(await asyncio.gather(*requests)), 1)
++        await until(lambda: trial.status().completed == 1)
++        status = trial.status()
++        self.assertEqual((status.accepted, status.claims, status.starts), (1, 1, 2))
++        self.assertEqual(trial.identities, {trial.task})
++        self.assertEqual((trial.old.seen, trial.ch.pending), (1, 0))
++
++    async def test_second_fault_requires_new_ticket(self):
++        trial = await self.start()
++        trial.rt.cost_tracker.pre_check = trial.fail
++        self.assertTrue(trial.request(self.ticket))
++        await until(lambda: trial.status().episode == 2)
++        self.assertFalse(trial.request(self.ticket))
++        self.assertEqual((trial.ch.pending, trial.status().claims), (1, 0))
++        trial.rt.cost_tracker.pre_check = trial.allow
++        self.assertTrue(trial.request(trial.status().ticket))
++        await until(lambda: trial.status().completed == 1)
++        self.assertEqual((trial.count, trial.ch._total_received), (3, 1))
++
++    async def test_removed_listener_cannot_consume_next_parcel(self):
++        trial = await self.start(double=True)
++        self.assertTrue(trial.request(self.ticket))
++        await until(lambda: trial.old.seen == 1)
++        self.assertTrue(trial.rt.remove_soul("Receiver"))
++        await trial.s._instinct()
++        await until(trial.task.done)
++        self.assertEqual(trial.old.seen, 1)
++        self.assertEqual(trial.ch.pending, 1)
++        self.assertEqual(trial.ch.receive_nowait().serial, 2)
++        self.assertEqual(trial.r._interrupted_deliveries, 1)
++        self.assertEqual(trial.r._cycle_count, 0)
++
++    async def test_shutdown_interrupts_second_listen(self):
++        trial = await self.start(double=True)
++        self.assertTrue(trial.request(self.ticket))
++        await until(lambda: trial.old.seen == 1)
++        await trial.rt.shutdown()
++        await until(trial.main.done)
++        status = trial.status()
++        self.assertEqual((status.claims, status.interruptions, status.completed), (1, 1, 0))
++        self.assertEqual(status.state, "closed")
++        self.assertIsNone(status.ticket)
++
++    async def test_shutdown_cancels_admission_before_claim(self):
++        trial = await self.start()
++        entered = asyncio.Event()
++        cancelled = asyncio.Event()
++
++        async def hold(*args):
++            entered.set()
++            try:
++                await asyncio.Event().wait()
++            except asyncio.CancelledError:
++                cancelled.set()
++                raise
++
++        trial.rt.cost_tracker.pre_check = hold
++        self.assertTrue(trial.request(self.ticket))
++        await asyncio.wait_for(entered.wait(), 2)
++        await trial.rt.shutdown()
++        await until(trial.main.done)
++        self.assertTrue(cancelled.is_set())
++        self.assertEqual(trial.rt.pending_admissions(), ())
++        self.assertEqual((trial.ch.pending, trial.status().claims), (1, 0))
++
++    async def test_removed_owner_visible_until_late_approval_returns(self):
++        trial = await self.start()
++        entered = asyncio.Event()
++        cancelled = asyncio.Event()
++        release = asyncio.Event()
++        self.addCleanup(release.set)
++
++        async def hold(*args):
++            entered.set()
++            try:
++                await release.wait()
++            except asyncio.CancelledError:
++                cancelled.set()
++                await release.wait()
++            return True
++
++        trial.rt.cost_tracker.pre_check = hold
++        self.assertTrue(trial.request(self.ticket))
++        await asyncio.wait_for(entered.wait(), 2)
++        self.assertTrue(trial.rt.remove_soul("Receiver"))
++        await asyncio.wait_for(cancelled.wait(), 2)
++        pending, = trial.rt.pending_admissions()
++        self.assertEqual(pending.name, "Receiver")
++        self.assertFalse(pending.registered)
++        self.assertIsNone(trial.status())
++        self.assertFalse(trial.request(self.ticket))
++        release.set()
++        await until(trial.task.done)
++        self.assertEqual(trial.rt.pending_admissions(), ())
++        self.assertEqual((trial.ch.pending, trial.ch._total_received, trial.old.seen), (1, 0, 0))
