@@ -1,0 +1,1011 @@
+diff --git a/codegen.py b/codegen.py
+index a84ae9e8bf0146103a7be8cf8056cf0985c05830..34df31f385532588bdc154e840090df7d564cbe7 100644
+--- a/codegen.py
++++ b/codegen.py
+@@ -318,6 +318,34 @@ class NousCodeGen:
+             self._emit_blank()
+             self._emit_soul(soul)
+ 
++    def _delivery_binding(self, soul: SoulNode) -> str | None:
++        if self.program.topology and self.program.topology.servers:
++            return None
++        if self._replay_on or (soul.emotions and soul.emotions.enabled):
++            return None
++        if not soul.instinct or not soul.instinct.statements:
++            return None
++        first = soul.instinct.statements[0]
++        if not isinstance(first, LetNode) or not isinstance(first.value, dict):
++            return None
++        expr = first.value
++        if expr.get("kind") != "listen" or first.name == "self":
++            return None
++        src, kind = expr.get("soul"), expr.get("type")
++        if not src or not kind or self._incoming.get(soul.name) != [src]:
++            return None
++        sender = self._find_soul(src)
++        if not sender or self._find_speak_type(sender) != kind:
++            return None
++        channel = f"{src}_{kind}"
++        if any(other.name != src and channel.startswith(other.name + "_")
++               and any(channel == f"{other.name}_{msg.name}" for msg in self.program.messages)
++               for other in self.program.souls):
++            return None
++        if soul.memory and any(f.name == "_deliver" for f in soul.memory.fields):
++            return None
++        return first.name
++
+     def _emit_soul(self, soul: SoulNode) -> None:
+         is_listener = soul.name in self._listeners
+         wake = "LISTENER" if is_listener else "HEARTBEAT"
+@@ -414,6 +442,15 @@ class NousCodeGen:
+         self._emit("async def instinct(self) -> None:")
+         self._indent()
+         self._emit(f'"""Instinct cycle for {soul.name}"""')
++        binding = self._delivery_binding(soul)
++        if binding:
++            self._emit_statement(soul.instinct.statements[0], soul.name)
++            self._emit(f"await self._deliver({binding})")
++            self._dedent()
++            self._emit_blank()
++            self._emit(f"async def _deliver(self, {binding}: Any) -> None:")
++            self._indent()
++            self._emit('"""Continue with the parcel already removed from the wake channel."""')
+         _has_mood = soul.emotions is not None and soul.emotions.enabled
+         _replay_on = getattr(self, "_replay_on", False)
+         if _replay_on:
+@@ -426,7 +463,7 @@ class NousCodeGen:
+             self._emit("try:")
+             self._indent()
+         if soul.instinct and soul.instinct.statements:
+-            for stmt in soul.instinct.statements:
++            for stmt in soul.instinct.statements[1 if binding else 0:]:
+                 self._emit_statement(stmt, soul.name)
+         else:
+             self._emit("pass")
+@@ -490,6 +527,8 @@ class NousCodeGen:
+                 self._emit(f'"{f.name}": self.{f.name},')
+         self._dedent()
+         self._emit("}")
++        if self._delivery_binding(soul):
++            self._emit('if _metrics is not None: metrics["queue_depth"] = _metrics.get("queue_depth", metrics["queue_depth"])')
+         trigger_code = self._expr_to_python(m.trigger)
+         trigger_code = trigger_code.replace("scan_count", 'metrics.get("scan_count", 0)')
+         trigger_code = trigger_code.replace("queue_depth", 'metrics.get("queue_depth", 0)')
+@@ -518,6 +557,8 @@ class NousCodeGen:
+                     self._emit(f'"{f.name}": self.{f.name},')
+             self._dedent()
+             self._emit("}")
++            if self._delivery_binding(soul):
++                self._emit('if _metrics is not None: metrics["queue_depth"] = _metrics.get("queue_depth", metrics["queue_depth"])')
+             retire_code = self._expr_to_python(m.retire_trigger)
+             retire_code = retire_code.replace("scan_count", 'metrics.get("scan_count", 0)')
+             retire_code = retire_code.replace("queue_depth", 'metrics.get("queue_depth", 0)')
+@@ -745,6 +786,15 @@ class NousCodeGen:
+             self._emit("replay_config=_replay_config,")
+         self._dedent()
+         self._emit(")")
++        contracts = tuple(
++            (msg.name, tuple(
++                (field.name, field.type_expr,
++                 None if field.default is None else self._value_to_python(field.default))
++                for field in msg.fields
++            ))
++            for msg in sorted(self.program.messages, key=lambda msg: msg.name)
++        )
++        self._emit(f"rt._message_contracts = {contracts!r}")
+         self._emit_custom_sense_registration()
+         has_telemetry = self.program.world and self.program.world.telemetry and self.program.world.telemetry.enabled
+         if has_telemetry:
+@@ -766,6 +816,7 @@ class NousCodeGen:
+             self._emit(f"rt._telemetry_engine = _telemetry")
+         self._emit_blank()
+ 
++        wake_channels: dict[str, str] = {}
+         for soul in self.program.souls:
+             sname = soul.name
+             is_listener = sname in self._listeners
+@@ -783,12 +834,15 @@ class NousCodeGen:
+                         if msg_type:
+                             listen_ch = f'"{first_src}_{msg_type}"'
+ 
++            wake_channels[sname] = listen_ch
+             self._emit(f"_soul_{sname.lower()} = Soul_{sname}(rt)")
+             self._emit(f"rt.add_soul(SoulRunner(")
+             self._indent()
+             self._emit(f'name="{sname}",')
+             self._emit(f"wake_strategy={wake},")
+             self._emit(f"instinct_fn=_soul_{sname.lower()}.instinct,")
++            if self._delivery_binding(soul):
++                self._emit(f"delivery_fn=_soul_{sname.lower()}._deliver,")
+             self._emit(f"heal_fn=_soul_{sname.lower()}.heal,")
+             self._emit(f"listen_channel={listen_ch},")
+             self._emit(f"heartbeat_seconds=HEARTBEAT_SECONDS,")
+@@ -822,7 +876,8 @@ class NousCodeGen:
+                     self._emit(f"verify={m.verify},")
+                     self._dedent()
+                     self._emit(f"),")
+-                    self._emit(f"clone_factory=lambda name, tier, rt=rt: Soul_{sn}.clone_factory(name, tier, rt),")
++                    self._emit(f"clone_factory=lambda name, tier, parent=_soul_{sn.lower()}: Soul_{sn}.clone_factory(name, tier, parent._runtime),")
++                    self._emit(f"listen_channel={wake_channels[sn]},")
+                     self._dedent()
+                     self._emit(f")")
+                     if m.retire_trigger is not None:
+diff --git a/hot_reload_engine.py b/hot_reload_engine.py
+index a558088b7dd45a60fc26ccfe618cae10be7755bc..993ea31ca495174cdf387e3c749f770bf73d9896 100644
+--- a/hot_reload_engine.py
++++ b/hot_reload_engine.py
+@@ -36,6 +36,7 @@ class HotReloadEngine:
+         self._alive = True
+         self._last_mtime: float = 0.0
+         self._reload_count = 0
++        self._retry_busy = False
+         self._last_reload_time: float = 0.0
+         self._errors: list[str] = []
+         self._soul_versions: dict[str, int] = {}
+@@ -50,7 +51,7 @@ class HotReloadEngine:
+             try:
+                 await asyncio.sleep(self._poll_interval)
+                 current_mtime = self._get_mtime()
+-                if current_mtime > self._last_mtime:
++                if current_mtime > self._last_mtime or self._retry_busy:
+                     self._last_mtime = current_mtime
+                     log.info(f"═══ HOT RELOAD: change detected in {self._source_path.name} ═══")
+                     await self._reload()
+@@ -70,6 +71,7 @@ class HotReloadEngine:
+     async def _reload(self) -> None:
+         t0 = time.perf_counter()
+         self._errors.clear()
++        self._retry_busy = False
+ 
+         new_program = self._parse()
+         if new_program is None:
+@@ -191,71 +193,99 @@ class HotReloadEngine:
+             gen_path.unlink(missing_ok=True)
+ 
+     async def _swap_souls(self, module: Any, program: Any) -> bool:
+-        if not hasattr(module, 'build_runtime'):
+-            log.error("  Swap FAILED: no build_runtime() in generated module")
+-            return True
+-
+-        new_soul_names = {s.name for s in program.souls}
+-        old_soul_names = {r.name for r in self._runtime._runners}
++        def refuse(reason: str) -> bool:
++            self._errors.append(f"Swap refused: {reason}")
++            log.error(f"  Swap refused: {reason}; world unchanged")
++            return False
+ 
+-        added = new_soul_names - old_soul_names
+-        removed = old_soul_names - new_soul_names
+-        common = new_soul_names & old_soul_names
++        if not callable(getattr(module, "build_runtime", None)):
++            return refuse("missing build_runtime")
+ 
+         from runtime import UnpriceableSoulModel  # __s366_swap_build_first_v1__
+         try:
+             new_rt = module.build_runtime()
+         except UnpriceableSoulModel as exc:
+-            self._errors.append(f"Swap refused: {exc}")
+-            log.error(f"  Swap refused: {exc}; world unchanged")
+-            return False
+-
+-        if removed:
+-            for name in removed:
+-                self._runtime.remove_soul(name)
+-                log.info(f"  Soul REMOVED: {name}")
+-
+-        if added or common:
+-            new_runners = {r.name: r for r in new_rt._runners}
+-
+-            for name in common:
+-                old_runner = None
+-                for r in self._runtime._runners:
+-                    if r.name == name:
+-                        old_runner = r
+-                        break
+-
+-                new_runner = new_runners.get(name)
+-                if old_runner and new_runner:
+-                    old_runner._instinct = new_runner._instinct
+-                    old_runner._heal = new_runner._heal
+-                    old_runner._tier = new_runner._tier
+-                    old_runner._model = new_runner._model  # __s366_swap_model_v1__
+-                    old_runner._heartbeat = new_runner._heartbeat
+-                    version = self._soul_versions.get(name, 0) + 1
+-                    self._soul_versions[name] = version
+-                    log.info(f"  Soul SWAPPED: {name} (v{version})")
+-
+-            for name in added:
+-                new_runner = new_runners.get(name)
+-                if new_runner:
+-                    self._runtime.add_soul(new_runner)
+-                    asyncio.create_task(new_runner.run(self._runtime.channels))
+-                    self._soul_versions[name] = 1
+-                    log.info(f"  Soul ADDED: {name} (v1)")
+-
+-        if new_rt._mitosis_engine and self._runtime._mitosis_engine:
+-            me = new_rt._mitosis_engine
+-            for soul_name, config in me._configs.items():
+-                if soul_name in self._runtime._mitosis_engine._configs:
+-                    self._runtime._mitosis_engine._configs[soul_name] = config
+-                    log.info(f"  Mitosis config UPDATED: {soul_name}")
++            return refuse(str(exc))
++
++        old = {r.name: r for r in self._runtime._runners}
++        new = {r.name: r for r in new_rt._runners}
++        if len(old) != len(self._runtime._runners) or len(new) != len(new_rt._runners):
++            return refuse("duplicate runner name")
++        if new.keys() != {s.name for s in program.souls}:
++            return refuse("runner set differs from program")
++        added = new.keys() - old.keys()
++        removed = old.keys() - new.keys()
++        common = old.keys() & new.keys()
++
++        current_engine = self._runtime._mitosis_engine
++        next_engine = new_rt._mitosis_engine
++        if current_engine and any(current_engine._clones.values()):
++            return refuse("retire active clones before reloading")
++        if (set(current_engine._configs) if current_engine else set()) != (
++                set(next_engine._configs) if next_engine else set()):
++            return refuse("mitosis registrations changed")
++        for name in common:
++            previous, replacement = old[name], new[name]
++            if (previous.wake_strategy != replacement.wake_strategy
++                    or previous._listen_channel != replacement._listen_channel):
++                return refuse(f"wake route changed for {name}")
++        owners = []
++        for name, runner in new.items():
++            owner = getattr(runner._instinct, "__self__", None)
++            if owner is None or getattr(owner, "_runtime", None) is not new_rt:
++                return refuse(f"invalid instance for {name}")
++            for callback in (runner._heal, runner._delivery):
++                if callback is not None and getattr(callback, "__self__", None) is not owner:
++                    return refuse(f"inconsistent callback for {name}")
++            owners.append(owner)
++        if any(r._active_deliveries for r in old.values()):
++            self._retry_busy = True
++            return refuse("listener cycle in progress")
++
++        active_contracts = getattr(self._runtime, "_message_contracts", None)
++        next_contracts = getattr(new_rt, "_message_contracts", None)
++        if not isinstance(active_contracts, tuple) or not isinstance(next_contracts, tuple):
++            return refuse("message contracts unavailable, restart required")
++        if active_contracts != next_contracts:
++            return refuse("message contracts changed, restart required")
++
++        for owner in owners:
++            owner._runtime = self._runtime
++        for name in removed:
++            self._runtime.remove_soul(name)
++            log.info(f"  Soul REMOVED: {name}")
++        for name in common:
++            old_runner, new_runner = old[name], new[name]
++            old_runner._instinct = new_runner._instinct
++            old_runner._delivery = new_runner._delivery
++            old_runner._heal = new_runner._heal
++            old_runner._tier = new_runner._tier
++            old_runner._model = new_runner._model  # __s366_swap_model_v1__
++            old_runner._heartbeat = new_runner._heartbeat
++            if old_runner._supervisor is not None:
++                old_runner._supervisor.rebound()
++            version = self._soul_versions.get(name, 0) + 1
++            self._soul_versions[name] = version
++            log.info(f"  Soul SWAPPED: {name} (v{version})")
++        for name in added:
++            new_runner = new[name]
++            self._runtime.add_soul(new_runner)
++            self._runtime._start_runner(new_runner)
++            self._soul_versions[name] = 1
++            log.info(f"  Soul ADDED: {name} (v1)")
++
++        if current_engine and next_engine:
++            current_engine._configs.update(next_engine._configs)
++            current_engine._clone_factories.update(next_engine._clone_factories)
++            current_engine._soul_listen_channels.update(next_engine._soul_listen_channels)
+ 
+         log.info(
+             f"  Swap summary: {len(added)} added, {len(common)} swapped, "
+             f"{len(removed)} removed"
+         )
+ 
++        return True
++
+     def stop(self) -> None:
+         self._alive = False
+ 
+diff --git a/mitosis_engine.py b/mitosis_engine.py
+index b7aabf5a92fd1cdbf8c8092d60e6cfb40b37c791..2c3f203387c6057a7712feba2378bcf77d20ebda 100644
+--- a/mitosis_engine.py
++++ b/mitosis_engine.py
+@@ -80,6 +80,7 @@ class MitosisEngine:
+         self._clone_factories: dict[str, Callable[..., Any]] = {}
+         self._soul_listen_channels: dict[str, Optional[str]] = {}
+         self._alive = True
++        self._clone_tasks: dict[str, asyncio.Task] = {}
+         self._total_clones = 0
+         self._total_verified = 0
+         self._total_rejected = 0
+@@ -130,7 +131,8 @@ class MitosisEngine:
+         while self._alive:
+             try:
+                 await asyncio.sleep(self._check_interval)
+-                await self._check_all()
++                if self._alive:
++                    await self._check_all()
+             except asyncio.CancelledError:
+                 break
+             except Exception as e:
+@@ -147,6 +149,14 @@ class MitosisEngine:
+             except Exception as e:
+                 log.error(f"Retirement check failed for {soul_name}: {e}")
+ 
++    async def _trigger_metrics(self, soul_name: str, metrics: MitosisMetrics) -> dict[str, Any]:
++        eval_dict = metrics.to_eval_dict()
++        parent = self._find_runner(soul_name)
++        if parent and parent._delivery is not None and parent._listen_channel:
++            channel = await self._runtime.channels.get(parent._listen_channel)
++            eval_dict["queue_depth"] = channel.pending
++        return eval_dict
++
+     async def _check_retirement(self, soul_name: str, config: MitosisConfig) -> None:
+         if config.retire_trigger_fn is None:
+             return
+@@ -164,7 +174,7 @@ class MitosisEngine:
+         if not metrics:
+             return
+ 
+-        eval_dict = metrics.to_eval_dict()
++        eval_dict = await self._trigger_metrics(soul_name, metrics)
+         try:
+             should_retire = config.retire_trigger_fn(eval_dict)
+         except Exception as e:
+@@ -185,14 +195,21 @@ class MitosisEngine:
+             f"  Reason: retire_trigger condition met"
+         )
+ 
+-        await self._retire_clone(soul_name, clone_to_retire)
+-        self._last_retirement[soul_name] = now
++        if await self._retire_clone(soul_name, clone_to_retire):
++            self._last_retirement[soul_name] = now
+ 
+-    async def _retire_clone(self, parent_name: str, record: CloneRecord) -> None:
++    async def _retire_clone(self, parent_name: str, record: CloneRecord) -> bool:
++        if not any(r is record for r in self._clones.get(parent_name, [])):
++            return False
+         runner = self._find_runner(record.clone_name)
+         if runner:
++            if runner._active_deliveries:
++                return False
+             runner.stop()
+-            await asyncio.sleep(0.1)
++            task = self._clone_tasks.pop(record.clone_name, None)
++            if task is not None:
++                task.cancel()
++                await asyncio.gather(task, return_exceptions=True)
+             self._runtime.remove_soul(record.clone_name)
+             log.info(f"  Clone runner stopped: {record.clone_name}")
+ 
+@@ -219,6 +236,8 @@ class MitosisEngine:
+             f"  ═══ RETIREMENT COMPLETE ═══"
+         )
+ 
++        return True
++
+     async def _check_soul(self, soul_name: str, config: MitosisConfig) -> None:
+         active_clones = len(self._clones.get(soul_name, []))
+         if active_clones >= config.max_clones:
+@@ -233,7 +252,7 @@ class MitosisEngine:
+         if not metrics:
+             return
+ 
+-        eval_dict = metrics.to_eval_dict()
++        eval_dict = await self._trigger_metrics(soul_name, metrics)
+         try:
+             should_split = config.trigger_fn(eval_dict)
+         except Exception as e:
+@@ -247,7 +266,7 @@ class MitosisEngine:
+             f"═══ MITOSIS TRIGGERED: {soul_name} ═══\n"
+             f"  Metrics: cycles={metrics.cycle_count}, "
+             f"latency={metrics.last_latency_ms:.0f}ms, "
+-            f"queue={metrics.queue_depth}"
++            f"queue={eval_dict['queue_depth']}"
+         )
+ 
+         clone_index = active_clones + 1
+@@ -268,8 +287,8 @@ class MitosisEngine:
+             report = "verification_skipped"
+             log.info(f"  Verification skipped for {clone_name}")
+ 
+-        await self._spawn_clone(soul_name, clone_name, clone_index, config, report)
+-        self._last_mitosis[soul_name] = now
++        if await self._spawn_clone(soul_name, clone_name, clone_index, config, report):
++            self._last_mitosis[soul_name] = now
+ 
+     async def _verify_clone(
+         self,
+@@ -369,27 +388,45 @@ class MitosisEngine:
+         clone_index: int,
+         config: MitosisConfig,
+         verification_result: str,
+-    ) -> None:
++    ) -> bool:
+         from runtime import SoulRunner, SoulWakeStrategy
+ 
+-        factory = self._clone_factories.get(parent_name)
+-        if not factory:
+-            log.error(f"No clone factory for {parent_name}")
+-            return
+-
+-        clone_soul = factory(clone_name, config.clone_tier)
++        def reject(reason: str) -> bool:
++            self._total_rejected += 1
++            log.warning(f"Clone {clone_name} refused: {reason}")
++            return False
+ 
++        factory = self._clone_factories.get(parent_name)
+         parent_runner = self._find_runner(parent_name)
+-        if not parent_runner:
+-            log.error(f"Parent runner {parent_name} not found")
+-            return
++        if not self._alive or not factory or not parent_runner:
++            return reject("inactive engine or missing parent or factory")
++        if self._configs.get(parent_name) is not config or self._find_runner(clone_name):
++            return reject("stale registration or duplicate name")
++        parent_listen = parent_runner._listen_channel
++        registered = self._soul_listen_channels.get(parent_name)
++        if registered is not None and registered != parent_listen:
++            return reject("registered channel differs from the parent")
++        if parent_runner.wake_strategy == SoulWakeStrategy.LISTENER and not parent_listen:
++            return reject("listener without a channel")
+ 
+-        parent_listen = self._soul_listen_channels.get(parent_name)
++        clone_soul = factory(clone_name, config.clone_tier)
++        delivery = None
++        if parent_runner._delivery is not None:
++            owner = getattr(parent_runner._instinct, "__self__", None)
++            delivery = getattr(clone_soul, "_deliver", None)
++            if (getattr(parent_runner._delivery, "__self__", None) is not owner
++                    or any(getattr(r._instinct, "__self__", None) is clone_soul for r in self._runtime._runners)
++                    or getattr(clone_soul, "_runtime", None) is not self._runtime
++                    or getattr(delivery, "__self__", None) is not clone_soul
++                    or getattr(delivery, "__func__", None) is not getattr(parent_runner._delivery, "__func__", None)):
++                return reject("incompatible delivery binding")
+ 
+         clone_runner = SoulRunner(
+             name=clone_name,
+             wake_strategy=parent_runner.wake_strategy,
+             instinct_fn=clone_soul.instinct,
++            delivery_fn=delivery,
++            model=parent_runner._model,
+             heal_fn=clone_soul.heal,
+             listen_channel=parent_listen,
+             heartbeat_seconds=parent_runner._heartbeat,
+@@ -410,7 +447,7 @@ class MitosisEngine:
+         self._clones[parent_name].append(record)
+         self._total_clones += 1
+ 
+-        asyncio.create_task(clone_runner.run(self._runtime.channels))
++        self._clone_tasks[clone_name] = asyncio.create_task(clone_runner.run(self._runtime.channels))
+ 
+         log.info(
+             f"  Clone DEPLOYED: {clone_name}\n"
+@@ -420,8 +457,16 @@ class MitosisEngine:
+             f"  ═══ MITOSIS COMPLETE ═══"
+         )
+ 
++        return True
++
+     def stop(self) -> None:
+         self._alive = False
++        for name, task in self._clone_tasks.items():
++            runner = self._find_runner(name)
++            if runner:
++                runner.stop()
++            if not runner or not runner._active_deliveries:
++                task.cancel()
+ 
+     def status(self) -> dict[str, Any]:
+         result: dict[str, Any] = {
+diff --git a/runtime.py b/runtime.py
+index 31637ad70d85de8da9a3d6777f9fdfe38744f4f7..dd5a8199bfb4789521f1c5027573e28e0492135f 100644
+--- a/runtime.py
++++ b/runtime.py
+@@ -244,12 +244,28 @@ class SenseCache:
+         return hits, misses
+ 
+ 
++class _ChannelQueue(asyncio.Queue[Any]):
++    def __init__(self, maxsize: int) -> None:
++        super().__init__(maxsize=maxsize)
++        self.ready = asyncio.Event()
++
++    def put_nowait(self, item: Any) -> None:
++        super().put_nowait(item)
++        self.ready.set()
++
++    def get_nowait(self) -> Any:
++        item = super().get_nowait()
++        if self.empty():
++            self.ready.clear()
++        return item
++
++
+ class Channel:
+     """Named async channel with backpressure."""
+ 
+     def __init__(self, name: str, maxsize: int = 100) -> None:
+         self.name = name
+-        self._queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=maxsize)
++        self._queue = _ChannelQueue(maxsize)
+         self._total_sent = 0
+         self._total_received = 0
+ 
+@@ -262,10 +278,28 @@ class Channel:
+             log.warning(f"Channel [{self.name}]: backpressure — send timeout after {timeout}s")
+             raise
+ 
++    async def wait_readable(self, timeout: float) -> bool:
++        if timeout <= 0:
++            return False
++        try:
++            async with asyncio.timeout(timeout):
++                await self._queue.ready.wait()
++            return not self._queue.empty()
++        except asyncio.TimeoutError:
++            return False
++
++    def receive_nowait(self) -> Any:
++        msg = self._queue.get_nowait()
++        self._total_received += 1
++        return msg
++
+     async def receive(self, timeout: Optional[float] = None) -> Any:
+         try:
+             if timeout is not None:
+-                msg = await asyncio.wait_for(self._queue.get(), timeout=timeout)
++                if timeout <= 0:
++                    return None
++                async with asyncio.timeout(timeout):
++                    msg = await self._queue.get()
+             else:
+                 msg = await self._queue.get()
+             self._total_received += 1
+@@ -285,6 +319,7 @@ class ChannelRegistry:
+         self, default_maxsize: int = 100, trace_ctx: Optional[Any] = None
+     ) -> None:  # __s105_u2_chan_record_v1__
+         self._channels: dict[str, Channel] = {}
++        self._delivery_owners: dict[asyncio.Task, SoulRunner] = {}
+         self._default_maxsize = default_maxsize
+         self._lock = asyncio.Lock()
+         self._trace_ctx = trace_ctx
+@@ -304,8 +339,21 @@ class ChannelRegistry:
+         await ch.send(message)
+ 
+     async def receive(self, name: str, timeout: Optional[float] = None) -> Any:
+-        ch = await self.get(name)
+-        return await ch.receive(timeout=timeout)
++        task = asyncio.current_task()
++        owner = self._delivery_owners.get(task) if task is not None else None
++        if owner is None:
++            ch = await self.get(name)
++            return await ch.receive(timeout=timeout)
++        if owner._stopping():
++            raise asyncio.CancelledError
++        owner._channel_wait = task
++        try:
++            ch = await self.get(name)
++            if owner._stopping():
++                raise asyncio.CancelledError
++            return await ch.receive(timeout=timeout)
++        finally:
++            owner._channel_wait = None
+ 
+ 
+ class SenseExecutor:
+@@ -372,7 +420,17 @@ class SoulRunner:
+         cost_tracker: Optional[CostTracker] = None,
+         sense_cache: Optional[SenseCache] = None,
+         model: Optional[str] = None,  # __s365_p3_runner_model_v1__
++        *,
++        delivery_fn: Optional[Callable[[Any], Coroutine[Any, Any, None]]] = None,
+     ) -> None:
++        self._delivery = delivery_fn
++        self._supervisor: Optional[_ListenerSupervisor] = None
++        self._direct_running = False
++        self._channel_wait: Optional[asyncio.Task] = None
++        self._claims = 0
++        self._active_deliveries = 0
++        self._admission_error: Optional[str] = None
++        self._interrupted_deliveries = 0
+         self.name = name
+         self.wake_strategy = wake_strategy
+         self._instinct = instinct_fn
+@@ -401,6 +459,15 @@ class SoulRunner:
+         self._shutdown_event = event
+ 
+     async def run(self, channels: ChannelRegistry) -> None:
++        if self._supervisor is not None or self._direct_running:
++            raise RuntimeError("runner already owned")
++        self._direct_running = True
++        try:
++            await self._run_loop(channels)
++        finally:
++            self._direct_running = False
++
++    async def _run_loop(self, channels: ChannelRegistry) -> None:
+         log.info(f"Soul [{self.name}]: started ({self.wake_strategy})")
+         while self._alive:
+             if self._shutdown_event and self._shutdown_event.is_set():
+@@ -412,6 +479,7 @@ class SoulRunner:
+                     await self._run_heartbeat_cycle()
+                 else:
+                     await self._run_listener_cycle(channels)
++                    await asyncio.sleep(0)
+             except CircuitBreakerTripped as cb:
+                 log.warning(f"Soul [{self.name}]: {cb}")
+                 if self.wake_strategy == SoulWakeStrategy.HEARTBEAT:
+@@ -477,21 +545,111 @@ class SoulRunner:
+         ch = await channels.get(self._listen_channel)
+         log.debug(f"Soul [{self.name}]: waiting on channel [{self._listen_channel}]")
+ 
+-        msg = await ch.receive(timeout=self._heartbeat)
+-        if msg is None:
+-            return
++        local = isinstance(channels, ChannelRegistry) and isinstance(ch, Channel)
++        if local:
++            if self._delivery is not None:
++                if self._stopping():
++                    return
++                if self._supervisor is not None and self._supervisor.owner is asyncio.current_task():
++                    self._channel_wait = self._supervisor.owner
++            try:
++                if not await ch.wait_readable(self._heartbeat):
++                    return
++            finally:
++                self._channel_wait = None
++            if self._stopping():
++                return
+ 
+-        if self._sense_cache:
+-            self._sense_cache.clear()
++        deferred = local and self._delivery is not None
++        if not deferred:
++            msg = await ch.receive(timeout=self._heartbeat)
++            if msg is None:
++                return
+ 
+-        if self._cost_tracker:
+-            can_run = await self._cost_tracker.pre_check(self.name, 500, 200, self._tier, self._model)  # __s365_p3_pre_check_call_v1__
+-            if not can_run:
+-                log.warning(f"Soul [{self.name}]: pre-check failed, budget exhausted, skipping")
++        self._active_deliveries += 1
++        try:
++            if not deferred and self._sense_cache:
++                self._sense_cache.clear()
++            supervisor = self._supervisor if deferred else None
++            supervised = supervisor is not None and supervisor.owner is asyncio.current_task()
++            try:
++                if supervised:
++                    supervisor.admitting = True
++                try:
++                    allowed = await self._admit_listener()
++                finally:
++                    if supervised:
++                        supervisor.admitting = False
++            except Exception as exc:
++                if not deferred:
++                    raise
++                if supervised and supervisor.closed:
++                    return
++                self._admission_error = type(exc).__name__
++                self._alive = False
++                log.error("Soul [%s]: admission failed (%s), listener stopped before claim",
++                          self.name, self._admission_error)
++                return
++            if supervised and supervisor.closed:
+                 return
++            if allowed:
++                if deferred:
++                    if self._stopping() or not ch.pending:
++                        return
++                    if self._sense_cache:
++                        self._sense_cache.clear()
++                    try:
++                        msg = ch.receive_nowait()
++                    except asyncio.QueueEmpty:
++                        return
++                    if msg is None:
++                        return
++                self._claims += 1
++                task = asyncio.current_task() if deferred else None
++                if task is None:
++                    await self._process_listener_message(msg)
++                else:
++                    previous = channels._delivery_owners.get(task)
++                    channels._delivery_owners[task] = self
++                    try:
++                        await self._process_listener_message(msg)
++                    finally:
++                        if previous is None:
++                            channels._delivery_owners.pop(task, None)
++                        else:
++                            channels._delivery_owners[task] = previous
++                return
++        finally:
++            self._active_deliveries -= 1
++
++        if deferred:
++            log.warning("Soul [%s]: admission denied, delaying next check", self.name)
++            await self._sleep_or_shutdown(max(.01, self._heartbeat))
++        else:
++            log.warning("Soul [%s]: pre-check failed, skipping", self.name)
+ 
++    def _stopping(self) -> bool:
++        task = asyncio.current_task()
++        if task is not None and task.cancelling():
++            raise asyncio.CancelledError
++        return not self._alive or (self._shutdown_event is not None and self._shutdown_event.is_set())
++
++    async def _admit_listener(self) -> bool:
++        if self._cost_tracker is None:
++            return True
++        return await self._cost_tracker.pre_check(self.name, 500, 200, self._tier, self._model)  # __s365_p3_pre_check_call_v1__
++
++    async def _process_listener_message(self, msg: Any) -> None:
+         _t0 = time.time()
+-        await self._instinct()
++        if self._delivery is None:
++            await self._instinct()
++        else:
++            try:
++                await self._delivery(msg)
++            except asyncio.CancelledError:
++                self._interrupted_deliveries += 1
++                log.warning("Soul [%s]: delivery cancelled after claim, effects uncertain", self.name)
++                raise
+         _latency_ms = (time.time() - _t0) * 1000
+         self._cycle_count += 1
+         self._last_latency_ms = _latency_ms
+@@ -508,6 +666,153 @@ class SoulRunner:
+ 
+     def stop(self) -> None:
+         self._alive = False
++        if self._supervisor is not None:
++            self._supervisor.stop()
++        waiter = self._channel_wait
++        if waiter is not None and not waiter.done() and not waiter.cancelling():
++            waiter.cancel()
++
++
++@dataclass(frozen=True, eq=False)
++class RecoveryTicket:
++    name: str
++    episode: int
++    revision: int
++    channel: str
++
++
++@dataclass(frozen=True)
++class ListenerStatus:
++    state: str
++    episode: int
++    revision: int
++    accepted: int
++    starts: int
++    last_error: Optional[str]
++    claims: int
++    interruptions: int
++    completed: int
++    ticket: Optional[RecoveryTicket]
++
++
++@dataclass(frozen=True)
++class PendingAdmission:
++    name: str
++    owner_id: int
++    registered: bool
++
++
++class _ListenerSupervisor:
++    def __init__(self, runtime: NousRuntime, runner: SoulRunner) -> None:
++        self.runtime = runtime
++        self.runner = runner
++        self.loop = asyncio.get_running_loop()
++        self.owner: Optional[asyncio.Task] = None
++        self.wake = asyncio.Event()
++        self.state = "new"
++        self.ticket: Optional[RecoveryTicket] = None
++        self.requested: Optional[RecoveryTicket] = None
++        self.episode = 0
++        self.revision = 0
++        self.starts = 0
++        self.accepted = 0
++        self.last_error: Optional[str] = None
++        self.closed = False
++        self.admitting = False
++        runtime._listener_sequence += 1
++        self.owner_id = runtime._listener_sequence
++
++    def stop(self) -> None:
++        if self.closed:
++            return
++        self.closed = True
++        owner = self.owner
++        if self.admitting and owner is not None and not owner.done():
++            self.state = "stopping"
++            self.runtime._pending_admissions[self.owner_id] = self
++            owner.add_done_callback(self._forget_pending)
++            if not owner.cancelling():
++                owner.cancel()
++        self.ticket = None
++        self.wake.set()
++
++    def _forget_pending(self, task: asyncio.Task) -> None:
++        self.runtime._pending_admissions.pop(self.owner_id, None)
++
++    def rebound(self) -> None:
++        self.revision += 1
++        self.ticket = None
++
++    def eligible(self) -> bool:
++        r = self.runner
++        owner = getattr(r._instinct, "__self__", None)
++        return (
++            not self.closed and not self.runtime._shutdown.is_set()
++            and self.owner is not None and not self.owner.done() and not self.owner.cancelling()
++            and r._supervisor is self and self.runtime._listener(r.name) is r
++            and not r._alive and r._admission_error is not None
++            and not r._active_deliveries and not r._interrupted_deliveries
++            and r.wake_strategy == SoulWakeStrategy.LISTENER and bool(r._listen_channel)
++            and owner is not None and getattr(owner, "_runtime", None) is self.runtime
++            and getattr(r._delivery, "__self__", None) is owner
++            and getattr(r._heal, "__self__", None) is owner
++        )
++
++    def status(self) -> ListenerStatus:
++        if asyncio.get_running_loop() is not self.loop:
++            raise RuntimeError("inspect on the runtime event loop")
++        r = self.runner
++        available = self.state == "faulted" and self.eligible()
++        if available and self.ticket is None:
++            self.ticket = RecoveryTicket(r.name, self.episode, self.revision, r._listen_channel)
++        return ListenerStatus(self.state, self.episode, self.revision, self.accepted,
++                              self.starts, self.last_error, r._claims, r._interrupted_deliveries,
++                              r._cycle_count, self.ticket if available else None)
++
++    def valid(self, ticket: Optional[RecoveryTicket]) -> bool:
++        return (ticket is not None and ticket is self.ticket and ticket.episode == self.episode
++                and ticket.revision == self.revision and ticket.channel == self.runner._listen_channel
++                and ticket.name == self.runner.name and self.eligible())
++
++    def request(self, ticket: RecoveryTicket) -> bool:
++        if asyncio.get_running_loop() is not self.loop or self.state != "faulted" or not self.valid(ticket):
++            return False
++        self.state = "requested"
++        self.accepted += 1
++        self.requested = ticket
++        self.wake.set()
++        return True
++
++    async def run(self) -> None:
++        if self.owner is not None:
++            raise RuntimeError("listener already supervised")
++        self.owner = asyncio.current_task()
++        r = self.runner
++        try:
++            while not self.closed and not self.runtime._shutdown.is_set() and r._alive:
++                self.state = "running"
++                self.starts += 1
++                await r._run_loop(self.runtime.channels)
++                if r._admission_error is not None:
++                    self.episode += 1
++                    self.last_error = r._admission_error
++                while self.eligible():
++                    self.state = "faulted"
++                    self.wake.clear()
++                    await self.wake.wait()
++                    request, self.requested = self.requested, None
++                    if not self.valid(request):
++                        continue
++                    self.ticket = None
++                    r._admission_error = None
++                    r._alive = True
++                    break
++                else:
++                    return
++        finally:
++            self.closed = True
++            self.state = "closed"
++            self.ticket = self.requested = None
+ 
+ 
+ class NousRuntime:
+@@ -553,6 +858,9 @@ class NousRuntime:
+         self.sense_executor = SenseExecutor(cache=self.sense_cache)
+ 
+         self._runners: list[SoulRunner] = []
++        self._runner_group: Optional[asyncio.TaskGroup] = None
++        self._listener_sequence = 0
++        self._pending_admissions: dict[int, _ListenerSupervisor] = {}
+         self._shutdown = asyncio.Event()
+         self._cycle_id = 0
+         self._metrics_history: list[CycleMetrics] = []
+@@ -626,6 +934,51 @@ class NousRuntime:
+             return _NullTraceCtx()
+         return trace_config
+ 
++    def _listener(self, name: str) -> Optional[SoulRunner]:
++        matches = [r for r in self._runners if r.name == name]
++        return matches[0] if len(matches) == 1 else None
++
++    def pending_admissions(self) -> tuple[PendingAdmission, ...]:
++        """Stopped local admission owners that have not yet exited, including removals."""
++        loop = asyncio.get_running_loop()
++        rows = []
++        for supervisor in self._pending_admissions.values():
++            if supervisor.loop is not loop:
++                raise RuntimeError("inspect on the runtime event loop")
++            owner = supervisor.owner
++            if owner is not None and not owner.done():
++                runner = supervisor.runner
++                rows.append(PendingAdmission(runner.name, supervisor.owner_id,
++                                             any(r is runner for r in self._runners)))
++        return tuple(rows)
++
++    def listener_status(self, name: str) -> Optional[ListenerStatus]:
++        runner = self._listener(name)
++        if runner is None or runner._supervisor is None:
++            return None
++        return runner._supervisor.status()
++
++    def request_listener_recovery(self, ticket: RecoveryTicket) -> bool:
++        if type(ticket) is not RecoveryTicket:
++            return False
++        runner = self._listener(ticket.name)
++        if runner is None or runner._supervisor is None:
++            return False
++        return runner._supervisor.request(ticket)
++
++    def _start_runner(self, runner: SoulRunner) -> None:
++        group = self._runner_group
++        if group is None:
++            asyncio.create_task(runner.run(self.channels))
++        elif (runner.wake_strategy == SoulWakeStrategy.LISTENER and runner._delivery is not None
++              and isinstance(self.channels, ChannelRegistry)):
++            if runner._direct_running or runner._supervisor is not None:
++                raise RuntimeError("runner already owned")
++            runner._supervisor = _ListenerSupervisor(self, runner)
++            group.create_task(runner._supervisor.run())
++        else:
++            group.create_task(runner.run(self.channels))
++
+     def add_soul(self, runner: SoulRunner) -> None:
+         runner.set_shutdown_event(self._shutdown)
+         runner._cost_tracker = self.cost_tracker
+@@ -648,6 +1001,8 @@ class NousRuntime:
+         self.sense_executor.register_tool(name, func)
+ 
+     async def run(self) -> None:
++        if self._runner_group is not None:
++            raise RuntimeError("runtime already running")
+         log.info(f"═══ NOUS Runtime v2 — {self.world_name} ═══")
+         log.info(f"  Heartbeat:     {self.heartbeat_seconds}s")
+         log.info(f"  Cost ceiling:  ${self.cost_ceiling:.2f}/cycle")
+@@ -684,8 +1039,9 @@ class NousRuntime:
+ 
+         try:
+             async with asyncio.TaskGroup() as tg:
++                self._runner_group = tg
+                 for runner in self._runners:
+-                    tg.create_task(runner.run(self.channels))
++                    self._start_runner(runner)
+                 tg.create_task(self._heartbeat_cost_reset())
+                 if self._mitosis_engine:
+                     tg.create_task(self._mitosis_engine.run())
+@@ -709,6 +1065,7 @@ class NousRuntime:
+         except* asyncio.CancelledError:
+             log.info("Runtime cancelled")
+         finally:
++            self._runner_group = None
+             await self.sense_executor.close()
+             log.info(f"═══ NOUS Runtime shutdown complete ═══")
+ 

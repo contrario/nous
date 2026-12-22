@@ -1,0 +1,59 @@
+name: NOUS R10.18 local listener verification
+on:
+  push:
+    branches: ['verify/r10-18-1d7daffc']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [base, candidate]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Prepare pinned source
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/nous"
+          gate="$GITHUB_WORKSPACE/.github/r10"
+          git worktree add --detach "$root" 1d7daffc91e513dcdfd016240b238eb5de81dfd9
+          cd "$root"
+          test "$(git rev-parse HEAD^{tree})" = "$(cat "$gate/base-tree.txt")"
+          if [ "$VERSION" = candidate ]; then
+            git apply --index "$gate/R10_16.patch"
+            git diff --cached --check
+            test "$(git write-tree)" = "$(cat "$gate/candidate-tree.txt")"
+          fi
+          command -v rsync
+          python -m pip install -e '.[all]' pytest build pyflakes
+          python -m pip freeze
+      - name: Run upstream tests and check all 17 required IDs
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/nous"
+          umask 022
+          python scripts/sync_grammar.py
+          python -m pytest tests/test_grammar_sync.py -q
+          status=0
+          python -m pytest tests/ -q --tb=short -r fs --junitxml="$RUNNER_TEMP/suite.xml" || status=$?
+          python "$GITHUB_WORKSPACE/.github/r10/verdict.py" "$RUNNER_TEMP/suite.xml"
+          exit "$status"
+      - name: Retain test report
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: r10-18-${{ matrix.version }}
+          path: ${{ runner.temp }}/suite.xml
+          retention-days: 7
+          if-no-files-found: error
