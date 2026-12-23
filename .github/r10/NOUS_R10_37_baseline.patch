@@ -1,0 +1,26 @@
+diff --git a/tests/regression_baseline.json b/tests/regression_baseline.json
+index a28ff005004c06a6b49ab9ff9e0a4951eb6d63cb..55a04f2662f16ce01746b9a6daeb5d2abf68193e 100644
+--- a/tests/regression_baseline.json
++++ b/tests/regression_baseline.json
+@@ -18,8 +18,8 @@
+     "skipped": false
+   },
+   "cross_world_command.nous": {
+-    "error": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 689, in lex\n    yield lexer.next_token(lexer_state, parser_state)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 622, in next_token\n    raise UnexpectedCharacters(lex_state.text.text, line_ctr.char_pos, line_ctr.line, line_ctr.column,\nlark.exceptions.UnexpectedCharacters: No terminal matches 'a' in the current parser context, at line 28 col 42\n\n       let alert = listen @Radar::Alert as incoming\n                                        ^\nExpected one of: \n\t* \"::\"\n\nPrevious tokens: Token('NAME', 'Alert')\n\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/opt/aetherlang_agents/nous/regression_harness.py\", line 62, in compile_one\n    program = parse_nous_file(path)\n              ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1431, in parse_nous_file\n    return parse_nous(source)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1424, in parse_nous\n    tree = parser.parse(source)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lark.py\", line 677, in parse\n    return self.parser.parse(text, start=start, on_error=on_error)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/parser_frontends.py\", line 131, in parse\n    return self.parser.parse(stream, chosen_start, **kw)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nlark.exceptions.UnexpectedToken: Unexpected token Token('NAME', 'as') at line 28, column 42.\nExpected one of: \n\t* \"::\"\nPrevious tokens: [Token('NAME', 'Alert')]\n\n",
+-    "hash": null,
++    "error": null,
++    "hash": "5494937601be970b25678a0540f3c571150636e8b3f7f8caff6495249b35e908",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -132,8 +132,8 @@
+     "skipped": false
+   },
+   "noesis_alpha.nous": {
+-    "error": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 689, in lex\n    yield lexer.next_token(lexer_state, parser_state)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 622, in next_token\n    raise UnexpectedCharacters(lex_state.text.text, line_ctr.char_pos, line_ctr.line, line_ctr.column,\nlark.exceptions.UnexpectedCharacters: No terminal matches '1' in the current parser context, at line 78 col 31\n\n        on api_error => sleep 1 cycle\n                              ^\nExpected one of: \n\t* DURATION_VAL\n\nPrevious tokens: Token('__ANON_4', 'sleep')\n\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/opt/aetherlang_agents/nous/regression_harness.py\", line 62, in compile_one\n    program = parse_nous_file(path)\n              ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1431, in parse_nous_file\n    return parse_nous(source)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1424, in parse_nous\n    tree = parser.parse(source)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lark.py\", line 677, in parse\n    return self.parser.parse(text, start=start, on_error=on_error)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/parser_frontends.py\", line 131, in parse\n    return self.parser.parse(stream, chosen_start, **kw)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nlark.exceptions.UnexpectedToken: Unexpected token Token('INT', '1') at line 78, column 31.\nExpected one of: \n\t* DURATION_VAL\nPrevious tokens: [Token('__ANON_4', 'sleep')]\n\n",
+-    "hash": null,
++    "error": null,
++    "hash": "a15b41196c70eb38875c357f2dfe2a8ac42127cd3bd969a36d1a60e621375f12",
+     "replay_block": false,
+     "skipped": false
+   },

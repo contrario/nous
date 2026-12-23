@@ -1,4 +1,4 @@
-name: NOUS R10.36 combined verification
+name: NOUS R10.38 combined verification
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -34,11 +34,21 @@ jobs:
           test "$(git write-tree)" = 7a517f7c5bc799b2f27e7be576bbe58f3356e567
           echo "067960808fb02e822bfc60575b39ccb29f9042386d641bc3556ab4c3dd6f694b  $gate/NOUS_R10_35_superbrain.patch" | sha256sum -c -
           git apply --index "$gate/NOUS_R10_35_superbrain.patch"
-          git diff --cached --check
           test "$(git write-tree)" = 5c436096d02d9ef9c164968b05eec84000008a34
+          echo "25e4122205dd6f93fec8fe42e7fdb18de3af141ff3ef7a7017253c2730bbcf75  $gate/NOUS_R10_37.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_37.patch"
+          test "$(git write-tree)" = 79a68e45fc8686c501f0f56b810a93f6c711e567
+          echo "e835fbe429d96d75171ba7446e32fcca66a1b56d8ea67b4ff965d76d64e3dfd5  $gate/NOUS_R10_37_baseline.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_37_baseline.patch"
+          test "$(git write-tree)" = 66572aaedbf014dcb0a1682b54dc68ee6b4cf7e1
+          echo "23a958988c8c03430a66f0f2faaf3d05153f3bfe05263c52b11f0c0d79cc0b47  $gate/NOUS_R10_38.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_38.patch"
+          test "$(git write-tree)" = 4cecf2910fcd3d372557d464cc24fe19027488b0
+          git diff --cached --check
+          test "$(git write-tree)" = 4cecf2910fcd3d372557d464cc24fe19027488b0
           echo "Verified $candidate with patch $(git write-tree)"
           git -c user.name=Verification -c user.email=ci@example.invalid commit -qm "Temporary candidate"
-          test "$(git rev-parse HEAD^{tree})" = 5c436096d02d9ef9c164968b05eec84000008a34
+          test "$(git rev-parse HEAD^{tree})" = 4cecf2910fcd3d372557d464cc24fe19027488b0
           command -v rsync
           python -m pip install -e '.[all]' pytest build pyflakes
           python -m pip freeze
@@ -51,18 +61,21 @@ jobs:
           python -m pytest tests/test_grammar_sync.py -q
           git diff --exit-code
           python regression_harness.py verify | tee "$RUNNER_TEMP/harness.log"
-          GITHUB_OUTPUT="" python .github/scripts/pr_comment_generator.py 04eb145c3c291f228dd3d1544928df6ab9cee8b1 HEAD | tee "$RUNNER_TEMP/preview.md"
-          cmp "$GITHUB_WORKSPACE/.github/r10/expected.md" "$RUNNER_TEMP/preview.md"
-          python -m pyflakes cli.py codegen.py hot_reload_engine.py mitosis_engine.py runtime.py noesis_superbrain.py tests/test_core_pyflakes.py tests/test_superbrain_reply.py
+          preview_rc=0
+          GITHUB_OUTPUT="" python .github/scripts/pr_comment_generator.py 04eb145c3c291f228dd3d1544928df6ab9cee8b1 HEAD | tee "$RUNNER_TEMP/preview.md" || preview_rc=$?
+          test "$preview_rc" = 1
+          echo "Incomplete comparison confirmed (exit 1)"
+          cmp "$GITHUB_WORKSPACE/.github/r10/expected38.md" "$RUNNER_TEMP/preview.md"
+          python -m pyflakes cli.py codegen.py hot_reload_engine.py mitosis_engine.py runtime.py noesis_superbrain.py tests/test_core_pyflakes.py tests/test_superbrain_reply.py .github/scripts/pr_comment_generator.py tests/test_behavioral_diff_ci.py tests/test_example_and_annotation_contracts.py
           status=0
           python -m pytest tests/ -q --tb=short -r fs --junitxml="$RUNNER_TEMP/suite.xml" || status=$?
-          python "$GITHUB_WORKSPACE/.github/r10/check36.py" "$RUNNER_TEMP/suite.xml"
+          python "$GITHUB_WORKSPACE/.github/r10/check38.py" "$RUNNER_TEMP/suite.xml"
           exit "$status"
       - name: Retain test report
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-36-candidate
+          name: r10-38-candidate
           path: |
             ${{ runner.temp }}/suite.xml
             ${{ runner.temp }}/harness.log

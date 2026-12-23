@@ -1,0 +1,178 @@
+diff --git a/.github/scripts/pr_comment_generator.py b/.github/scripts/pr_comment_generator.py
+index a698c5b96c543ad69488c2310b93ae28a1ef8b49..b8544c95a5f053223c9ec355b3c2ef83335492f0 100644
+--- a/.github/scripts/pr_comment_generator.py
++++ b/.github/scripts/pr_comment_generator.py
+@@ -1,5 +1,6 @@
+ """Compare committed NOUS inputs and emit a bounded Markdown report for CI."""
+ from collections import Counter
++from enum import Enum
+ import html
+ import json
+ import math
+@@ -71,6 +72,62 @@ def compare(old, new):
+     return proc.stdout if proc.returncode == 0 else None
+ 
+ 
++class Diagnostic(Enum):
++    REPAIRED = "baseline syntax invalid, candidate static checks passed"
++    INVALID = "candidate syntax invalid"
++    BOTH = "both revisions have invalid syntax"
++    VALIDATION = "baseline syntax invalid, candidate validation failed"
++    TYPE = "baseline syntax invalid, candidate type check failed"
++    GENERATION = "baseline syntax invalid, candidate generation check failed"
++
++
++def inspect_sources(old, new):
++    from lark.exceptions import UnexpectedInput
++    from parser import parse_nous_file
++
++    try:
++        parse_nous_file(old)
++    except UnexpectedInput:
++        baseline_invalid = True
++    else:
++        baseline_invalid = False
++    try:
++        program = parse_nous_file(new)
++    except UnexpectedInput:
++        return Diagnostic.BOTH if baseline_invalid else Diagnostic.INVALID
++    if not baseline_invalid:
++        return None
++
++    from codegen import CodegenSemanticError, assert_no_undefined_names, generate_python
++    from typechecker import typecheck_program
++    from validator import validate_program
++
++    if not validate_program(program).ok:
++        return Diagnostic.VALIDATION
++    if not typecheck_program(program).ok:
++        return Diagnostic.TYPE
++    try:
++        source = generate_python(program)
++        compile(source, str(new), "exec")
++        assert_no_undefined_names(source, str(new), required=True)
++    except (CodegenSemanticError, SyntaxError):
++        return Diagnostic.GENERATION
++    return Diagnostic.REPAIRED
++
++
++def diagnose(old, new):
++    try:
++        proc = subprocess.run(
++            [sys.executable, str(Path(__file__).resolve()), "--diagnose", str(old), str(new)],
++            capture_output=True, text=True, timeout=30,
++        )
++    except (OSError, UnicodeError, subprocess.TimeoutExpired):
++        return None
++    if proc.returncode:
++        return None
++    return Diagnostic.__members__.get(proc.stdout.strip())
++
++
+ def changes(repo, base, head):
+     def git(*args):
+         return subprocess.check_output(["git", "-C", str(repo), *args])
+@@ -90,6 +147,8 @@ def changes(repo, base, head):
+                 old.write_bytes(git("cat-file", "blob", before))
+                 new.write_bytes(git("cat-file", "blob", after))
+                 output = compare(old, new)
++                if output is None:
++                    output = diagnose(old, new)
+             yield path.decode(errors="backslashreplace"), status, output
+ 
+ 
+@@ -108,6 +167,10 @@ def report(entries):
+             counts[kind] += 1
+             details.append(f"- {label} {kind}, no paired comparison")
+             continue
++        if status == "M" and isinstance(raw, Diagnostic):
++            counts["failed"] += 1
++            details.append(f"- {label} {raw.value}, no semantic comparison")
++            continue
+         try:
+             if status != "M" or not raw:
+                 raise ValueError("Missing comparison")
+@@ -140,6 +203,11 @@ def report(entries):
+ 
+ 
+ def main():
++    if len(sys.argv) == 4 and sys.argv[1] == "--diagnose":
++        result = inspect_sources(Path(sys.argv[2]), Path(sys.argv[3]))
++        if result is not None:
++            print(result.name)
++        return 0
+     try:
+         body, ok = report(changes(ROOT, sys.argv[1], sys.argv[2]))
+     except (OSError, ValueError, subprocess.CalledProcessError):
+diff --git a/.github/workflows/nous-diff.yml b/.github/workflows/nous-diff.yml
+index 63108e2a6336ef4c470eb36c195354ebec05634a..e7562c384eae6d522400fcf3ee59fee80a6eb253 100644
+--- a/.github/workflows/nous-diff.yml
++++ b/.github/workflows/nous-diff.yml
+@@ -32,7 +32,7 @@ jobs:
+           python-version: '3.11'
+ 
+       - name: Install NOUS dependencies
+-        run: python -m pip install .
++        run: python -m pip install '.[hot]'
+       - name: Compare committed inputs
+         id: diff
+         env:
+diff --git a/tests/test_behavioral_diff_ci.py b/tests/test_behavioral_diff_ci.py
+index 33074ab8b4264fb6cb7f7c73ba6ef64296e7a6ca..2fc609c584489e1559318ff70564c62588386c66 100644
+--- a/tests/test_behavioral_diff_ci.py
++++ b/tests/test_behavioral_diff_ci.py
+@@ -164,3 +164,54 @@ def test_shell_syntax():
+         pytest.skip("Bash syntax check needs a POSIX host")
+     jobs = yaml.safe_load((ROOT / ".github/workflows/nous-diff.yml").read_text())["jobs"]
+     subprocess.run(["bash", "-n"], input=jobs["publish"]["steps"][0]["run"], text=True, check=True)
++
++
++@pytest.mark.parametrize("old_bad,new_bad,reason", [
++    (True, False, "baseline syntax invalid"),
++    (False, True, "candidate syntax invalid"),
++    (True, True, "both revisions have invalid syntax"),
++])
++def test_syntax_diagnostic(tmp_path, old_bad, new_bad, reason):
++    pytest.importorskip("pyflakes.api")
++    old, new = tmp_path / "old.nous", tmp_path / "new.nous"
++    valid = (ROOT / "gate_alpha.nous").read_bytes()
++    old.write_bytes(b"invalid input" if old_bad else valid)
++    new.write_bytes(b"invalid input" if new_bad else valid)
++    outcome = ci.diagnose(old, new)
++    body, ok = ci.report([("p.nous", "M", outcome)])
++    assert not ok and "Incomplete" in body and reason in body
++    assert "0 compared" in body and "1 failed" in body
++    assert ("candidate static checks passed" in body) == (old_bad and not new_bad)
++
++
++def test_failed_validation_not_a_repair(tmp_path):
++    old = tmp_path / "old.nous"
++    old.write_text("invalid input")
++    result = ci.diagnose(old, ROOT / "test_distributed.nous")
++    body, ok = ci.report([("p.nous", "M", result)])
++    assert not ok and "candidate validation failed" in body
++    assert "candidate static checks passed" not in body
++
++
++def test_valid_sources_do_not_explain_tool_failure():
++    path = ROOT / "gate_alpha.nous"
++    assert ci.diagnose(path, path) is None
++
++
++@pytest.mark.parametrize("failure", ["timeout", "garbage", "nonzero"])
++def test_failed_diagnostic_is_not_a_repair(monkeypatch, failure):
++    def broken(*args, **kwargs):
++        if failure == "timeout":
++            raise subprocess.TimeoutExpired("probe", 1)
++        return subprocess.CompletedProcess(args, int(failure == "nonzero"),
++                                           "garbage" if failure == "garbage" else "REPAIRED", "")
++    monkeypatch.setattr(ci.subprocess, "run", broken)
++    assert ci.diagnose("a", "b") is None
++
++
++def test_mixed_coverage_stays_incomplete():
++    body, ok = ci.report([("a.nous", "M", json.dumps(payload())),
++                          ("b.nous", "M", ci.Diagnostic.REPAIRED)])
++    assert not ok and "1 compared" in body and "1 failed" in body
++    assert "1 critical" in body and "candidate static checks passed" in body
++    assert "no semantic comparison" in body

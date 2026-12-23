@@ -1,0 +1,307 @@
+diff --git a/conformance.py b/conformance.py
+index 5272235f3d4470690710e54b28c45de12402f725..c106432ceba96e6840e67ebbccbdb8f041a52d44 100644
+--- a/conformance.py
++++ b/conformance.py
+@@ -35,7 +35,7 @@ from conformance_verifier import loads as _s7b_loads  # __s7b_a_guard_v1__
+ import base64
+ from dataclasses import dataclass, field
+ from decimal import Decimal
+-from typing import TYPE_CHECKING, Optional
++from typing import TYPE_CHECKING, Literal, Optional
+ 
+ from cryptography.exceptions import InvalidSignature
+ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+@@ -978,8 +978,6 @@ def load_certificate(path: str) -> ConformanceCertificate:  # __nous_conformance
+ # Lib-level verification API used by the public /v1/verify-conformance
+ # endpoint and by any caller that has the JSON in hand (no paths required).
+ 
+-from typing import Literal as _Literal
+-
+ 
+ class CertificateCheck(BaseModel):
+     """One named verification step + human-readable detail.
+@@ -1032,7 +1030,7 @@ class CertificateVerificationResult(BaseModel):
+     whose signature passed (else None).
+     """
+     model_config = ConfigDict(strict=True, extra="forbid")
+-    spec_version: _Literal["verify-conformance/v2"] = "verify-conformance/v2"  # __apig2_outside_v1__
++    spec_version: Literal["verify-conformance/v2"] = "verify-conformance/v2"  # __apig2_outside_v1__
+     parsed: bool
+     signature: CertificateCheck
+     verdict_consistency: CertificateCheck
+@@ -1043,7 +1041,7 @@ class CertificateVerificationResult(BaseModel):
+     anchor: Optional[AnchorCheck] = None
+     conformant: Optional[bool] = None
+     solver_verdict: Optional[str] = None
+-    verdict: _Literal["PASS", "FAIL", "INCONCLUSIVE", "OUTSIDE", "MALFORMED"]
++    verdict: Literal["PASS", "FAIL", "INCONCLUSIVE", "OUTSIDE", "MALFORMED"]
+     errors: list[str] = Field(default_factory=list)
+ 
+ 
+diff --git a/cross_world_command.nous b/cross_world_command.nous
+index 0275bd37accbd6bd767e5330714653ceb7ae62bf..a0b987b49547115f83de63f46ccf84940c7cabcc 100644
+--- a/cross_world_command.nous
++++ b/cross_world_command.nous
+@@ -25,7 +25,7 @@ soul Dispatcher {
+     }
+ 
+     instinct {
+-        let alert = listen @Radar::Alert as incoming
++        let alert = listen @Radar::Watcher::Alert
+         if alert.level == "critical" {
+             speak Response(action: "escalate", target: alert.source)
+             remember handled += 1
+diff --git a/manifest.py b/manifest.py
+index e5fb5b1f0dcac69b4c41c8b4f7da822d6f9bfc5b..fbf4d4d8f0e79dbd7abe2a33af3216d86e2b6661 100644
+--- a/manifest.py
++++ b/manifest.py
+@@ -52,6 +52,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+ from cryptography.exceptions import InvalidSignature
+ 
+ from smt_verify import VerifyResult
++from rekor_anchor import RekorAnchor
+ 
+ 
+ MANIFEST_SCHEMA_VERSION: str = "1.0"
+@@ -571,7 +572,6 @@ def parse_manifest_json_with_anchor(
+     three elements match :func:`parse_manifest_json` exactly.
+     """
+     # __nous_aetherproof_parse_with_anchor_v1__
+-    from rekor_anchor import RekorAnchor as _RekorAnchor
+     doc = json.loads(text)
+     anchor_block = doc.pop("transparency_log", None)
+     sig_block = doc.pop("signature")
+@@ -618,9 +618,9 @@ def parse_manifest_json_with_anchor(
+         codegen_sha256=doc.get("codegen_sha256"),  # __s156_u1_codegen_roundtrip_anchor_v1__
+         cost_farkas_sha256=doc.get("cost_farkas_sha256"),  # __s168_cost_farkas_roundtrip_anchor_v1__
+     )
+-    anchor: "_RekorAnchor | None" = None
++    anchor: "RekorAnchor | None" = None
+     if anchor_block is not None:
+-        anchor = _RekorAnchor.from_manifest_block(anchor_block)
++        anchor = RekorAnchor.from_manifest_block(anchor_block)
+     return m, sig, pub, anchor
+ 
+ 
+diff --git a/mutation_test_gen.py b/mutation_test_gen.py
+index 8694f56e291787d934a6acdd584583b5b25c2ab4..73aac3cb20e94e68d465e31d469beee2cd4c0d66 100644
+--- a/mutation_test_gen.py
++++ b/mutation_test_gen.py
+@@ -51,6 +51,7 @@ class Soul_DataMutant:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "DataMutant"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v4-flash"
+         self.tier = "Tier1"
+         self.senses = ['bad_data_source']
+@@ -64,10 +65,10 @@ class Soul_DataMutant:
+     async def instinct(self) -> None:
+         """Instinct cycle for DataMutant"""
+         raw = await self._sense("bad_data_source", )
+-        price = raw.get(price)
++        price = raw.get("price")
+         clean = price.strip()
+         self.attempts += 1
+-        await self._runtime.channels.send("DataMutant_CleanData", CleanData(key=btc, value=clean, valid=True))
++        await self._runtime.channels.send("DataMutant_CleanData", CleanData(key="btc", value=clean, valid=True))
+ 
+     async def heal(self, error: Exception) -> bool:
+         error_type = type(error).__name__.lower()
+@@ -92,6 +93,7 @@ def build_runtime() -> NousRuntime:
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         cost_ceiling=COST_CEILING,
+     )
++    rt._message_contracts = (('CleanData', (('key', 'string', None), ('value', 'float', None), ('valid', 'bool', 'True'))),)
+ 
+     _soul_datamutant = Soul_DataMutant(rt)
+     rt.add_soul(SoulRunner(
+@@ -102,6 +104,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier1",
++        model="deepseek-v4-flash",
+     ))
+ 
+ 
+diff --git a/noesis_alpha.nous b/noesis_alpha.nous
+index 7322113c5bed9a3c800b2c18af0580c7d1d5b204..038f328011a13aa2cc2419297efcdba3815f4b0b 100644
+--- a/noesis_alpha.nous
++++ b/noesis_alpha.nous
+@@ -75,7 +75,7 @@ soul Thinker {
+ 
+     heal {
+         on timeout => retry(2, exponential)
+-        on api_error => sleep 1 cycle
++        on api_error => sleep 1m
+     }
+ }
+ 
+@@ -174,7 +174,7 @@ soul Curator {
+ 
+     heal {
+         on timeout => retry(2, exponential)
+-        on api_error => sleep 1 cycle
++        on api_error => sleep 1m
+     }
+ }
+ 
+diff --git a/run_identity.py b/run_identity.py
+index acbfa796af95e6ef2245eff3fb88ce59dee7947c..c6dd035ea648a7ad28dfdde373e5f1ff7aefaffc 100644
+--- a/run_identity.py
++++ b/run_identity.py
+@@ -17,8 +17,11 @@ execution influence; its consumer is wired in a later unit (axiom 11).
+ from __future__ import annotations
+ 
+ import hashlib
+-from conformance_verifier import loads as _s7b_loads  # __s7b_b3_guard_v1__
+ import logging  # __s111_u5_logging_import_v1__
++from pathlib import Path
++
++from nous_trace import MemoryConsultation
++from conformance_verifier import loads as _s7b_loads  # __s7b_b3_guard_v1__
+ 
+ _s111_log = logging.getLogger("nous.memory.remedy")
+ 
+@@ -68,7 +71,6 @@ def build_run_consultation(
+     from datetime import datetime, timezone
+     from memory_store import read_chain
+     from memory_entry import genesis_head, chain_entry_hash
+-    from nous_trace import MemoryConsultation
+ 
+     world = world_sha256(world_name)
+     soul = producing_soul_sha256(world_name, soul_name)
+diff --git a/tests/test_example_and_annotation_contracts.py b/tests/test_example_and_annotation_contracts.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..b2b443fcedb8331d11fe42ccb6bc25248767ec62
+--- /dev/null
++++ b/tests/test_example_and_annotation_contracts.py
+@@ -0,0 +1,128 @@
++import asyncio
++import sys
++import typing
++from pathlib import Path
++from types import ModuleType, SimpleNamespace
++from unittest.mock import AsyncMock
++
++import pytest
++
++import manifest
++import mutation_test_gen
++import run_identity
++from codegen import generate_python
++from cross_world import CrossWorldChecker
++from nous_trace import MemoryConsultation
++from parser import parse_nous_file
++from rekor_anchor import RekorAnchor
++from runtime import SoulRunner, SoulWakeStrategy
++from typechecker import typecheck_program
++from validator import validate_program
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++@pytest.mark.parametrize("function", [
++    manifest.manifest_json,
++    manifest.parse_manifest_json_with_anchor,
++    manifest.parse_manifest_json_with_anchor_v2,
++    run_identity.build_run_remedy_application,
++    run_identity.build_run_consultation,
++])
++def test_runtime_annotations(function):
++    hints = typing.get_type_hints(function)
++    if function is manifest.manifest_json:
++        assert hints["rekor_anchor"] == RekorAnchor | None
++    elif function.__module__ == "manifest":
++        assert typing.get_args(hints["return"])[3] == RekorAnchor | None
++    else:
++        assert hints["base_dir"] is Path
++        if function is run_identity.build_run_consultation:
++            assert hints["return"] is MemoryConsultation
++
++
++def generated(name, monkeypatch):
++    program = parse_nous_file(ROOT / (name + ".nous"))
++    assert validate_program(program).ok
++    assert typecheck_program(program).ok
++    module = ModuleType("_fixture_" + name)
++    monkeypatch.setitem(sys.modules, module.__name__, module)
++    exec(generate_python(program), module.__dict__)
++    return module
++
++
++def test_radar_contract():
++    checker = CrossWorldChecker()
++    for name in ("cross_world_test.nous", "cross_world_command.nous"):
++        assert checker.add_file(ROOT / name) is None
++    result = checker.check()
++    assert result.ok, result.errors
++    assert result.cross_listens == result.cross_speaks == 1
++
++
++@pytest.mark.parametrize("level", ["critical", "normal"])
++def test_dispatcher(monkeypatch, level):
++    mod = generated("cross_world_command", monkeypatch)
++    alert = mod.Alert(level=level, detail="health", source="Watcher")
++    channels = SimpleNamespace(receive=AsyncMock(return_value=alert), send=AsyncMock())
++    soul = mod.Soul_Dispatcher(SimpleNamespace(channels=channels))
++    asyncio.run(soul.instinct())
++    channels.receive.assert_awaited_once_with("Watcher_Alert")
++    if level == "critical":
++        channels.send.assert_awaited_once_with(
++            "Dispatcher_Response", mod.Response(action="escalate", target="Watcher")
++        )
++        assert soul.handled == 1
++    else:
++        channels.send.assert_not_awaited()
++        assert soul.handled == 0
++
++
++@pytest.mark.parametrize("name", ["Soul_Thinker", "Soul_Curator"])
++def test_api_error_waits_one_heartbeat(monkeypatch, name):
++    mod = generated("noesis_alpha", monkeypatch)
++    sleep = AsyncMock()
++    monkeypatch.setattr(mod, "asyncio", SimpleNamespace(sleep=sleep))
++    soul = getattr(mod, name)(SimpleNamespace())
++    assert asyncio.run(soul.heal(Exception("api_error"))) is True
++    assert mod.HEARTBEAT_SECONDS == 60
++    sleep.assert_awaited_once_with(60)
++
++
++def test_mutation_artifact():
++    source = generate_python(parse_nous_file(ROOT / "mutation_test.nous"))
++    assert (ROOT / "mutation_test_gen.py").read_text(encoding="utf-8") == source
++
++
++def test_mutation_recovery():
++    async def exercise():
++        call = AsyncMock(side_effect=["corrupt", {"price": " 42 "}])
++        send = AsyncMock()
++        rt = SimpleNamespace(sense_executor=SimpleNamespace(call=call),
++                             channels=SimpleNamespace(send=send))
++        soul = mutation_test_gen.Soul_DataMutant(rt)
++        runner = SoulRunner("DataMutant", SoulWakeStrategy.HEARTBEAT, soul.instinct, soul.heal)
++        errors = []
++
++        async def recover(name, error, context):
++            assert name == "DataMutant"
++            assert context["cycle_count"] == 0
++            send.assert_not_awaited()
++            errors.append(error)
++            return True, None
++
++        async def backoff(seconds):
++            if runner._cycle_count or len(errors) > 1:
++                runner._alive = False
++
++        runner._immune_engine = SimpleNamespace(handle_error=recover)
++        runner._sleep_or_shutdown = backoff
++        await asyncio.wait_for(runner._run_loop(rt.channels), timeout=3)
++        assert len(errors) == 1 and isinstance(errors[0], AttributeError)
++        assert errors[0].name == "get"
++        assert call.await_count == 2 and runner._cycle_count == soul.attempts == 1
++        send.assert_awaited_once_with(
++            "DataMutant_CleanData", mutation_test_gen.CleanData(key="btc", value=42.0, valid=True)
++        )
++
++    asyncio.run(exercise())
