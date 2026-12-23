@@ -53,6 +53,9 @@ pip install 'nous-lang[smt]'
 # With LSP server (VS Code / editor diagnostics)
 pip install 'nous-lang[lsp]'
 
+# Hot reload (includes Pyflakes)
+pip install 'nous-lang[hot]'
+
 # Everything
 pip install 'nous-lang[all]'
 ```

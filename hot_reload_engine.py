@@ -146,9 +146,10 @@ class HotReloadEngine:
 
     def _compile(self, program: Any) -> Optional[Path]:
         try:
-            from codegen import NousCodeGen
+            from codegen import NousCodeGen, assert_no_undefined_names
             cg = NousCodeGen(program)
             code = cg.generate()
+            assert_no_undefined_names(code, str(self._source_path), required=True)
 
             tmp = tempfile.NamedTemporaryFile(
                 suffix=".py", mode="w", delete=False,

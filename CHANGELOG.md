@@ -5,6 +5,18 @@
 ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
 
 
+### Fixed
+
+- Python generation resolves declared scalar `world.config` values and
+  rejects missing or unsupported references. GateAlpha uses quoted action
+  strings, per-row filters and named handler arguments. Deeply nested
+  sends can supply a missing wake channel for a single local message type.
+- Python message fields declared as `SoulRef` now encode the sending soul's
+  instance name when the value is `self`. Clones use their assigned names.
+- Hot reload checks generated Python for undefined names before replacing
+  live callbacks. Install `nous-lang[hot]` or `nous-lang[all]` to use
+  `nous run --hot`. See [hot reload](docs/HOT_RELOAD.md).
+
 ## [14.0.0]  <!-- __s520_changelog_v14_0_0__ -->
 
 ### Added  <!-- __s520_changelog_evidence_report_v1__ -->

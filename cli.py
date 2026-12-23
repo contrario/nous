@@ -139,9 +139,9 @@ def cmd_compile(args: argparse.Namespace) -> int:
         print(f"\n\u2713 Compiled in {elapsed:.2f}s")
         return 0
     print("[4/4] Generating Python...")
-    code = generate_python(program)
     from codegen import assert_no_undefined_names, CodegenSemanticError  # __session85_undefined_gate_cli_v1__
     try:
+        code = generate_python(program)
         assert_no_undefined_names(code, str(source))
     except CodegenSemanticError as _gate_err:
         print(f"      semantic gate FAIL: CodegenSemanticError: {_gate_err}", file=sys.stderr)
@@ -232,12 +232,12 @@ def _run_hot_reload(source: Path) -> int:
         return 1
 
     cg = NousCodeGen(program)
-    code = cg.generate()
 
     from codegen import assert_no_undefined_names as _gate_assert  # __session86_gate_hotreload_v1__
     from codegen import CodegenSemanticError as _GateErr
     try:
-        _gate_assert(code, str(source))
+        code = cg.generate()
+        _gate_assert(code, str(source), required=True)
     except _GateErr as _gate_exc:
         print(f"  semantic gate FAIL: CodegenSemanticError: {_gate_exc}")
         return 1

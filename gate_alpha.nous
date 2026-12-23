@@ -5,6 +5,7 @@ world GateAlpha {
     law RequireApproval = true
     law MaxPositionSize = $500
     law MaxDailyLoss = $100
+    telegram_chat = "demo"
     heartbeat = 5m
 }
 
@@ -32,12 +33,14 @@ soul Scout {
         scan_count: int = 0
     }
     instinct {
-        let tokens = sense gate_alpha_scan()
-        let filtered = tokens.where(volume_24h > 50000)
-        for token in filtered {
-            let rsi = sense fetch_rsi(token.pair)
-            guard rsi < 70
-            speak Signal(pair: token.pair, score: token.composite_score, rsi: rsi, source: self)
+        let scan = sense gate_alpha_scan()
+        for token in scan.get("data") {
+            if token.get("volume_24h") > 50000 {
+                let rsi = sense fetch_rsi(pair: token.get("pair"))
+                if rsi < 70 {
+                    speak Signal(pair: token.get("pair"), score: token.get("composite_score"), rsi: rsi, source: self)
+                }
+            }
         }
         remember scan_count += 1
     }
@@ -59,9 +62,9 @@ soul Quant {
     memory { risk_score: float = 0 }
     instinct {
         let signal = listen Scout::Signal
-        let kelly = sense calculate_kelly(signal)
-        let risk = 1 - kelly.edge
-        speak Decision(action: if kelly.edge > 0.15 { BUY } else { HOLD }, size: kelly.fraction * 0.5, risk: risk, sl_pct: 8, tp_pct: 25)
+        let kelly = sense calculate_kelly(signal: signal)
+        let risk = 1 - kelly.get("edge")
+        speak Decision(action: if kelly.get("edge") > 0.15 { "BUY" } else { "HOLD" }, size: kelly.get("fraction") * 0.5, risk: risk, sl_pct: 8, tp_pct: 25)
     }
     heal { on timeout => retry(3, exponential) }
 }
@@ -72,8 +75,8 @@ soul Hunter {
     memory { last_trade: string = "" }
     instinct {
         let decision = listen Quant::Decision
-        guard decision.action == BUY
-        sense execute_paper_trade(decision)
+        guard decision.action == "BUY"
+        sense execute_paper_trade(decision: decision)
     }
     heal {
         on timeout => retry(2, exponential)
