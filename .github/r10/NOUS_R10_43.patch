@@ -1,0 +1,228 @@
+diff --git a/nous-vscode/README.md b/nous-vscode/README.md
+index 697d024b46e4e81db5d1297d3812965e1b04468a..a87e0a59bcfb1a39f1923e68026f64f836f96e22 100644
+--- a/nous-vscode/README.md
++++ b/nous-vscode/README.md
+@@ -54,9 +54,11 @@ Syntax highlighting, real-time validation, snippets, and LSP support for **NOUS
+ ## Requirements
+ 
+ ### LSP Server
+-The LSP requires Python 3.11+ with:
++
++Use Python 3.11 or later. From the repository root, install the server dependencies in the interpreter selected by `nous.pythonPath`.
++
+ ```bash
+-pip install pygls lark pydantic
++python -m pip install -e ".[lsp]"
+ ```
+ 
+ ### Settings
+diff --git a/nous-vscode/server/nous_lsp.py b/nous-vscode/server/nous_lsp.py
+index 0e70a8d93d49004a4c4a9b9acc0114d1155e21a4..085a78d52011e256d133483e37d7ebacb3000925 100644
+--- a/nous-vscode/server/nous_lsp.py
++++ b/nous-vscode/server/nous_lsp.py
+@@ -10,13 +10,16 @@ import logging
+ import re
+ import sys
+ from pathlib import Path
+-from typing import Any, Optional
+ 
+-from lark import Lark, Token
+ from lark.exceptions import UnexpectedCharacters, UnexpectedToken
+ 
+-from pygls.server import LanguageServer
+-from pygls.lsp import types
++from lsprotocol import types
++try:
++    from pygls.lsp.server import LanguageServer
++except ModuleNotFoundError as exc:
++    if exc.name != "pygls.lsp.server":
++        raise
++    from pygls.server import LanguageServer
+ 
+ NOUS_VERSION = "1.8.0"
+ log = logging.getLogger("nous.lsp")
+@@ -24,11 +27,8 @@ log = logging.getLogger("nous.lsp")
+ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+ 
+ try:
+-    from ast_nodes import (
+-        NousProgram, WorldNode, SoulNode, MessageNode,
+-        TopologyNode, TopologyServerNode,
+-    )
+-    from parser import parse_nous, NousTransformer, GRAMMAR_PATH
++    from ast_nodes import NousProgram
++    from parser import parse_nous
+     from validator import validate_program
+     HAS_NOUS = True
+ except ImportError:
+@@ -105,6 +105,7 @@ class NousLanguageServer(LanguageServer):
+         return self._programs.get(uri)
+ 
+     def parse_and_validate(self, uri: str, source: str) -> list[types.Diagnostic]:
++        self._programs.pop(uri, None)
+         self._source_cache[uri] = source
+         diagnostics: list[types.Diagnostic] = []
+ 
+@@ -350,32 +351,41 @@ class NousLanguageServer(LanguageServer):
+ server = NousLanguageServer()
+ 
+ 
++def _publish(uri: str, diagnostics: list[types.Diagnostic]) -> None:
++    if hasattr(server, "text_document_publish_diagnostics"):
++        server.text_document_publish_diagnostics(
++            types.PublishDiagnosticsParams(uri=uri, diagnostics=diagnostics)
++        )
++    else:
++        server.publish_diagnostics(uri, diagnostics)
++
++
++def _refresh(uri: str) -> None:
++    source = server.workspace.get_text_document(uri).source
++    _publish(uri, server.parse_and_validate(uri, source))
++
++
+ @server.feature(types.TEXT_DOCUMENT_DID_OPEN)
+ def did_open(params: types.DidOpenTextDocumentParams) -> None:
+-    uri = params.text_document.uri
+-    source = params.text_document.text
+-    diagnostics = server.parse_and_validate(uri, source)
+-    server.publish_diagnostics(uri, diagnostics)
++    _refresh(params.text_document.uri)
+ 
+ 
+ @server.feature(types.TEXT_DOCUMENT_DID_SAVE)
+ def did_save(params: types.DidSaveTextDocumentParams) -> None:
+-    uri = params.text_document.uri
+-    source = server._source_cache.get(uri)
+-    if source is None:
+-        return
+-    diagnostics = server.parse_and_validate(uri, source)
+-    server.publish_diagnostics(uri, diagnostics)
++    _refresh(params.text_document.uri)
+ 
+ 
+ @server.feature(types.TEXT_DOCUMENT_DID_CHANGE)
+ def did_change(params: types.DidChangeTextDocumentParams) -> None:
++    _refresh(params.text_document.uri)
++
++
++@server.feature(types.TEXT_DOCUMENT_DID_CLOSE)
++def did_close(params: types.DidCloseTextDocumentParams) -> None:
+     uri = params.text_document.uri
+-    for change in params.content_changes:
+-        if hasattr(change, "text"):
+-            source = change.text
+-            diagnostics = server.parse_and_validate(uri, source)
+-            server.publish_diagnostics(uri, diagnostics)
++    server._programs.pop(uri, None)
++    server._source_cache.pop(uri, None)
++    _publish(uri, [])
+ 
+ 
+ @server.feature(types.TEXT_DOCUMENT_COMPLETION, types.CompletionOptions(trigger_characters=[".", ":", "@"]))
+diff --git a/tests/test_vscode_stdio.py b/tests/test_vscode_stdio.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..b083844898bbd86eb2420c62010a6401ac7afe26
+--- /dev/null
++++ b/tests/test_vscode_stdio.py
+@@ -0,0 +1,100 @@
++import asyncio
++import json
++from pathlib import Path
++import sys
++
++import pytest
++
++ROOT = Path(__file__).resolve().parents[1]
++SERVER = ROOT / "nous-vscode/server/nous_lsp.py"
++
++
++async def exercise(tmp_path):
++    process = await asyncio.create_subprocess_exec(
++        sys.executable, "-B", str(SERVER), cwd=tmp_path,
++        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
++    )
++
++    async def send(method, params, number=None):
++        data = {"jsonrpc": "2.0", "method": method, "params": params}
++        if number is not None:
++            data["id"] = number
++        body = json.dumps(data).encode()
++        process.stdin.write(f"Content-Length: {len(body)}\r\n\r\n".encode() + body)
++        await process.stdin.drain()
++
++    async def receive(number=None):
++        while True:
++            header = await process.stdout.readuntil(b"\r\n\r\n")
++            size = next(int(line.split(b":", 1)[1]) for line in header.splitlines()
++                        if line.lower().startswith(b"content-length:"))
++            message = json.loads(await process.stdout.readexactly(size))
++            if message.get("method") in ("window/logMessage", "window/showMessage"):
++                continue
++            assert "error" not in message, message
++            if number is not None:
++                assert message["id"] == number
++                return message["result"]
++            assert message["method"] == "textDocument/publishDiagnostics"
++            assert message["params"]["uri"] == uri
++            return message["params"]["diagnostics"]
++
++    uri = (tmp_path / "example.nous").as_uri()
++    doc = {"uri": uri}
++    source = (ROOT / "cross_world_test.nous").read_text(encoding="utf-8")
++    line = next(i for i, s in enumerate(source.splitlines()) if s.startswith("soul Watcher"))
++    cursor = {"textDocument": doc, "position": {"line": line, "character": 6}}
++    try:
++        await send("initialize", {"processId": None, "rootUri": tmp_path.as_uri(),
++                                  "capabilities": {}}, 1)
++        capabilities = (await receive(1))["capabilities"]
++        assert capabilities["textDocumentSync"]["change"] == 2
++        await send("initialized", {})
++        await send("textDocument/didOpen", {"textDocument": dict(
++            doc, languageId="nous", text=source, version=1)})
++        assert not await receive()
++        await send("textDocument/hover", cursor, 2)
++        assert "deepseek-r1" in (await receive(2))["contents"]["value"]
++        await send("textDocument/definition", cursor, 3)
++        assert (await receive(3))[0]["range"]["start"]["line"] == line
++        await send("textDocument/didChange", {
++            "textDocument": dict(doc, version=2),
++            "contentChanges": [{"range": {"start": {"line": line, "character": 5},
++                                          "end": {"line": line, "character": 12}},
++                                "text": "Monitor"}]})
++        assert not await receive()
++        await send("textDocument/completion", cursor, 4)
++        labels = {item["label"] for item in (await receive(4))["items"]}
++        assert {"Monitor", "Alert"} <= labels and "Watcher" not in labels
++        await send("textDocument/didChange", {
++            "textDocument": dict(doc, version=3),
++            "contentChanges": [{"text": source + "\n}"}]})
++        assert (await receive())[0]["source"] == "nous-parser"
++        await send("textDocument/hover", cursor, 5)
++        assert await receive(5) is None
++        await send("textDocument/didChange", {
++            "textDocument": dict(doc, version=4),
++            "contentChanges": [{"text": (ROOT / "test_distributed.nous").read_text()}]})
++        assert any("[S003]" in d["message"] for d in await receive())
++        await send("textDocument/didSave", {"textDocument": doc})
++        assert any("[S003]" in d["message"] for d in await receive())
++        await send("textDocument/didClose", {"textDocument": doc})
++        assert await receive() == []
++        await send("textDocument/definition", cursor, 7)
++        assert await receive(7) == []
++        await send("shutdown", None, 6)
++        assert await receive(6) is None
++        await send("exit", None)
++        assert await process.wait() == 0
++    finally:
++        if process.returncode is None:
++            try:
++                process.kill()
++            except ProcessLookupError:
++                pass
++            await process.wait()
++
++
++def test_vscode_stdio(tmp_path):
++    pytest.importorskip("pygls")
++    asyncio.run(asyncio.wait_for(exercise(tmp_path), 25))

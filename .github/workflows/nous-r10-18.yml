@@ -1,4 +1,4 @@
-name: NOUS R10.40 combined verification
+name: NOUS R10.48 combined verification
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -50,14 +50,35 @@ jobs:
           echo "49976d40f8ce8b1fba9c8f7a3ff2324e573e1e748d369fc06126a58f27b00c78  $gate/NOUS_R10_39_baseline.patch" | sha256sum -c -
           git apply --index "$gate/NOUS_R10_39_baseline.patch"
           test "$(git write-tree)" = 35458c9163fcab8c5871a0d29a4875273b2e6574
+          echo "5570393a90595435a69716a79a36e5a168285ed55f4d6c6966825b2c2fda0aa7  $gate/NOUS_R10_41.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_41.patch"
+          test "$(git write-tree)" = d433183d5e4ebbd30a931c0e3bbd46aa9c602fdd
+          echo "14371e655eec681df1cd93dbef8aad842bc37e7360e50a80f3da5c0490f4452e  $gate/NOUS_R10_42.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_42.patch"
+          test "$(git write-tree)" = bcbe64c390f4986a31550cbc9491dda2d621da20
+          echo "bbc2b9e9cf60300265e3a4361dda82dde150297f9db5ed0058734bdd2e054e83  $gate/NOUS_R10_43.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_43.patch"
+          test "$(git write-tree)" = 4910ac9aed577c0d7f182ad08a8c6a2374be7575
+          echo "5a22817408def7a0b9ac41b8037022b8d8d5f9d128b264bbb9ba28e394f13b29  $gate/NOUS_R10_44.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_44.patch"
+          test "$(git write-tree)" = 0718663c80b324eb90e3d2e33de9393fcece7d83
+          echo "83aab0f0facea8670ef5ef9e8ebcf97e8844d808898b89b083995c0824d47041  $gate/NOUS_R10_44_paths.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_44_paths.patch"
+          test "$(git write-tree)" = 4233adca68f03c741d9a507b72abc399062ffbac
+          echo "b1dd4fc8cd8ea8c5309f7893d0c1a03ff3a39fc92140efb4f466494cc6d1b1da  $gate/NOUS_R10_44_to_46.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_44_to_46.patch"
+          test "$(git write-tree)" = 63cd35545026499c5b03804049df18395aa2570e
+          echo "f6191ef8d4f32ea0b6e6d5b7b9ae5c3562569cb28895839ccf48b4ed0e300a69  $gate/NOUS_R10_47_models.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_47_models.patch"
+          test "$(git write-tree)" = bfc64b46a60864e439e0aeae011d6a5955b534ca
           git diff --cached --check
-          test "$(git write-tree)" = 35458c9163fcab8c5871a0d29a4875273b2e6574
+          test "$(git write-tree)" = bfc64b46a60864e439e0aeae011d6a5955b534ca
           echo "Verified $candidate with patch $(git write-tree)"
           git -c user.name=Verification -c user.email=ci@example.invalid commit -qm "Temporary candidate"
-          test "$(git rev-parse HEAD^{tree})" = 35458c9163fcab8c5871a0d29a4875273b2e6574
+          test "$(git rev-parse HEAD^{tree})" = bfc64b46a60864e439e0aeae011d6a5955b534ca
           command -v rsync
           python -m pip install -e '.[all]' pytest build pyflakes
-          python -m pip freeze
+          python -m pip freeze | tee "$RUNNER_TEMP/packages.txt"
           mkdir "$RUNNER_TEMP/build-src" "$RUNNER_TEMP/demo"
           git archive HEAD | tar -x -C "$RUNNER_TEMP/build-src"
           python -m pip wheel --no-deps "$RUNNER_TEMP/build-src" -w "$RUNNER_TEMP/wheels"
@@ -76,24 +97,28 @@ jobs:
           git diff --exit-code
           python regression_harness.py verify | tee "$RUNNER_TEMP/harness.log"
           preview_rc=0
-          GITHUB_OUTPUT="" python .github/scripts/pr_comment_generator.py 04eb145c3c291f228dd3d1544928df6ab9cee8b1 HEAD | tee "$RUNNER_TEMP/preview.md" || preview_rc=$?
+          PYTHONHASHSEED=0 GITHUB_OUTPUT="" python .github/scripts/pr_comment_generator.py 04eb145c3c291f228dd3d1544928df6ab9cee8b1 HEAD | tee "$RUNNER_TEMP/preview.md" || preview_rc=$?
           test "$preview_rc" = 1
           echo "Incomplete comparison confirmed (exit 1)"
-          cmp "$GITHUB_WORKSPACE/.github/r10/expected38.md" "$RUNNER_TEMP/preview.md"
-          python -m pyflakes multiworld.py tests/test_world_delivery.py cli.py codegen.py hot_reload_engine.py mitosis_engine.py runtime.py noesis_superbrain.py tests/test_core_pyflakes.py tests/test_superbrain_reply.py .github/scripts/pr_comment_generator.py tests/test_behavioral_diff_ci.py tests/test_example_and_annotation_contracts.py
+          cmp "$GITHUB_WORKSPACE/.github/r10/expected48.md" "$RUNNER_TEMP/preview.md"
+          python -m pyflakes tests/test_generated_imports.py tests/test_priced_examples.py tests/test_mitosis_metric_codegen.py tests/test_vscode_stdio.py nous-vscode/server/nous_lsp.py multiworld.py tests/test_world_delivery.py cli.py codegen.py hot_reload_engine.py mitosis_engine.py runtime.py noesis_superbrain.py tests/test_core_pyflakes.py tests/test_superbrain_reply.py .github/scripts/pr_comment_generator.py tests/test_behavioral_diff_ci.py tests/test_example_and_annotation_contracts.py
+          python -B "$GITHUB_WORKSPACE/.github/r10/run_examples.py" "$RUNNER_TEMP/examples"
+          cmp "$GITHUB_WORKSPACE/.github/r10/standalone48.json" "$RUNNER_TEMP/examples/status.json"
           status=0
           python -m pytest tests/ -q --tb=short -r fs --junitxml="$RUNNER_TEMP/suite.xml" || status=$?
-          python "$GITHUB_WORKSPACE/.github/r10/check40.py" "$RUNNER_TEMP/suite.xml"
+          python "$GITHUB_WORKSPACE/.github/r10/check48.py" "$RUNNER_TEMP/suite.xml"
           exit "$status"
       - name: Retain test report
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-40-candidate
+          name: r10-48-candidate
           path: |
             ${{ runner.temp }}/suite.xml
             ${{ runner.temp }}/harness.log
             ${{ runner.temp }}/preview.md
             ${{ runner.temp }}/wheel.log
+            ${{ runner.temp }}/examples/
+            ${{ runner.temp }}/packages.txt
           retention-days: 7
           if-no-files-found: error

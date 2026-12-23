@@ -1,0 +1,642 @@
+diff --git a/aevolver.py b/aevolver.py
+index d1976bf5019b66e508632312692c92379198929d..f7263516d1b5565728a63938e82ac1e4f915aba1 100644
+--- a/aevolver.py
++++ b/aevolver.py
+@@ -17,10 +17,7 @@ from dataclasses import dataclass, field
+ from pathlib import Path
+ from typing import Any, Callable, Optional
+ 
+-from ast_nodes import (
+-    NousProgram, SoulNode, DnaNode, GeneNode, EvolutionNode,
+-    MutateBlockNode,
+-)
++from ast_nodes import NousProgram, SoulNode, DnaNode, GeneNode, MutateBlockNode
+ from validator import validate_program, ValidationResult
+ 
+ log = logging.getLogger("nous.aevolver")
+diff --git a/behavioral_diff.py b/behavioral_diff.py
+index 068da3efa4ec9d44a763c1796bf51e58eb3e4434..96773d6539a8d3e1efe7279bf3a61b941b4c03ed 100644
+--- a/behavioral_diff.py
++++ b/behavioral_diff.py
+@@ -17,10 +17,7 @@ from enum import Enum
+ from pathlib import Path
+ from typing import Any, Optional
+ 
+-from ast_nodes import (
+-    NousProgram, SoulNode, MessageNode, Tier,
+-    RouteNode, MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
+-)
++from ast_nodes import NousProgram, SoulNode
+ 
+ 
+ TIER_COSTS: dict[str, dict[str, float]] = {
+diff --git a/bridge.py b/bridge.py
+index efbf8b4ed561ae035b2d363d0824a015645d8617..20f1269dc94bc3615f046572a2a0ee4ada89b2b0 100644
+--- a/bridge.py
++++ b/bridge.py
+@@ -12,7 +12,7 @@ import logging
+ from pathlib import Path
+ from typing import Any, Optional
+ 
+-from ast_nodes import NousProgram, SoulNode, MindNode, Tier
++from ast_nodes import NousProgram
+ 
+ log = logging.getLogger("nous.bridge")
+ 
+diff --git a/codegen_js.py b/codegen_js.py
+index c741d407ee160cc3e7f0275d270f4d3f310642b8..4393785eda4ce10d68dc48a2e31b021d4de00d36 100644
+--- a/codegen_js.py
++++ b/codegen_js.py
+@@ -7,18 +7,12 @@ HEARTBEAT = setInterval. LISTENER = message-driven.
+ """
+ from __future__ import annotations
+ 
+-from typing import Any, Optional
++from typing import Any
+ 
+ from ast_nodes import (
+-    NousProgram, WorldNode, SoulNode, MindNode, MemoryNode,
+-    InstinctNode, DnaNode, HealNode, HealRuleNode, HealActionNode,
+-    HealStrategy, MessageNode, NervousSystemNode, RouteNode,
+-    MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
+-    iter_route_edges,
+-    LetNode, RememberNode, SpeakNode, GuardNode, SenseCallNode,
+-    SleepNode, IfNode, ForNode, GeneNode,
+-    LawCost, LawDuration, LawBool, LawInt, LawConstitutional,
+-    TopologyNode, ServerNode,
++    NousProgram, SoulNode, HealActionNode, HealStrategy, iter_route_edges, LetNode,
++    RememberNode, SpeakNode, GuardNode, SenseCallNode, SleepNode, IfNode, ForNode,
++    LawCost,
+ )
+ 
+ 
+diff --git a/consciousness_engine.py b/consciousness_engine.py
+index 87ea77b14ad55849e724b5d0b25b34e33d7ba28f..3db8ab0ae260669acc8abf992b6be9fbf2019646 100644
+--- a/consciousness_engine.py
++++ b/consciousness_engine.py
+@@ -11,7 +11,7 @@ import asyncio
+ import logging
+ import time
+ from dataclasses import dataclass, field
+-from typing import Any, Callable, Optional
++from typing import Any
+ 
+ log = logging.getLogger("nous.consciousness")
+ 
+diff --git a/cost_oracle.py b/cost_oracle.py
+index 79ab37d4f8a78cd79e96d35e23a101cdda1e068e..f953d2f6239eab74d45f3b99c15964a3c1be16c3 100644
+--- a/cost_oracle.py
++++ b/cost_oracle.py
+@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
+ from pathlib import Path
+ from typing import Any, Optional
+ 
+-from ast_nodes import NousProgram, SoulNode, Tier
++from ast_nodes import NousProgram, SoulNode
+ 
+ 
+ TIER_COSTS: dict[str, dict[str, float]] = {
+diff --git a/cross_world.py b/cross_world.py
+index aa33f4abbcdc872b6d2c3bbd28549b7936e3b9b5..444dbb1ee48831063ab9d4d20acc3659e2488ea6 100644
+--- a/cross_world.py
++++ b/cross_world.py
+@@ -10,10 +10,7 @@ from dataclasses import dataclass, field
+ from pathlib import Path
+ from typing import Any
+ 
+-from ast_nodes import (
+-    NousProgram, SoulNode, MessageNode, SpeakNode,
+-    LetNode, IfNode, ForNode, InstinctNode,
+-)
++from ast_nodes import NousProgram, MessageNode, SpeakNode, LetNode, IfNode, ForNode
+ from parser import parse_nous_file
+ 
+ 
+diff --git a/debugger.py b/debugger.py
+index 73087facf9c8915d1683b301e9a285a90d610b55..313f90eefdd67f684db70f922b7ed8543c531a7e 100644
+--- a/debugger.py
++++ b/debugger.py
+@@ -16,8 +16,8 @@ from pathlib import Path
+ from typing import Any, Optional
+ 
+ from ast_nodes import (
+-    NousProgram, SoulNode, LetNode, RememberNode, SpeakNode,
+-    GuardNode, SenseCallNode, SleepNode, IfNode, ForNode,
++    NousProgram, LetNode, RememberNode, SpeakNode, GuardNode, SenseCallNode, SleepNode,
++    IfNode, ForNode,
+ )
+ 
+ 
+diff --git a/docs_generator.py b/docs_generator.py
+index 5b6b7d1cfaadc2921116e6deecb61d6930e46f5e..98d9cb0683449c5abe475555f5b98423433859da 100644
+--- a/docs_generator.py
++++ b/docs_generator.py
+@@ -11,12 +11,9 @@ from pathlib import Path
+ from typing import Any
+ 
+ from ast_nodes import (
+-    NousProgram, WorldNode, SoulNode, MessageNode, LawNode,
+-    RouteNode, MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
+-    LawCost, LawCurrency, LawDuration, LawBool, LawInt, LawConstitutional,
+-    NoesisConfigNode, ImportNode, TestNode,
+-    LetNode, RememberNode, SpeakNode, GuardNode, SenseCallNode,
+-    SleepNode, IfNode, ForNode,
++    NousProgram, LawNode, RouteNode, MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
++    LawCost, LawCurrency, LawDuration, LawBool, LawInt, LawConstitutional, LetNode,
++    RememberNode, SpeakNode, GuardNode, SenseCallNode, SleepNode, IfNode, ForNode,
+ )
+ from parser import parse_nous_file
+ from formatter import _fmt_expr, _fmt_args
+diff --git a/dream_engine.py b/dream_engine.py
+index 8b2ee08bd54ddefb75720b190cf1308deb9ada5a..7adedb1bd9d490e14024db12a253ecb92c1bd85b 100644
+--- a/dream_engine.py
++++ b/dream_engine.py
+@@ -15,8 +15,8 @@ import hashlib
+ import logging
+ import os
+ import time
+-from dataclasses import dataclass, field
+-from typing import Any, Callable, Coroutine, Optional
++from dataclasses import dataclass
++from typing import Any, Optional
+ 
+ import httpx
+ 
+diff --git a/error_recovery.py b/error_recovery.py
+index d04fbab3544c429f4459f7a3f4cad5c599669587..c4784339d275c49b03235a8bb29f06d49a62bb04 100644
+--- a/error_recovery.py
++++ b/error_recovery.py
+@@ -7,8 +7,8 @@ context-aware hints, and recovery strategies.
+ from __future__ import annotations
+ 
+ import re
+-from dataclasses import dataclass, field
+-from typing import Any, Optional
++from dataclasses import dataclass
++from typing import Optional
+ 
+ 
+ KNOWN_KEYWORDS = {
+diff --git a/formatter.py b/formatter.py
+index 546e924090ac68ec0f99097d8adbf5ab8bf8efda..f09bc623db07fa3a7383ca331c2f8b7158e8ba5c 100644
+--- a/formatter.py
++++ b/formatter.py
+@@ -10,16 +10,11 @@ from typing import Any
+ 
+ from ast_nodes import (
+     NousProgram, WorldNode, LawNode, LawCost, LawCurrency, LawDuration,
+-    LawConstitutional, LawBool, LawInt, SoulNode, MindNode,
+-    MemoryNode, FieldDeclNode, InstinctNode, DnaNode, GeneNode,
+-    HealNode, HealRuleNode, HealActionNode, HealStrategy,
+-    MessageNode, MessageFieldNode, NervousSystemNode, RouteNode,
+-    MatchRouteNode, MatchArmNode, FanInNode, FanOutNode, FeedbackNode,
+-    EvolutionNode, MutateBlockNode, MutateStrategyNode,
+-    PerceptionNode, PerceptionRuleNode,
+-    NoesisConfigNode, ImportNode, TestNode, TestAssertNode,
+-    LetNode, RememberNode, SpeakNode, GuardNode, SenseCallNode,
+-    SleepNode, IfNode, ForNode,
++    LawConstitutional, LawBool, LawInt, SoulNode, MemoryNode, InstinctNode, DnaNode,
++    HealNode, HealActionNode, HealStrategy, MessageNode, NervousSystemNode, RouteNode,
++    MatchRouteNode, FanInNode, FanOutNode, FeedbackNode, EvolutionNode, PerceptionNode,
++    NoesisConfigNode, ImportNode, TestNode, LetNode, RememberNode, SpeakNode, GuardNode,
++    SenseCallNode, SleepNode, IfNode, ForNode,
+ )
+ from parser import parse_nous, parse_nous_file
+ 
+diff --git a/immune_engine.py b/immune_engine.py
+index 10e96a6d579cf29cb53130881883f92e97b6ac4b..0a00db0d96b381cef2e311f085eac83d4c89e851 100644
+--- a/immune_engine.py
++++ b/immune_engine.py
+@@ -14,7 +14,7 @@ import asyncio
+ import hashlib
+ import logging
+ import time
+-from dataclasses import dataclass, field
++from dataclasses import dataclass
+ from typing import Any, Callable, Coroutine, Optional
+ 
+ log = logging.getLogger("nous.immune")
+diff --git a/import_resolver.py b/import_resolver.py
+index d2102769c3169f958a8d789631f46e2058e35c4c..a4cf8e86abce392c1d0f14ca0786fcc991ffb6f3 100644
+--- a/import_resolver.py
++++ b/import_resolver.py
+@@ -9,9 +9,9 @@ from __future__ import annotations
+ import tomllib
+ from dataclasses import dataclass, field
+ from pathlib import Path
+-from typing import Any, Optional
++from typing import Optional
+ 
+-from ast_nodes import NousProgram, ImportNode, MessageNode, SoulNode
++from ast_nodes import NousProgram, ImportNode
+ 
+ 
+ PACKAGES_DIR = Path.home() / ".nous" / "packages"
+diff --git a/lsp_server.py b/lsp_server.py
+index 61753e2ae1133c597cd1a3b8647d998aa3493115..a4683fa0c9f4f9dc1ebbc3c269f6a986d497a0a4 100644
+--- a/lsp_server.py
++++ b/lsp_server.py
+@@ -11,7 +11,7 @@ import json
+ import sys
+ import re
+ import logging
+-from dataclasses import dataclass, field
++from dataclasses import dataclass
+ from pathlib import Path
+ from typing import Any, Optional
+ 
+diff --git a/metabolism_engine.py b/metabolism_engine.py
+index cc03100b6fe753d606abf919a02ee92c94155297..5f203200154283ec2e2ebffeb2038bdadb938275 100644
+--- a/metabolism_engine.py
++++ b/metabolism_engine.py
+@@ -11,7 +11,7 @@ from __future__ import annotations
+ import asyncio
+ import logging
+ import time
+-from dataclasses import dataclass, field
++from dataclasses import dataclass
+ from typing import Any, Optional
+ 
+ log = logging.getLogger("nous.metabolism")
+diff --git a/migrate_v2.py b/migrate_v2.py
+index 0ada0384772acaf25dd1f6eba8f7f7547adc93c7..75381fdce922de3bdf2204f50d1ece8b54eae3e7 100644
+--- a/migrate_v2.py
++++ b/migrate_v2.py
+@@ -11,7 +11,7 @@ import ast
+ import sys
+ from dataclasses import dataclass, field
+ from pathlib import Path
+-from typing import Any, Optional
++from typing import Optional
+ 
+ 
+ MODEL_PATTERNS: dict[str, tuple[str, str]] = {
+diff --git a/mood_engine.py b/mood_engine.py
+index 1070fe72155daa0c8c842b4eeb0e17b16afad8a8..3cf8af8721de24d1e399a666223414d8b38dcc7f 100644
+--- a/mood_engine.py
++++ b/mood_engine.py
+@@ -26,7 +26,7 @@ from __future__ import annotations
+ import logging
+ import threading
+ import time
+-from dataclasses import dataclass, field
++from dataclasses import dataclass
+ from typing import Optional
+ 
+ logger = logging.getLogger("nous.mood_engine")
+diff --git a/natural_lang.py b/natural_lang.py
+index 5470abe06362e756fc0b8419d38541f6d475c685..011a0336243e8de1819a39745a44f393b18fa0fe 100644
+--- a/natural_lang.py
++++ b/natural_lang.py
+@@ -12,7 +12,7 @@ import logging
+ import re
+ from dataclasses import dataclass, field
+ from pathlib import Path
+-from typing import Any, Optional
++from typing import Any
+ 
+ log = logging.getLogger("nous.natural_lang")
+ 
+diff --git a/noesis_cli_noesis.py b/noesis_cli_noesis.py
+index 9625b7c85d84fbf7129ae0e48938fd372ab2f0cc..76d03af599d6174a3e0c6462f90118b22842ed9b 100644
+--- a/noesis_cli_noesis.py
++++ b/noesis_cli_noesis.py
+@@ -23,7 +23,7 @@ import json
+ import sys
+ import time
+ from pathlib import Path
+-from typing import Any, Optional
++from typing import Any
+ 
+ 
+ DEFAULT_LATTICE = "noesis_lattice.json"
+diff --git a/noesis_ingest.py b/noesis_ingest.py
+index 6be9eee7b50eae71250a5b1e445bdd63d3c9b283..62199d11021a613496225f4816b7786a4c855990 100644
+--- a/noesis_ingest.py
++++ b/noesis_ingest.py
+@@ -34,7 +34,7 @@ import time
+ import xml.etree.ElementTree as ET
+ from pathlib import Path
+ from noesis_paths import data_dir
+-from typing import Any, Optional
++from typing import Optional
+ 
+ import httpx
+ 
+diff --git a/nous_api_server.py b/nous_api_server.py
+index d85a505d9a783e279597e383e6ff8bdf14620e3e..d9a2d9ae354f3bf10d4e6b536684685d157b1a97 100644
+--- a/nous_api_server.py
++++ b/nous_api_server.py
+@@ -2491,9 +2491,7 @@ def _transform_diff_for_ide(
+     old_program: "NousProgram",
+     new_program: "NousProgram",
+ ) -> dict:
+-    from ast_nodes import (
+-        SoulNode, RouteNode, MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
+-    )
++    from ast_nodes import SoulNode
+     items = result_dict.get("items", [])
+     cost_data = result_dict.get("cost", {})
+     per_soul_raw = cost_data.get("per_soul", [])
+diff --git a/nous_ast_runner.py b/nous_ast_runner.py
+index 164c8d02753c3601366881cb61a81d24992e8385..7b4851ab30e3a476fdeab52a26f39804cfff59cc 100644
+--- a/nous_ast_runner.py
++++ b/nous_ast_runner.py
+@@ -21,10 +21,8 @@ from pathlib import Path
+ from typing import Any, Optional
+ 
+ from ast_nodes import (
+-    NousProgram, WorldNode, SoulNode, MessageNode,
+-    NervousSystemNode, RouteNode, FanInNode, FanOutNode,
+-    LetNode, SpeakNode, GuardNode, SenseCallNode, ForNode, IfNode,
+-    RememberNode, LawCost, LawDuration, LawBool, LawInt,
++    NousProgram, WorldNode, SoulNode, RouteNode, FanInNode, FanOutNode, LetNode,
++    SpeakNode, GuardNode, SenseCallNode, ForNode, RememberNode, LawCost,
+ )
+ from parser import parse_nous_file
+ from validator import validate_program
+@@ -448,7 +446,7 @@ if __name__ == "__main__":
+ 
+ 
+ # === GAP 1 differential surface ===  __session87_runner_codegen_equiv_v1__
+-from dataclasses import dataclass, field as _ss_field  # noqa: E402
++from dataclasses import dataclass  # noqa: E402
+ from typing import Mapping as _SSMapping  # noqa: E402
+ 
+ 
+diff --git a/parser.py b/parser.py
+index 7bb08bf76e775fa2b2ac150f41b63e3ad701896a..885500bca8aa6878be1742ce38af89f8953e7176 100644
+--- a/parser.py
++++ b/parser.py
+@@ -27,7 +27,7 @@ from ast_nodes import (
+     EvolutionNode, MutateBlockNode, MutateStrategyNode,
+     PerceptionNode, PerceptionRuleNode, PerceptionTriggerNode,
+     PerceptionActionNode, LetNode, RememberNode, SpeakNode,
+-    ListenNode, GuardNode, SenseCallNode, SleepNode, IfNode, ForNode,
++    GuardNode, SenseCallNode, SleepNode, IfNode, ForNode,
+     Tier, TopologyNode, ServerNode, MitosisNode, ImmuneSystemNode,
+     DreamSystemNode, DreamMindNode, CustomSenseNode, EmotionsNode, ReplayConfigNode,
+ )
+diff --git a/profiler.py b/profiler.py
+index 062416c9e01c05b5d8042f68ee25d2529d0152ae..2f7f4ebd88e968edb33c2fcc372859eab69c97e9 100644
+--- a/profiler.py
++++ b/profiler.py
+@@ -11,9 +11,8 @@ from pathlib import Path
+ from typing import Any, Optional
+ 
+ from ast_nodes import (
+-    NousProgram, SoulNode, LawCost, LawDuration,
+-    LetNode, RememberNode, SpeakNode, GuardNode,
+-    SenseCallNode, SleepNode, IfNode, ForNode,
++    NousProgram, SoulNode, LawCost, LetNode, SpeakNode, GuardNode, SenseCallNode, IfNode,
++    ForNode,
+ )
+ 
+ TIER_COSTS: dict[str, dict[str, float]] = {
+diff --git a/replay_store.py b/replay_store.py
+index 3849f84d318c2b6cd567e3b70b7740d2f2a96468..24a5da5a26cec3ad3d21e58a55faa5805e9cbc7c 100644
+--- a/replay_store.py
++++ b/replay_store.py
+@@ -45,7 +45,7 @@ import logging
+ import os
+ import threading
+ import time
+-from dataclasses import dataclass, field
++from dataclasses import dataclass
+ from pathlib import Path
+ from typing import Any, Iterator, Literal, Optional
+ 
+diff --git a/scripts/claim_lint.py b/scripts/claim_lint.py
+index 68d965fdb7390216adb423501c94607e0796ce0d..df7a7f7ea3126a9731e00ac5b75c5c26293f2cbc 100644
+--- a/scripts/claim_lint.py
++++ b/scripts/claim_lint.py
+@@ -54,7 +54,7 @@ import sys
+ import tokenize
+ import tomllib
+ import warnings
+-from dataclasses import dataclass, field
++from dataclasses import dataclass
+ from html.parser import HTMLParser
+ from pathlib import Path
+ from typing import Any, Iterable, Iterator, Optional
+diff --git a/shell.py b/shell.py
+index 7c4aa1fa6fef912843ced23b97b6b323a3bedff6..9c81ccc24b276c0d18639a9d9d5c55b5ff79f0d8 100644
+--- a/shell.py
++++ b/shell.py
+@@ -11,16 +11,13 @@ import os
+ import sys
+ import textwrap
+ from pathlib import Path
+-from typing import Any, Optional
++from typing import Any
+ 
+ from parser import parse_nous_file, parse_nous
+ from validator import validate_program
+ from codegen import generate_python
+ from ast_nodes import (
+-    NousProgram, SoulNode, MessageNode, WorldNode,
+-    LetNode, RememberNode, SpeakNode, SenseCallNode,
+-    IfNode, ForNode, GuardNode, SleepNode,
+-    RouteNode, MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
++    NousProgram, LetNode, RouteNode, MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
+ )
+ 
+ 
+diff --git a/skill_export.py b/skill_export.py
+index a49319f2a449f6a57faba0ea82045f8073cc44f5..5d4cf89446b2829518d4c2e7c0f28917baf1f779 100644
+--- a/skill_export.py
++++ b/skill_export.py
+@@ -42,13 +42,7 @@ from pydantic import (
+     model_validator,
+ )
+ 
+-from ast_nodes import (
+-    LawCost,
+-    MindNode,
+-    NousProgram,
+-    SoulNode,
+-    WorldNode,
+-)
++from ast_nodes import LawCost, NousProgram, SoulNode, WorldNode
+ 
+ 
+ NAME_RE: re.Pattern[str] = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+diff --git a/smt_emit.py b/smt_emit.py
+index 71eeedaf446379c376a7b57a2a40370ed2d2e75f..160c204e16fa4464a608c35f7b5a7e4b46e8a1a5 100644
+--- a/smt_emit.py
++++ b/smt_emit.py
+@@ -39,7 +39,7 @@ from __future__ import annotations
+ # __session64_smt_margin_v1__
+ 
+ import hashlib
+-from dataclasses import dataclass, field
++from dataclasses import dataclass
+ from datetime import date, datetime, timezone
+ from decimal import Decimal
+ from typing import NamedTuple, Optional  # __phase2_stage8_at_most_seq_emit_v1__
+diff --git a/smt_verify.py b/smt_verify.py
+index 416fd04a5a457b8c6e0d166db7e669db75b8d567..ee122e719934e6f59ba08c8a0b2fcb299cf6a23a 100644
+--- a/smt_verify.py
++++ b/smt_verify.py
+@@ -21,7 +21,7 @@ from __future__ import annotations
+ # __session64_smt_margin_v1__
+ 
+ import time
+-from dataclasses import dataclass, field
++from dataclasses import dataclass
+ from datetime import datetime, timezone
+ from decimal import Decimal
+ from fractions import Fraction  # __s402_cost_bound_display_v1__
+diff --git a/stdlib_manager.py b/stdlib_manager.py
+index 566e640893fb6c249a024c46cebb38471af91dc2..455e0922681fbcefbde69e747515240216152670 100644
+--- a/stdlib_manager.py
++++ b/stdlib_manager.py
+@@ -9,7 +9,7 @@ from __future__ import annotations
+ import shutil
+ import tomllib
+ from pathlib import Path
+-from dataclasses import dataclass, field
++from dataclasses import dataclass
+ from typing import Optional
+ 
+ 
+diff --git a/symbiosis_engine.py b/symbiosis_engine.py
+index d42e5333dd3d778162bd593c2dbdba3a181eb837..fa4ec26d7e641c555ab394626f32542b1e85f19d 100644
+--- a/symbiosis_engine.py
++++ b/symbiosis_engine.py
+@@ -10,7 +10,7 @@ from __future__ import annotations
+ import asyncio
+ import logging
+ import time
+-from dataclasses import dataclass, field
++from dataclasses import dataclass
+ from typing import Any, Callable, Optional
+ 
+ log = logging.getLogger("nous.symbiosis")
+diff --git a/tests/test_cost_cap_tokens_max_ticks.py b/tests/test_cost_cap_tokens_max_ticks.py
+index b43a320e9edbfe7195121523178e322be1ac1af1..e973270e77449747f09725a83d8a344c80982d60 100644
+--- a/tests/test_cost_cap_tokens_max_ticks.py
++++ b/tests/test_cost_cap_tokens_max_ticks.py
+@@ -14,7 +14,7 @@ from decimal import Decimal
+ 
+ import pytest
+ 
+-from ast_nodes import CostCap, SoulNode, TokensDecl, WorldNode
++from ast_nodes import SoulNode, TokensDecl, WorldNode
+ from parser import parse_nous
+ 
+ 
+diff --git a/tests/test_s134_finder_production.py b/tests/test_s134_finder_production.py
+index cef564eac2b262b7d913066a884676392ceda7e4..c09c2c3471f74659e9518370f0586778c2acd2bc 100644
+--- a/tests/test_s134_finder_production.py
++++ b/tests/test_s134_finder_production.py
+@@ -27,7 +27,7 @@ from __future__ import annotations
+ import importlib.util
+ from fractions import Fraction
+ from pathlib import Path
+-from typing import Any, Optional
++from typing import Any
+ 
+ import pytest
+ 
+diff --git a/topology.py b/topology.py
+index 016a132fc809fcd627069b59d7d2d494116caca3..4a2653ca5e33c4c7baa7a8e77bdf4bbd55bb20ab 100644
+--- a/topology.py
++++ b/topology.py
+@@ -15,9 +15,9 @@ import tempfile
+ import time
+ from dataclasses import dataclass, field
+ from pathlib import Path
+-from typing import Any, Optional
++from typing import Any
+ 
+-from ast_nodes import NousProgram, TopologyNode, TopologyServerNode
++from ast_nodes import NousProgram, TopologyServerNode
+ 
+ log = logging.getLogger("nous.topology")
+ 
+diff --git a/typechecker.py b/typechecker.py
+index d0967d508702270bb832f8977b50374655a69035..0e876621a03a3d96d7ba9721e03cecdc4a7619d4 100644
+--- a/typechecker.py
++++ b/typechecker.py
+@@ -11,9 +11,7 @@ from dataclasses import dataclass, field
+ from typing import Any, Optional
+ 
+ from ast_nodes import (
+-    NousProgram, SoulNode, MessageNode, MessageFieldNode,
+-    LetNode, RememberNode, SpeakNode, GuardNode, SenseCallNode,
+-    SleepNode, IfNode, ForNode, FieldDeclNode,
++    NousProgram, SoulNode, LetNode, RememberNode, SpeakNode, GuardNode, IfNode, ForNode,
+ )
+ 
+ 
+diff --git a/validator.py b/validator.py
+index fa24d93d506d0b04415f00ebf20ef8e5f6472a8b..37f5c07be8f32aa702985cb8c101fe97a7f8ca56 100644
+--- a/validator.py
++++ b/validator.py
+@@ -10,11 +10,8 @@ from dataclasses import dataclass, field
+ from typing import Any
+ 
+ from ast_nodes import (
+-    NousProgram, WorldNode, SoulNode, LawCost, LawDuration,
+-    LawBool, LawInt, LawConstitutional, RouteNode, MatchRouteNode,
+-    FanInNode, FanOutNode, FeedbackNode, LetNode, SpeakNode,
+-    RememberNode, GuardNode, SenseCallNode, SleepNode, IfNode, ForNode,
+-    PolicyNode,
++    NousProgram, SoulNode, RouteNode, MatchRouteNode, FanInNode, FanOutNode,
++    FeedbackNode, LetNode, SpeakNode, IfNode, ForNode,
+ )
+ 
+ 
+diff --git a/verifier.py b/verifier.py
+index edeba58b02f16664809f03dc99d2beb5af99a034..33de747d1d2381cc9934534181603ed70a78b504 100644
+--- a/verifier.py
++++ b/verifier.py
+@@ -36,12 +36,8 @@ if TYPE_CHECKING:  # __s189_vr003_pricing_typeonly_v1__
+     from smt_emit import SMTSpec  # __s402_cost_bound_display_v1__
+ 
+ from ast_nodes import (
+-    NousProgram, SoulNode, WorldNode, MessageNode,
+-    NervousSystemNode, RouteNode, MatchRouteNode,
+-    FanInNode, FanOutNode, FeedbackNode,
+-    LetNode, RememberNode, SpeakNode, GuardNode,
+-    SenseCallNode, SleepNode, IfNode, ForNode,
+-    LawCost, TopologyNode,
++    NousProgram, SoulNode, MessageNode, LetNode, RememberNode, SpeakNode, SenseCallNode,
++    IfNode, ForNode, LawCost,
+ )
+ 
+ 
+diff --git a/visualizer.py b/visualizer.py
+index a15ad7cc3ad467fe936925fecdf9f94ad264e4e1..e8ca938348eb9d49597ef13dfbe5942437cfb971 100644
+--- a/visualizer.py
++++ b/visualizer.py
+@@ -9,12 +9,11 @@ from __future__ import annotations
+ import html
+ import sys
+ from pathlib import Path
+-from typing import Any, Optional
++from typing import Optional
+ 
+ from ast_nodes import (
+-    NousProgram, SoulNode, RouteNode, FanInNode, FanOutNode,
+-    MatchRouteNode, FeedbackNode, SpeakNode, LetNode,
+-    LawCost,
++    NousProgram, RouteNode, FanInNode, FanOutNode, MatchRouteNode, FeedbackNode,
++    SpeakNode, LetNode, LawCost,
+ )
+ 
+ 
+diff --git a/workspace.py b/workspace.py
+index 13e9de727897c6c05127ce108ec1a22d9d5f940b..72b7209d5e9024024a11e9372440de900abfd03b 100644
+--- a/workspace.py
++++ b/workspace.py
+@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
+ from pathlib import Path
+ from typing import Any, Optional
+ 
+-from ast_nodes import NousProgram, ImportNode
++from ast_nodes import NousProgram
+ 
+ 
+ DEFAULT_TOML = """\

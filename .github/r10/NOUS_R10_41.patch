@@ -1,0 +1,2705 @@
+diff --git a/.gitignore b/.gitignore
+index bbc12ed07ead9e7ff6f816e01769cc534e2d9949..2fdd8730b6e41cb0fc3e6ed9af33edd234db910e 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -79,3 +79,15 @@ website/a50/iscc/iscc_degradation_result.json
+ /aml_transaction_governance.manifest.json
+ /greek_tax_advisor.manifest.json
+ /cost.farkas.json
++
++# Local compiler outputs. Keep the .nous sources under version control.
++/cross_world_command.py
++/cross_world_test.py
++/gate_alpha.py
++/gate_alpha_generated.py
++/gate_alpha_lalr.py
++/gate_alpha_v2.py
++/noesis_alpha_generated.py
++/test_distributed_generated.py
++/noesis_alpha.py
++/test_distributed.py
+diff --git a/cross_world_command.py b/cross_world_command.py
+deleted file mode 100644
+index fa79b4f4bfcee05b3270916bbec7d41998c8cea2..0000000000000000000000000000000000000000
+--- a/cross_world_command.py
++++ /dev/null
+@@ -1,225 +0,0 @@
+-"""
+-NOUS Generated Code — Command
+-Auto-generated from .nous source. Do not edit manually.
+-Runtime: Python 3.11+ asyncio
+-"""
+-from __future__ import annotations
+-
+-import asyncio
+-import logging
+-import time
+-from dataclasses import dataclass, field
+-from typing import Any, Optional
+-from enum import Enum
+-
+-try:
+-    from pydantic import BaseModel, Field
+-except ImportError:
+-    BaseModel = object  # fallback
+-    def Field(**kw): return kw.get('default')
+-
+-log = logging.getLogger('nous.runtime')
+-
+-try:
+-    from runtime import init_runtime, NousRuntime
+-except ImportError:
+-    init_runtime = None
+-    NousRuntime = None
+-
+-# ═══ World Laws ═══
+-
+-WORLD_NAME = "Command"
+-HEARTBEAT_SECONDS = 300
+-LAW_COSTCEILING = 0.1  # USD per cycle
+-
+-import os
+-WORLD_CONFIG = {
+-    "telegram_chat": os.environ.get("TELEGRAM_CHAT_ID", ""),
+-    "telegram_token": os.environ.get("TELEGRAM_BOT_TOKEN", ""),
+-}
+-
+-# ═══ Message Types ═══
+-
+-class Alert(BaseModel):
+-    level: str
+-    detail: str
+-    source: str
+-
+-class Response(BaseModel):
+-    action: str
+-    target: str
+-
+-Alert.model_rebuild()
+-Response.model_rebuild()
+-
+-# ═══ Channel Registry ═══
+-
+-class ChannelRegistry:
+-    def __init__(self) -> None:
+-        self._channels: dict[str, asyncio.Queue] = {}
+-
+-    def get(self, key: str) -> asyncio.Queue:
+-        if key not in self._channels:
+-            self._channels[key] = asyncio.Queue(maxsize=100)
+-        return self._channels[key]
+-
+-    async def send(self, key: str, message: Any) -> None:
+-        await self.get(key).put(message)
+-        log.debug(f'Channel {key}: message sent')
+-
+-    async def receive(self, key: str, timeout: float = 30.0) -> Any:
+-        try:
+-            return await asyncio.wait_for(self.get(key).get(), timeout=timeout)
+-        except asyncio.TimeoutError:
+-            raise TimeoutError(f'Channel {key}: receive timeout after {timeout}s')
+-
+-channels = None  # Set by run_world() from runtime
+-cross_bus = None  # Set by MultiWorldRunner
+-
+-# ═══ Soul Definitions ═══
+-
+-class Soul_Dispatcher:
+-    """Soul: Dispatcher"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Dispatcher"
+-        self.model = "deepseek-r1"
+-        self.tier = "Tier1"
+-        self.senses = ['send_telegram']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.handled = 0
+-        self._runtime = None
+-
+-    async def _sense_send_telegram(self, *args, **kwargs) -> Any:
+-        return await self._runtime.sense(self.name, "send_telegram", *args, **kwargs)
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Dispatcher"""
+-        if (alert.level == "critical"):
+-            await channels.send("Dispatcher_Response", Response(action="escalate", target=alert.source))
+-            self.handled += 1
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Dispatcher"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(3):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Dispatcher"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Logger:
+-    """Soul: Logger"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Logger"
+-        self.model = "deepseek-r1"
+-        self.tier = "Tier2"
+-        self.senses = ['write_log']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self._runtime = None
+-
+-    async def _sense_write_log(self, *args, **kwargs) -> Any:
+-        return await self._runtime.sense(self.name, "write_log", *args, **kwargs)
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Logger"""
+-        await self._sense_write_log(entry=resp.action)
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Logger"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(2):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Logger"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-# ═══ Nervous System ═══
+-
+-def build_topology() -> dict[str, list[str]]:
+-    """Build the execution DAG from nervous_system declaration."""
+-    graph: dict[str, list[str]] = {}
+-    graph.setdefault("Dispatcher", []).append("Logger")
+-    return graph
+-
+-# ═══ World Runner ═══
+-
+-async def run_world() -> None:
+-    """Boot and run world: Command"""
+-    log.info('Booting world: Command')
+-
+-    # Initialize runtime
+-    global channels
+-    runtime = init_runtime(
+-        world_name="Command",
+-        heartbeat_seconds=HEARTBEAT_SECONDS,
+-        budget_per_cycle=0.1,
+-    )
+-    channels = runtime.channels
+-
+-    # Spawn souls
+-    souls = {}
+-    souls["Dispatcher"] = Soul_Dispatcher()
+-    runtime.register_soul("Dispatcher", souls["Dispatcher"])
+-    souls["Logger"] = Soul_Logger()
+-    runtime.register_soul("Logger", souls["Logger"])
+-
+-    topology = build_topology()
+-    log.info(f'Nervous system: {topology}')
+-
+-    # Run via runtime
+-    await runtime.run()
+-
+-
+-if __name__ == "__main__":
+-    logging.basicConfig(
+-        level=logging.INFO,
+-        format='%(asctime)s | %(name)s | %(levelname)s | %(message)s',
+-        datefmt='%H:%M:%S',
+-    )
+-    asyncio.run(run_world())
+\ No newline at end of file
+diff --git a/cross_world_test.py b/cross_world_test.py
+deleted file mode 100644
+index 408298c68c75862c5cd07bd9a2f1115897c68d69..0000000000000000000000000000000000000000
+--- a/cross_world_test.py
++++ /dev/null
+@@ -1,159 +0,0 @@
+-"""
+-NOUS Generated Code — Radar
+-Auto-generated from .nous source. Do not edit manually.
+-Runtime: Python 3.11+ asyncio
+-"""
+-from __future__ import annotations
+-
+-import asyncio
+-import logging
+-import time
+-from dataclasses import dataclass, field
+-from typing import Any, Optional
+-from enum import Enum
+-
+-try:
+-    from pydantic import BaseModel, Field
+-except ImportError:
+-    BaseModel = object  # fallback
+-    def Field(**kw): return kw.get('default')
+-
+-log = logging.getLogger('nous.runtime')
+-
+-try:
+-    from runtime import init_runtime, NousRuntime
+-except ImportError:
+-    init_runtime = None
+-    NousRuntime = None
+-
+-# ═══ World Laws ═══
+-
+-WORLD_NAME = "Radar"
+-HEARTBEAT_SECONDS = 300
+-LAW_COSTCEILING = 0.1  # USD per cycle
+-
+-import os
+-WORLD_CONFIG = {
+-    "telegram_chat": os.environ.get("TELEGRAM_CHAT_ID", ""),
+-    "telegram_token": os.environ.get("TELEGRAM_BOT_TOKEN", ""),
+-}
+-
+-# ═══ Message Types ═══
+-
+-class Alert(BaseModel):
+-    level: str
+-    detail: str
+-    source: str
+-
+-Alert.model_rebuild()
+-
+-# ═══ Channel Registry ═══
+-
+-class ChannelRegistry:
+-    def __init__(self) -> None:
+-        self._channels: dict[str, asyncio.Queue] = {}
+-
+-    def get(self, key: str) -> asyncio.Queue:
+-        if key not in self._channels:
+-            self._channels[key] = asyncio.Queue(maxsize=100)
+-        return self._channels[key]
+-
+-    async def send(self, key: str, message: Any) -> None:
+-        await self.get(key).put(message)
+-        log.debug(f'Channel {key}: message sent')
+-
+-    async def receive(self, key: str, timeout: float = 30.0) -> Any:
+-        try:
+-            return await asyncio.wait_for(self.get(key).get(), timeout=timeout)
+-        except asyncio.TimeoutError:
+-            raise TimeoutError(f'Channel {key}: receive timeout after {timeout}s')
+-
+-channels = None  # Set by run_world() from runtime
+-cross_bus = None  # Set by MultiWorldRunner
+-
+-# ═══ Soul Definitions ═══
+-
+-class Soul_Watcher:
+-    """Soul: Watcher"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Watcher"
+-        self.model = "deepseek-r1"
+-        self.tier = "Tier1"
+-        self.senses = ['check_health']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.alert_count = 0
+-        self._runtime = None
+-
+-    async def _sense_check_health(self, *args, **kwargs) -> Any:
+-        return await self._runtime.sense(self.name, "check_health", *args, **kwargs)
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Watcher"""
+-        status = await self._sense_check_health()
+-        if status.is_critical:
+-            await cross_bus.publish("Command", "Alert", Alert(level="critical", detail=status.message, source=self.name))
+-            self.alert_count += 1
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Watcher"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(3):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Watcher"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-# ═══ World Runner ═══
+-
+-async def run_world() -> None:
+-    """Boot and run world: Radar"""
+-    log.info('Booting world: Radar')
+-
+-    # Initialize runtime
+-    global channels
+-    runtime = init_runtime(
+-        world_name="Radar",
+-        heartbeat_seconds=HEARTBEAT_SECONDS,
+-        budget_per_cycle=0.1,
+-    )
+-    channels = runtime.channels
+-
+-    # Spawn souls
+-    souls = {}
+-    souls["Watcher"] = Soul_Watcher()
+-    runtime.register_soul("Watcher", souls["Watcher"])
+-
+-    # Run via runtime
+-    await runtime.run()
+-
+-
+-if __name__ == "__main__":
+-    logging.basicConfig(
+-        level=logging.INFO,
+-        format='%(asctime)s | %(name)s | %(levelname)s | %(message)s',
+-        datefmt='%H:%M:%S',
+-    )
+-    asyncio.run(run_world())
+\ No newline at end of file
+diff --git a/fullstack_builders_generated.py b/fullstack_builders_generated.py
+index 5624982c296fe47d086561b88d0e467baecfd89e..890a32c6bbbe814a327bba544d8b09fc540ee76e 100644
+--- a/fullstack_builders_generated.py
++++ b/fullstack_builders_generated.py
+@@ -1,26 +1,16 @@
+-"""
+-NOUS Generated Code — FullStackBuilders
+-Auto-generated from .nous source. Do not edit manually.
+-Runtime: Python 3.11+ asyncio | Event-Driven Architecture
++"""Maintained Python example for FullStackBuilders.
++
++The original .nous file is missing. Keep the historical module name for callers.
+ """
+ from __future__ import annotations
+ 
+ import asyncio
+ import logging
+-import time
+ from typing import Any, Optional
+ 
+-try:
+-    from pydantic import BaseModel, Field
+-except ImportError:
+-    BaseModel = object
+-    def Field(**kw): return kw.get('default')
++from pydantic import BaseModel
+ 
+-from runtime import (
+-    NousRuntime, SoulRunner, SoulWakeStrategy,
+-    CircuitBreakerTripped, CostTracker, SenseCache,
+-    ChannelRegistry, SenseExecutor, DistributedRuntime,
+-)
++from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
+ 
+ log = logging.getLogger('nous.runtime')
+ 
+@@ -41,7 +31,7 @@ LISTENER_SOULS = ['SupabaseExpert']
+ # ═══ Message Types ═══
+ 
+ class SchemaRequest(BaseModel):
+-    tables: str
++    tables: str | list[str]
+     auth_flow: str
+     realtime_needed: bool
+     rls_requirements: str
+@@ -102,13 +92,13 @@ class Soul_LovableExpert:
+ 
+     async def instinct(self) -> None:
+         """Instinct cycle for LovableExpert"""
+-        context = await self._sense("memory_recall", _pos_0="lovable_patterns")
+-        plan = BuildPlan(architecture="SPA + Supabase", pages=[], components=[], supabase_tables=[], auth_type="email_password", source=self)
+-        await self._runtime.channels.send("LovableExpert_SchemaRequest", SchemaRequest(tables=plan.supabase_tables, auth_flow=plan.auth_type, realtime_needed=False, rls_requirements="user owns data", source=self))
++        await self._sense("memory_recall", _pos_0="lovable_patterns")
++        plan = BuildPlan(architecture="SPA + Supabase", pages=[], components=[], supabase_tables=[], auth_type="email_password", source=self.name)
++        await self._runtime.channels.send("LovableExpert_SchemaRequest", SchemaRequest(tables=plan.supabase_tables, auth_flow=plan.auth_type, realtime_needed=False, rls_requirements="user owns data", source=self.name))
+         schema = await self._runtime.channels.receive("SupabaseExpert_SchemaReady")
+         if not ((schema.rls_policies != "")):
+             return
+-        await self._runtime.channels.send("LovableExpert_PromptSequence", PromptSequence(step_number=1, prompt_text="Foundation: layout, routing, auth pages", mode="agent_mode", depends_on=null, source=self))
++        await self._runtime.channels.send("LovableExpert_PromptSequence", PromptSequence(step_number=1, prompt_text="Foundation: layout, routing, auth pages", mode="agent_mode", depends_on=None, source=self.name))
+         self.apps_designed += 1
+         await self._sense("memory_store", _pos_0="lovable_architecture", _pos_1=plan.architecture)
+ 
+@@ -171,40 +161,22 @@ class Soul_SupabaseExpert:
+     async def instinct(self) -> None:
+         """Instinct cycle for SupabaseExpert"""
+         request = await self._runtime.channels.receive("LovableExpert_SchemaRequest")
++        await self.deliver(request)
++
++    async def deliver(self, request: SchemaRequest) -> None:
+         schema_sql = "CREATE TABLE..."
+         rls = "CREATE POLICY..."
+         if not ((rls != "")):
+             return
+         types = "interface Profile { id: string; ... }"
+-        edge_fn = ("handle_new_user trigger" if (request.auth_flow != "none") else null)
+-        await self._runtime.channels.send("SupabaseExpert_SchemaReady", SchemaReady(sql=schema_sql, rls_policies=rls, typescript_types=types, edge_functions=edge_fn, integration_notes="Sync types in Lovable after migration", source=self))
++        edge_fn = ("handle_new_user trigger" if (request.auth_flow != "none") else None)
++        await self._runtime.channels.send("SupabaseExpert_SchemaReady", SchemaReady(sql=schema_sql, rls_policies=rls, typescript_types=types, edge_functions=edge_fn, integration_notes="Sync types in Lovable after migration", source=self.name))
+         self.schemas_designed += 1
+         self.rls_policies_written += 1
+         await self._sense("memory_store", _pos_0="supabase_schema", _pos_1=schema_sql)
+ 
+     async def heal(self, error: Exception) -> bool:
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(3):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        elif error_type == "api_error" or "api_error" in str(error).lower():
+-            await asyncio.sleep(HEARTBEAT_SECONDS * 1)
+-            for _retry in range(1):
+-                await asyncio.sleep(1)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        elif error_type == "budget_exceeded" or "budget_exceeded" in str(error).lower():
+-            log.info(f'{self.name}: hibernating until next cycle')
++        if type(error).__name__.lower() == "budget_exceeded" or "budget_exceeded" in str(error).lower():
+             await asyncio.sleep(HEARTBEAT_SECONDS)
+             return True
+         log.warning(f'{self.name}: unhandled error: {error}')
+@@ -237,6 +209,7 @@ def build_runtime() -> NousRuntime:
+         wake_strategy=SoulWakeStrategy.LISTENER,
+         instinct_fn=_soul_supabaseexpert.instinct,
+         heal_fn=_soul_supabaseexpert.heal,
++        delivery_fn=_soul_supabaseexpert.deliver,
+         listen_channel="LovableExpert_SchemaRequest",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
+diff --git a/gate_alpha.py b/gate_alpha.py
+deleted file mode 100644
+index efdf347040acd39faa2f498bae16315350fadf23..0000000000000000000000000000000000000000
+--- a/gate_alpha.py
++++ /dev/null
+@@ -1,439 +0,0 @@
+-"""
+-NOUS Generated Code — GateAlpha
+-Auto-generated from .nous source. Do not edit manually.
+-Runtime: Python 3.11+ asyncio
+-"""
+-from __future__ import annotations
+-import warnings
+-warnings.filterwarnings('ignore', message='urllib3.*chardet.*')
+-
+-import asyncio
+-import logging
+-import time
+-from dataclasses import dataclass, field
+-from typing import Any, Optional
+-from enum import Enum
+-
+-try:
+-    from pydantic import BaseModel, Field
+-except ImportError:
+-    BaseModel = object  # fallback
+-    def Field(**kw): return kw.get('default')
+-
+-log = logging.getLogger('nous.runtime')
+-
+-try:
+-    from runtime import init_runtime, NousRuntime
+-except ImportError:
+-    init_runtime = None
+-    NousRuntime = None
+-
+-# ═══ World Laws ═══
+-
+-WORLD_NAME = "GateAlpha"
+-HEARTBEAT_SECONDS = 300
+-LAW_COSTCEILING = 0.1  # USD per cycle
+-LAW_MAXLATENCY = 30  # s
+-LAW_NOLIVETRADING = True
+-LAW_REQUIREAPPROVAL = True
+-
+-import os
+-WORLD_CONFIG = {
+-    "telegram_chat": os.environ.get("TELEGRAM_CHAT_ID", ""),
+-    "telegram_token": os.environ.get("TELEGRAM_BOT_TOKEN", ""),
+-}
+-
+-# ═══ Constitutional Guards ═══
+-
+-class ConstitutionalGuard:
+-    def __init__(self) -> None:
+-        self.daily_pnl: float = 0.0
+-        self.daily_trades: int = 0
+-        self.trade_log: list[dict] = []
+-        self._halted: bool = False
+-
+-    def check_trade(self, soul_name: str, action: str, size: float, pair: str = '') -> bool:
+-        if self._halted:
+-            log.warning("[GUARD] Trading halted — daily loss circuit breaker active")
+-            return False
+-        if LAW_NOLIVETRADING:
+-            log.info("[GUARD] Paper trade mode — NoLiveTrading = true")
+-        if size > LAW_MAXPOSITIONSIZE:
+-            log.warning("[GUARD] Position size $%.2f exceeds MaxPositionSize $%.2f", size, LAW_MAXPOSITIONSIZE)
+-            return False
+-        if self.daily_pnl < -LAW_MAXDAILYLOSS:
+-            log.warning("[GUARD] Daily loss $%.2f exceeds MaxDailyLoss $%.2f — HALTING", abs(self.daily_pnl), LAW_MAXDAILYLOSS)
+-            self._halted = True
+-            return False
+-        entry = {
+-            "soul": soul_name, "action": action, "size": size,
+-            "pair": pair, "daily_pnl": self.daily_pnl,
+-            "timestamp": __import__("time").time(),
+-        }
+-        self.trade_log.append(entry)
+-        self.daily_trades += 1
+-        log.info("[AUDIT] Trade #%d: %s %s size=%.4f pair=%s pnl=%.2f", self.daily_trades, soul_name, action, size, pair, self.daily_pnl)
+-        return True
+-
+-    def record_pnl(self, amount: float) -> None:
+-        self.daily_pnl += amount
+-        if self.daily_pnl < -LAW_MAXDAILYLOSS:
+-            log.warning("[GUARD] Circuit breaker triggered — daily loss $%.2f", abs(self.daily_pnl))
+-            self._halted = True
+-
+-    def reset_daily(self) -> None:
+-        self.daily_pnl = 0.0
+-        self.daily_trades = 0
+-        self._halted = False
+-        log.info("[GUARD] Daily counters reset")
+-
+-GUARD = ConstitutionalGuard()
+-
+-# ═══ Message Types ═══
+-
+-class Signal(BaseModel):
+-    pair: str
+-    score: float
+-    rsi: Optional[float]
+-    source: str
+-
+-class Decision(BaseModel):
+-    action: str
+-    size: float
+-    risk: float
+-    sl_pct: float
+-    tp_pct: float
+-
+-Signal.model_rebuild()
+-Decision.model_rebuild()
+-
+-# ═══ Channel Registry ═══
+-
+-class ChannelRegistry:
+-    def __init__(self) -> None:
+-        self._channels: dict[str, asyncio.Queue] = {}
+-
+-    def get(self, key: str) -> asyncio.Queue:
+-        if key not in self._channels:
+-            self._channels[key] = asyncio.Queue(maxsize=100)
+-        return self._channels[key]
+-
+-    async def send(self, key: str, message: Any) -> None:
+-        await self.get(key).put(message)
+-        log.debug(f'Channel {key}: message sent')
+-
+-    async def receive(self, key: str, timeout: float = 30.0) -> Any:
+-        try:
+-            return await asyncio.wait_for(self.get(key).get(), timeout=timeout)
+-        except asyncio.TimeoutError:
+-            raise TimeoutError(f'Channel {key}: receive timeout after {timeout}s')
+-
+-channels = None  # Set by run_world() from runtime
+-cross_bus = None  # Set by MultiWorldRunner
+-trade_guard = None  # Set by run_world() if trading laws exist
+-
+-# ═══ Soul Definitions ═══
+-
+-class Soul_Scout:
+-    """Soul: Scout"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Scout"
+-        self.model = "deepseek-r1"
+-        self.tier = "Tier1"
+-        self.senses = ['gate_alpha_scan', 'fetch_rsi', 'ddgs_search']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.signals = []
+-        self.rejected = []
+-        self.scan_count = 0
+-        self.dna_volume_threshold = 50000
+-        self.dna_rsi_ceiling = 70
+-        self.dna_temperature = 0.3
+-        self._runtime = None
+-
+-    async def _sense_gate_alpha_scan(self, *args, **kwargs) -> Any:
+-        return await self._runtime.sense(self.name, "gate_alpha_scan", *args, **kwargs)
+-
+-    async def _sense_fetch_rsi(self, *args, **kwargs) -> Any:
+-        return await self._runtime.sense(self.name, "fetch_rsi", *args, **kwargs)
+-
+-    async def _sense_ddgs_search(self, *args, **kwargs) -> Any:
+-        return await self._runtime.sense(self.name, "ddgs_search", *args, **kwargs)
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Scout"""
+-        tokens = await self._sense_gate_alpha_scan()
+-        filtered = tokens.filter("volume_24h", ">", 50000)
+-        for token in filtered:
+-            rsi = await self._sense_fetch_rsi(token.pair)
+-            if not ((rsi < 70)):
+-                return  # guard failed
+-            await channels.send("Scout_Signal", Signal(pair=token.pair, score=token.composite_score, rsi=rsi, source=self.name))
+-        self.scan_count += 1
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Scout"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(2):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        elif error_type == "api_error" or "api_error" in str(error).lower():
+-            await asyncio.sleep(HEARTBEAT_SECONDS * 1)
+-            return True
+-        elif error_type == "hallucination" or "hallucination" in str(error).lower():
+-            self.dna_temperature = max(0, self.dna_temperature - 0.1)
+-            log.info(f'{self.name}: lowered temperature to {self.dna_temperature}')
+-            for _retry in range(1):
+-                await asyncio.sleep(1)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Scout"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Quant:
+-    """Soul: Quant"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Quant"
+-        self.model = "claude-haiku"
+-        self.tier = "Tier0A"
+-        self.senses = ['calculate_kelly', 'backtest_pair']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.risk_score = 0.0
+-        self._runtime = None
+-
+-    async def _sense_calculate_kelly(self, *args, **kwargs) -> Any:
+-        return await self._runtime.sense(self.name, "calculate_kelly", *args, **kwargs)
+-
+-    async def _sense_backtest_pair(self, *args, **kwargs) -> Any:
+-        return await self._runtime.sense(self.name, "backtest_pair", *args, **kwargs)
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Quant"""
+-        kelly = await self._sense_calculate_kelly(signal)
+-        risk = 1.0
+-        await channels.send("Quant_Decision", Decision(action=("BUY" if (kelly.edge > 0.15) else "HOLD"), size=(kelly.fraction * 0.5), risk=risk, sl_pct=8.0, tp_pct=25.0))
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Quant"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(3):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Quant"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Hunter:
+-    """Soul: Hunter"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Hunter"
+-        self.model = "deepseek-r1"
+-        self.tier = "Tier1"
+-        self.senses = ['execute_paper_trade', 'check_balance']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.last_trade = ""
+-        self._runtime = None
+-
+-    async def _sense_execute_paper_trade(self, *args, **kwargs) -> Any:
+-        return await self._runtime.sense(self.name, "execute_paper_trade", *args, **kwargs)
+-
+-    async def _sense_check_balance(self, *args, **kwargs) -> Any:
+-        return await self._runtime.sense(self.name, "check_balance", *args, **kwargs)
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Hunter"""
+-        if not ((decision.action == "BUY")):
+-            return  # guard failed
+-        await self._sense_execute_paper_trade(decision)
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Hunter"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(2):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        elif error_type == "budget_exceeded" or "budget_exceeded" in str(error).lower():
+-            log.info(f'{self.name}: hibernating until next cycle')
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Hunter"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Monitor:
+-    """Soul: Monitor"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Monitor"
+-        self.model = "gemini-flash"
+-        self.tier = "Tier2"
+-        self.senses = ['check_positions', 'send_telegram']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.alert_count = 0
+-        self._runtime = None
+-
+-    async def _sense_check_positions(self, *args, **kwargs) -> Any:
+-        return await self._runtime.sense(self.name, "check_positions", *args, **kwargs)
+-
+-    async def _sense_send_telegram(self, *args, **kwargs) -> Any:
+-        return await self._runtime.sense(self.name, "send_telegram", *args, **kwargs)
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Monitor"""
+-        await self._sense_send_telegram(chat=WORLD_CONFIG.get("telegram_chat", ""), text="scout signal received")
+-        self.alert_count += 1
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Monitor"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(1):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Monitor"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-# ═══ Nervous System ═══
+-
+-def build_topology() -> dict[str, list[str]]:
+-    """Build the execution DAG from nervous_system declaration."""
+-    graph: dict[str, list[str]] = {}
+-    graph.setdefault("Scout", []).append("Quant")
+-    graph.setdefault("Quant", []).append("Hunter")
+-    graph.setdefault("Scout", []).append("Monitor")
+-    return graph
+-
+-# ═══ World Runner ═══
+-
+-async def run_world() -> None:
+-    """Boot and run world: GateAlpha"""
+-    log.info('Booting world: GateAlpha')
+-
+-    # Initialize runtime
+-    global channels
+-    runtime = init_runtime(
+-        world_name="GateAlpha",
+-        heartbeat_seconds=HEARTBEAT_SECONDS,
+-        budget_per_cycle=0.1,
+-    )
+-    channels = runtime.channels
+-    # Initialize trade guard
+-    global trade_guard
+-    from trading import TradeGuard
+-    trade_guard = TradeGuard(world_name="GateAlpha", require_approval=True, no_live_trading=True, max_position=500.0, max_daily_loss=100.0, approval_timeout=120.0)
+-    await trade_guard.start()
+-    souls = {}
+-    souls["Scout"] = Soul_Scout()
+-    runtime.register_soul("Scout", souls["Scout"])
+-    souls["Quant"] = Soul_Quant()
+-    runtime.register_soul("Quant", souls["Quant"])
+-    souls["Hunter"] = Soul_Hunter()
+-    runtime.register_soul("Hunter", souls["Hunter"])
+-    souls["Monitor"] = Soul_Monitor()
+-    runtime.register_soul("Monitor", souls["Monitor"])
+-
+-    topology = build_topology()
+-    log.info(f'Nervous system: {topology}')
+-
+-    # Run via runtime
+-    await runtime.run()
+-
+-
+-if __name__ == "__main__":
+-    logging.basicConfig(
+-        level=logging.INFO,
+-        format='%(asctime)s | %(name)s | %(levelname)s | %(message)s',
+-        datefmt='%H:%M:%S',
+-    )
+-    asyncio.run(run_world())
+\ No newline at end of file
+diff --git a/gate_alpha_generated.py b/gate_alpha_generated.py
+deleted file mode 100644
+index 1af79e68ba1af859a8d0bf4f2a176c65742391ff..0000000000000000000000000000000000000000
+--- a/gate_alpha_generated.py
++++ /dev/null
+@@ -1,334 +0,0 @@
+-"""
+-NOUS Generated Code — GateAlpha
+-Auto-generated from .nous source. Do not edit manually.
+-Runtime: Python 3.11+ asyncio
+-"""
+-from __future__ import annotations
+-
+-import asyncio
+-import logging
+-import time
+-from dataclasses import dataclass, field
+-from typing import Any, Optional
+-from enum import Enum
+-
+-try:
+-    from pydantic import BaseModel, Field
+-except ImportError:
+-    BaseModel = object  # fallback
+-    def Field(**kw): return kw.get('default')
+-
+-log = logging.getLogger('nous.runtime')
+-
+-# ═══ World Laws ═══
+-
+-WORLD_NAME = "GateAlpha"
+-HEARTBEAT_SECONDS = 300
+-LAW_COSTCEILING = 0.1  # USD per cycle
+-LAW_MAXLATENCY = 30  # s
+-LAW_NOLIVETRADING = True
+-
+-# ═══ Message Types ═══
+-
+-class Signal(BaseModel):
+-    pair: str
+-    score: float
+-    rsi: Optional[float]
+-    source: str
+-
+-class Decision(BaseModel):
+-    action: str
+-    size: float
+-    risk: float
+-    sl_pct: float
+-    tp_pct: float
+-
+-# ═══ Channel Registry ═══
+-
+-class ChannelRegistry:
+-    def __init__(self) -> None:
+-        self._channels: dict[str, asyncio.Queue] = {}
+-
+-    def get(self, key: str) -> asyncio.Queue:
+-        if key not in self._channels:
+-            self._channels[key] = asyncio.Queue(maxsize=100)
+-        return self._channels[key]
+-
+-    async def send(self, key: str, message: Any) -> None:
+-        await self.get(key).put(message)
+-        log.debug(f'Channel {key}: message sent')
+-
+-    async def receive(self, key: str, timeout: float = 30.0) -> Any:
+-        try:
+-            return await asyncio.wait_for(self.get(key).get(), timeout=timeout)
+-        except asyncio.TimeoutError:
+-            raise TimeoutError(f'Channel {key}: receive timeout after {timeout}s')
+-
+-channels = ChannelRegistry()
+-
+-# ═══ Soul Definitions ═══
+-
+-class Soul_Scout:
+-    """Soul: Scout"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Scout"
+-        self.model = "deepseek-r1"
+-        self.tier = "Tier1"
+-        self.senses = ['gate_alpha_scan', 'fetch_rsi', 'ddgs_search']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.signals = []
+-        self.rejected = []
+-        self.scan_count = 0
+-        self.dna_volume_threshold = 50000
+-        self.dna_rsi_ceiling = 70
+-        self.dna_temperature = 0.3
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Scout"""
+-        await self._sense_tokens()
+-        filtered = tokens.where((volume_24h > 50000))
+-        for token in filtered:
+-            await self._sense_rsi()
+-            Signal(pair=token.pair, score=token.composite_score, rsi=rsi, source=self)
+-        self.scan_count += 1
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Scout"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(2):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        elif error_type == "api_error" or "api_error" in str(error).lower():
+-            await asyncio.sleep(HEARTBEAT_SECONDS * 1)
+-            return True
+-        elif error_type == "hallucination" or "hallucination" in str(error).lower():
+-            self.dna_temperature = max(0, self.dna_temperature - 0.1)
+-            log.info(f'{self.name}: lowered temperature to {self.dna_temperature}')
+-            for _retry in range(1):
+-                await asyncio.sleep(1)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Scout"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Quant:
+-    """Soul: Quant"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Quant"
+-        self.model = "claude-haiku"
+-        self.tier = "Tier0A"
+-        self.senses = ['calculate_kelly', 'backtest_pair']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.risk_score = 0.0
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Quant"""
+-        signal = await channels.receive("Scout_Signal")
+-        kelly = sense
+-        calculate_kelly(signal)
+-        risk = (1.0 - kelly.edge)
+-        Decision(action=(BUY if (kelly.edge > 0.15) else HOLD), size=(kelly.fraction * 0.5), risk=risk, sl_pct=8.0, tp_pct=25.0)
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Quant"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(3):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Quant"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Hunter:
+-    """Soul: Hunter"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Hunter"
+-        self.model = "deepseek-r1"
+-        self.tier = "Tier1"
+-        self.senses = ['execute_paper_trade', 'check_balance']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.last_trade = ""
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Hunter"""
+-        decision = await channels.receive("Quant_Decision")
+-        execute_paper_trade(decision)
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Hunter"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(2):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        elif error_type == "budget_exceeded" or "budget_exceeded" in str(error).lower():
+-            log.info(f'{self.name}: hibernating until next cycle')
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Hunter"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Monitor:
+-    """Soul: Monitor"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Monitor"
+-        self.model = "gemini-flash"
+-        self.tier = "Tier2"
+-        self.senses = ['check_positions', 'send_telegram']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.alert_count = 0
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Monitor"""
+-        signal = await channels.receive("Scout_Signal")
+-        send_telegram(chat=world.config.telegram_chat, text="scout signal received")
+-        self.alert_count += 1
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Monitor"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(1):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Monitor"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-# ═══ Nervous System ═══
+-
+-def build_topology() -> dict[str, list[str]]:
+-    """Build the execution DAG from nervous_system declaration."""
+-    graph: dict[str, list[str]] = {}
+-    graph.setdefault("Scout", []).append("Quant")
+-    graph.setdefault("Quant", []).append("Hunter")
+-    graph.setdefault("Scout", []).append("Monitor")
+-    return graph
+-
+-# ═══ World Runner ═══
+-
+-async def run_world() -> None:
+-    """Boot and run world: GateAlpha"""
+-    log.info(f'Booting world: GateAlpha')
+-
+-    # Spawn souls
+-    souls = {}
+-    souls["Scout"] = Soul_Scout()
+-    log.info(f'Spawned soul: Scout')
+-    souls["Quant"] = Soul_Quant()
+-    log.info(f'Spawned soul: Quant')
+-    souls["Hunter"] = Soul_Hunter()
+-    log.info(f'Spawned soul: Hunter')
+-    souls["Monitor"] = Soul_Monitor()
+-    log.info(f'Spawned soul: Monitor')
+-
+-    topology = build_topology()
+-    log.info(f'Nervous system: {topology}')
+-
+-    # Run all souls concurrently
+-    async with asyncio.TaskGroup() as tg:
+-        tg.create_task(souls["Scout"].run())
+-        tg.create_task(souls["Quant"].run())
+-        tg.create_task(souls["Hunter"].run())
+-        tg.create_task(souls["Monitor"].run())
+-
+-
+-if __name__ == "__main__":
+-    logging.basicConfig(
+-        level=logging.INFO,
+-        format='%(asctime)s | %(name)s | %(levelname)s | %(message)s',
+-        datefmt='%H:%M:%S',
+-    )
+-    asyncio.run(run_world())
+\ No newline at end of file
+diff --git a/gate_alpha_lalr.py b/gate_alpha_lalr.py
+deleted file mode 100644
+index e5480eb6038b881744a55e8e7330b06454341763..0000000000000000000000000000000000000000
+--- a/gate_alpha_lalr.py
++++ /dev/null
+@@ -1,337 +0,0 @@
+-"""
+-NOUS Generated Code — GateAlpha
+-Auto-generated from .nous source. Do not edit manually.
+-Runtime: Python 3.11+ asyncio
+-"""
+-from __future__ import annotations
+-
+-import asyncio
+-import logging
+-import time
+-from dataclasses import dataclass, field
+-from typing import Any, Optional
+-from enum import Enum
+-
+-try:
+-    from pydantic import BaseModel, Field
+-except ImportError:
+-    BaseModel = object  # fallback
+-    def Field(**kw): return kw.get('default')
+-
+-log = logging.getLogger('nous.runtime')
+-
+-# ═══ World Laws ═══
+-
+-WORLD_NAME = "GateAlpha"
+-HEARTBEAT_SECONDS = 300
+-LAW_COSTCEILING = 0.1  # USD per cycle
+-LAW_MAXLATENCY = 30  # s
+-LAW_NOLIVETRADING = True
+-
+-# ═══ Message Types ═══
+-
+-class Signal(BaseModel):
+-    pair: str
+-    score: float
+-    rsi: Optional[float]
+-    source: str
+-
+-class Decision(BaseModel):
+-    action: str
+-    size: float
+-    risk: float
+-    sl_pct: float
+-    tp_pct: float
+-
+-# ═══ Channel Registry ═══
+-
+-class ChannelRegistry:
+-    def __init__(self) -> None:
+-        self._channels: dict[str, asyncio.Queue] = {}
+-
+-    def get(self, key: str) -> asyncio.Queue:
+-        if key not in self._channels:
+-            self._channels[key] = asyncio.Queue(maxsize=100)
+-        return self._channels[key]
+-
+-    async def send(self, key: str, message: Any) -> None:
+-        await self.get(key).put(message)
+-        log.debug(f'Channel {key}: message sent')
+-
+-    async def receive(self, key: str, timeout: float = 30.0) -> Any:
+-        try:
+-            return await asyncio.wait_for(self.get(key).get(), timeout=timeout)
+-        except asyncio.TimeoutError:
+-            raise TimeoutError(f'Channel {key}: receive timeout after {timeout}s')
+-
+-channels = ChannelRegistry()
+-
+-# ═══ Soul Definitions ═══
+-
+-class Soul_Scout:
+-    """Soul: Scout"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Scout"
+-        self.model = "deepseek-r1"
+-        self.tier = "Tier1"
+-        self.senses = ['gate_alpha_scan', 'fetch_rsi', 'ddgs_search']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.signals = []
+-        self.rejected = []
+-        self.scan_count = 0
+-        self.dna_volume_threshold = 50000
+-        self.dna_rsi_ceiling = 70
+-        self.dna_temperature = 0.3
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Scout"""
+-        tokens = await self._sense_gate_alpha_scan()
+-        filtered = tokens.where((volume_24h > 50000))
+-        for token in filtered:
+-            rsi = await self._sense_fetch_rsi(token.pair)
+-            if not ((rsi < 70)):
+-                return  # guard failed
+-            await channels.send("Scout_Signal", Signal(pair=token.pair, score=token.composite_score, rsi=rsi, source=self))
+-        self.scan_count += 1
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Scout"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(2):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        elif error_type == "api_error" or "api_error" in str(error).lower():
+-            await asyncio.sleep(HEARTBEAT_SECONDS * 1)
+-            return True
+-        elif error_type == "hallucination" or "hallucination" in str(error).lower():
+-            self.dna_temperature = max(0, self.dna_temperature - 0.1)
+-            log.info(f'{self.name}: lowered temperature to {self.dna_temperature}')
+-            for _retry in range(1):
+-                await asyncio.sleep(1)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Scout"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Quant:
+-    """Soul: Quant"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Quant"
+-        self.model = "claude-haiku"
+-        self.tier = "Tier0A"
+-        self.senses = ['calculate_kelly', 'backtest_pair']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.risk_score = 0.0
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Quant"""
+-        signal = await channels.receive("Scout_Signal")
+-        kelly = await self._sense_calculate_kelly(signal)
+-        risk = 1.0
+-        await channels.send("Quant_Decision", Decision(action=("BUY" if (kelly.edge > 0.15) else "HOLD"), size=(kelly.fraction * 0.5), risk=risk, sl_pct=8.0, tp_pct=25.0))
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Quant"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(3):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Quant"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Hunter:
+-    """Soul: Hunter"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Hunter"
+-        self.model = "deepseek-r1"
+-        self.tier = "Tier1"
+-        self.senses = ['execute_paper_trade', 'check_balance']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.last_trade = ""
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Hunter"""
+-        decision = await channels.receive("Quant_Decision")
+-        if not ((decision.action == "BUY")):
+-            return  # guard failed
+-        await self._sense_execute_paper_trade(decision)
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Hunter"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(2):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        elif error_type == "budget_exceeded" or "budget_exceeded" in str(error).lower():
+-            log.info(f'{self.name}: hibernating until next cycle')
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Hunter"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Monitor:
+-    """Soul: Monitor"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Monitor"
+-        self.model = "gemini-flash"
+-        self.tier = "Tier2"
+-        self.senses = ['check_positions', 'send_telegram']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.alert_count = 0
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Monitor"""
+-        signal = await channels.receive("Scout_Signal")
+-        await self._sense_send_telegram(chat=world_config.config.telegram_chat, text="scout signal received")
+-        self.alert_count += 1
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Monitor"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(1):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Monitor"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-# ═══ Nervous System ═══
+-
+-def build_topology() -> dict[str, list[str]]:
+-    """Build the execution DAG from nervous_system declaration."""
+-    graph: dict[str, list[str]] = {}
+-    graph.setdefault("Scout", []).append("Quant")
+-    graph.setdefault("Quant", []).append("Hunter")
+-    graph.setdefault("Scout", []).append("Monitor")
+-    return graph
+-
+-# ═══ World Runner ═══
+-
+-async def run_world() -> None:
+-    """Boot and run world: GateAlpha"""
+-    log.info(f'Booting world: GateAlpha')
+-
+-    # Spawn souls
+-    souls = {}
+-    souls["Scout"] = Soul_Scout()
+-    log.info(f'Spawned soul: Scout')
+-    souls["Quant"] = Soul_Quant()
+-    log.info(f'Spawned soul: Quant')
+-    souls["Hunter"] = Soul_Hunter()
+-    log.info(f'Spawned soul: Hunter')
+-    souls["Monitor"] = Soul_Monitor()
+-    log.info(f'Spawned soul: Monitor')
+-
+-    topology = build_topology()
+-    log.info(f'Nervous system: {topology}')
+-
+-    # Run all souls concurrently
+-    async with asyncio.TaskGroup() as tg:
+-        tg.create_task(souls["Scout"].run())
+-        tg.create_task(souls["Quant"].run())
+-        tg.create_task(souls["Hunter"].run())
+-        tg.create_task(souls["Monitor"].run())
+-
+-
+-if __name__ == "__main__":
+-    logging.basicConfig(
+-        level=logging.INFO,
+-        format='%(asctime)s | %(name)s | %(levelname)s | %(message)s',
+-        datefmt='%H:%M:%S',
+-    )
+-    asyncio.run(run_world())
+\ No newline at end of file
+diff --git a/gate_alpha_v2.py b/gate_alpha_v2.py
+deleted file mode 100644
+index 5605f245da739aa883a4e78b6b1cbcbc37d25f4f..0000000000000000000000000000000000000000
+--- a/gate_alpha_v2.py
++++ /dev/null
+@@ -1,333 +0,0 @@
+-"""
+-NOUS Generated Code — GateAlpha
+-Auto-generated from .nous source. Do not edit manually.
+-Runtime: Python 3.11+ asyncio + NOUS Runtime
+-"""
+-from __future__ import annotations
+-
+-import asyncio
+-import logging
+-import time
+-from typing import Any, Optional
+-
+-from pydantic import BaseModel, Field
+-from runtime import NousRuntime, ToolResult, BudgetExceededError, init_runtime
+-
+-log = logging.getLogger('nous.runtime')
+-
+-# ═══ World Laws ═══
+-
+-WORLD_NAME = "GateAlpha"
+-HEARTBEAT_SECONDS = 300
+-LAW_COSTCEILING = 0.1
+-LAW_MAXLATENCY = 30
+-LAW_NOLIVETRADING = True
+-BUDGET_PER_CYCLE = 0.1
+-
+-# ═══ Message Types ═══
+-
+-class Signal(BaseModel):
+-    pair: str
+-    score: float
+-    rsi: Optional[float]
+-    source: str
+-
+-class Decision(BaseModel):
+-    action: str
+-    size: float
+-    risk: float
+-    sl_pct: float
+-    tp_pct: float
+-
+-# ═══ Runtime + Channels ═══
+-
+-runtime: NousRuntime = None  # type: ignore[assignment]
+-
+-# ═══ Soul Definitions ═══
+-
+-class Soul_Scout:
+-    """Soul: Scout"""
+-
+-    def __init__(self, rt: NousRuntime) -> None:
+-        self.name = "Scout"
+-        self._runtime = rt
+-        self.model = "deepseek-r1"
+-        self.tier = "Tier1"
+-        self.senses = ['gate_alpha_scan', 'fetch_rsi', 'ddgs_search']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.signals = []
+-        self.rejected = []
+-        self.scan_count = 0
+-        self.dna_volume_threshold = 50000
+-        self.dna_rsi_ceiling = 70
+-        self.dna_temperature = 0.3
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Scout"""
+-        tokens = await self._runtime.sense(self.name, "gate_alpha_scan")
+-        filtered = tokens.where((volume_24h > 50000))
+-        for token in filtered:
+-            rsi = await self._runtime.sense(self.name, "fetch_rsi", token.pair)
+-            if not ((rsi < 70)):
+-                return
+-            await self._runtime.channels.send("Scout_Signal", Signal(pair=token.pair, score=token.composite_score, rsi=rsi, source=self.name))
+-        self.scan_count += 1
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Scout"""
+-        etype = type(error).__name__.lower()
+-        if etype == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(2):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        elif etype == "api_error" or "api_error" in str(error).lower():
+-            await asyncio.sleep(HEARTBEAT_SECONDS * 1)
+-            return True
+-        elif etype == "hallucination" or "hallucination" in str(error).lower():
+-            self.dna_temperature = max(0, self.dna_temperature - 0.1)
+-            log.info(f'{self.name}: lowered temperature to {self.dna_temperature}')
+-            for _retry in range(1):
+-                await asyncio.sleep(1)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Scout"""
+-        log.info(f'{self.name}: soul alive')
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except BudgetExceededError as e:
+-                log.warning(f'{self.name}: {e}')
+-                await asyncio.sleep(HEARTBEAT_SECONDS)
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Quant:
+-    """Soul: Quant"""
+-
+-    def __init__(self, rt: NousRuntime) -> None:
+-        self.name = "Quant"
+-        self._runtime = rt
+-        self.model = "claude-haiku"
+-        self.tier = "Tier0A"
+-        self.senses = ['calculate_kelly', 'backtest_pair']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.risk_score = 0.0
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Quant"""
+-        signal = await self._runtime.channels.receive("Scout_Signal")
+-        kelly = await self._runtime.sense(self.name, "calculate_kelly", signal)
+-        risk = (1.0 - kelly.edge)
+-        await self._runtime.channels.send("Quant_Decision", Decision(action=("BUY" if (kelly.edge > 0.15) else "HOLD"), size=(kelly.fraction * 0.5), risk=risk, sl_pct=8.0, tp_pct=25.0))
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Quant"""
+-        etype = type(error).__name__.lower()
+-        if etype == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(3):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Quant"""
+-        log.info(f'{self.name}: soul alive')
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except BudgetExceededError as e:
+-                log.warning(f'{self.name}: {e}')
+-                await asyncio.sleep(HEARTBEAT_SECONDS)
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Hunter:
+-    """Soul: Hunter"""
+-
+-    def __init__(self, rt: NousRuntime) -> None:
+-        self.name = "Hunter"
+-        self._runtime = rt
+-        self.model = "deepseek-r1"
+-        self.tier = "Tier1"
+-        self.senses = ['execute_paper_trade', 'check_balance']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.last_trade = ""
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Hunter"""
+-        decision = await self._runtime.channels.receive("Quant_Decision")
+-        if not ((decision.action == "BUY")):
+-            return
+-        await self._runtime.sense(self.name, "execute_paper_trade", decision)
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Hunter"""
+-        etype = type(error).__name__.lower()
+-        if etype == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(2):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        elif etype == "budget_exceeded" or "budget_exceeded" in str(error).lower():
+-            log.info(f'{self.name}: hibernating until next cycle')
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Hunter"""
+-        log.info(f'{self.name}: soul alive')
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except BudgetExceededError as e:
+-                log.warning(f'{self.name}: {e}')
+-                await asyncio.sleep(HEARTBEAT_SECONDS)
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Monitor:
+-    """Soul: Monitor"""
+-
+-    def __init__(self, rt: NousRuntime) -> None:
+-        self.name = "Monitor"
+-        self._runtime = rt
+-        self.model = "gemini-flash"
+-        self.tier = "Tier2"
+-        self.senses = ['check_positions', 'send_telegram']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.alert_count = 0
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Monitor"""
+-        signal = await self._runtime.channels.receive("Scout_Signal")
+-        await self._runtime.sense(self.name, "send_telegram", chat=runtime.laws.get("config.telegram_chat", ""), text="scout signal received")
+-        self.alert_count += 1
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Monitor"""
+-        etype = type(error).__name__.lower()
+-        if etype == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(1):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Monitor"""
+-        log.info(f'{self.name}: soul alive')
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except BudgetExceededError as e:
+-                log.warning(f'{self.name}: {e}')
+-                await asyncio.sleep(HEARTBEAT_SECONDS)
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-# ═══ Nervous System ═══
+-
+-def build_topology() -> dict[str, list[str]]:
+-    """Build the execution DAG."""
+-    graph: dict[str, list[str]] = {}
+-    graph.setdefault("Scout", []).append("Quant")
+-    graph.setdefault("Quant", []).append("Hunter")
+-    graph.setdefault("Scout", []).append("Monitor")
+-    return graph
+-
+-# ═══ World Runner ═══
+-
+-async def run_world() -> None:
+-    """Boot and run world: GateAlpha"""
+-    global runtime
+-    runtime = init_runtime(
+-        world_name="GateAlpha",
+-        heartbeat_seconds=HEARTBEAT_SECONDS,
+-        budget_per_cycle=BUDGET_PER_CYCLE,
+-    )
+-
+-    runtime.register_soul("Scout", Soul_Scout(runtime))
+-    runtime.register_soul("Quant", Soul_Quant(runtime))
+-    runtime.register_soul("Hunter", Soul_Hunter(runtime))
+-    runtime.register_soul("Monitor", Soul_Monitor(runtime))
+-
+-    topology = build_topology()
+-    log.info(f'Nervous system: {topology}')
+-
+-    perception_rules = [
+-        {"trigger": {'kind': 'named', 'name': 'telegram', 'args': ['/scan']}, "action": {'kind': 'wake', 'target': 'Scout'}},
+-        {"trigger": {'kind': 'named', 'name': 'cron', 'args': ['*/5 * * * *']}, "action": {'kind': 'wake_all', 'target': None}},
+-        {"trigger": {'kind': 'simple', 'name': 'system_error', 'args': []}, "action": {'kind': 'alert', 'target': 'Telegram'}},
+-    ]
+-    await runtime.run(perception_rules)
+-
+-
+-if __name__ == "__main__":
+-    logging.basicConfig(
+-        level=logging.INFO,
+-        format='%(asctime)s | %(name)s | %(levelname)s | %(message)s',
+-        datefmt='%H:%M:%S',
+-    )
+-    asyncio.run(run_world())
+\ No newline at end of file
+diff --git a/noesis_alpha_generated.py b/noesis_alpha_generated.py
+deleted file mode 100644
+index 91fffd3293bb3761cb89e5ad242a21bd6afe85d1..0000000000000000000000000000000000000000
+--- a/noesis_alpha_generated.py
++++ /dev/null
+@@ -1,347 +0,0 @@
+-"""
+-NOUS Generated Code — NoesisAlpha
+-Auto-generated from .nous source. Do not edit manually.
+-Runtime: Python 3.11+ asyncio
+-"""
+-from __future__ import annotations
+-
+-import asyncio
+-import logging
+-import time
+-from dataclasses import dataclass, field
+-from typing import Any, Optional
+-from enum import Enum
+-
+-try:
+-    from pydantic import BaseModel, Field
+-except ImportError:
+-    BaseModel = object  # fallback
+-    def Field(**kw): return kw.get('default')
+-
+-log = logging.getLogger('nous.runtime')
+-
+-# ═══ World Laws ═══
+-
+-WORLD_NAME = "NoesisAlpha"
+-HEARTBEAT_SECONDS = 60
+-LAW_COSTCEILING = 0.05  # USD per cycle
+-LAW_MAXLATENCY = 10  # s
+-LAW_NOEXTERNALCALLS = False
+-
+-# ═══ Message Types ═══
+-
+-class Question(BaseModel):
+-    text: str
+-    context: Optional[str]
+-    source: str
+-
+-class Knowledge(BaseModel):
+-    query: str
+-    response: str
+-    score: float
+-    atoms_used: int
+-    oracle_used: bool
+-    source: str
+-
+-class LearnRequest(BaseModel):
+-    text: str
+-    source: str
+-    priority: float
+-
+-class EvolutionReport(BaseModel):
+-    pruned: int
+-    merged: int
+-    lattice_size: int
+-    avg_fitness: float
+-
+-# ═══ Channel Registry ═══
+-
+-class ChannelRegistry:
+-    def __init__(self) -> None:
+-        self._channels: dict[str, asyncio.Queue] = {}
+-
+-    def get(self, key: str) -> asyncio.Queue:
+-        if key not in self._channels:
+-            self._channels[key] = asyncio.Queue(maxsize=100)
+-        return self._channels[key]
+-
+-    async def send(self, key: str, message: Any) -> None:
+-        await self.get(key).put(message)
+-        log.debug(f'Channel {key}: message sent')
+-
+-    async def receive(self, key: str, timeout: float = 30.0) -> Any:
+-        try:
+-            return await asyncio.wait_for(self.get(key).get(), timeout=timeout)
+-        except asyncio.TimeoutError:
+-            raise TimeoutError(f'Channel {key}: receive timeout after {timeout}s')
+-
+-channels = ChannelRegistry()
+-
+-# ═══ Soul Definitions ═══
+-
+-class Soul_Thinker:
+-    """Soul: Thinker"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Thinker"
+-        self.model = "noesis-engine"
+-        self.tier = "Tier3"
+-        self.senses = ['noesis_think', 'noesis_search', 'noesis_stats']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.queries_answered = 0
+-        self.avg_score = 0.0
+-        self.oracle_ratio = 0.0
+-        self.dna_confidence_threshold = 0.3
+-        self.dna_top_k = 5
+-        self.dna_mode = "compose"
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Thinker"""
+-        query = await channels.receive("User_Question")
+-        result = sense
+-        noesis_think(query.text)
+-        Knowledge(query=query.text, response=result.response, score=result.score, atoms_used=result.atoms_matched, oracle_used=result.oracle_used, source=self)
+-        self.queries_answered += 1
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Thinker"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(2):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        elif error_type == "api_error" or "api_error" in str(error).lower():
+-            await asyncio.sleep(HEARTBEAT_SECONDS * 1)
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Thinker"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Learner:
+-    """Soul: Learner"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Learner"
+-        self.model = "noesis-engine"
+-        self.tier = "Tier3"
+-        self.senses = ['noesis_learn', 'ddgs_search']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.atoms_total = "0s"
+-        self.ources_ingested = 0
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Learner"""
+-        request = await channels.receive("Curator_LearnRequest")
+-        added = sense
+-        noesis_learn(request.text, request.source)
+-        self.atoms_total += added.atoms_added
+-        self.sources_ingested += 1
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Learner"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(1):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Learner"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Evolver:
+-    """Soul: Evolver"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Evolver"
+-        self.model = "noesis-engine"
+-        self.tier = "Tier3"
+-        self.senses = ['noesis_evolve', 'noesis_stats']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.evolution_count = 0
+-        self.total_pruned = 0
+-        self.total_merged = 0
+-        self.dna_min_confidence = 0.1
+-        self.dna_min_usage = 0
+-        self.dna_evolve_threshold = 50
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Evolver"""
+-        await self._sense_stats()
+-        result = sense
+-        noesis_evolve()
+-        EvolutionReport(pruned=result.pruned, merged=result.merged, lattice_size=result.after, avg_fitness=stats.avg_fitness)
+-        self.evolution_count += 1
+-        self.total_pruned += result.pruned
+-        self.total_merged += result.merged
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Evolver"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(1):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Evolver"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-class Soul_Curator:
+-    """Soul: Curator"""
+-
+-    def __init__(self) -> None:
+-        self.name = "Curator"
+-        self.model = "deepseek-r1"
+-        self.tier = "Tier1"
+-        self.senses = ['ddgs_search', 'noesis_search', 'noesis_stats']
+-        self.cycle_count = 0
+-        self._alive = True
+-        self.topics_curated = []
+-        self.gaps_identified = []
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Curator"""
+-        knowledge = await channels.receive("Thinker_Knowledge")
+-        if knowledge.oracle_used:
+-            await channels.send("Curator_LearnRequest", LearnRequest(text=knowledge.response, source=oracle_feedback, priority=1.0))
+-        if (knowledge.score < 0.3):
+-            await self._sense_search()
+-            LearnRequest(text=search.text, source=web_search, priority=0.8)
+-
+-    async def heal(self, error: Exception) -> bool:
+-        """Error recovery for Curator"""
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(2):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        elif error_type == "api_error" or "api_error" in str(error).lower():
+-            await asyncio.sleep(HEARTBEAT_SECONDS * 1)
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-    async def run(self) -> None:
+-        """Main loop for Curator"""
+-        while self._alive:
+-            try:
+-                await self.instinct()
+-                self.cycle_count += 1
+-                log.info(f'{self.name}: cycle {self.cycle_count} complete')
+-            except Exception as e:
+-                log.error(f'{self.name}: error in cycle {self.cycle_count}: {e}')
+-                recovered = await self.heal(e)
+-                if not recovered:
+-                    log.critical(f'{self.name}: unrecoverable error, stopping')
+-                    self._alive = False
+-            await asyncio.sleep(HEARTBEAT_SECONDS)
+-
+-# ═══ Nervous System ═══
+-
+-def build_topology() -> dict[str, list[str]]:
+-    """Build the execution DAG from nervous_system declaration."""
+-    graph: dict[str, list[str]] = {}
+-    graph.setdefault("Thinker", []).append("Curator")
+-    graph.setdefault("Curator", []).append("Learner")
+-    graph.setdefault("Evolver", []).append("Curator")
+-    return graph
+-
+-# ═══ World Runner ═══
+-
+-async def run_world() -> None:
+-    """Boot and run world: NoesisAlpha"""
+-    log.info(f'Booting world: NoesisAlpha')
+-
+-    # Spawn souls
+-    souls = {}
+-    souls["Thinker"] = Soul_Thinker()
+-    log.info(f'Spawned soul: Thinker')
+-    souls["Learner"] = Soul_Learner()
+-    log.info(f'Spawned soul: Learner')
+-    souls["Evolver"] = Soul_Evolver()
+-    log.info(f'Spawned soul: Evolver')
+-    souls["Curator"] = Soul_Curator()
+-    log.info(f'Spawned soul: Curator')
+-
+-    topology = build_topology()
+-    log.info(f'Nervous system: {topology}')
+-
+-    # Run all souls concurrently
+-    async with asyncio.TaskGroup() as tg:
+-        tg.create_task(souls["Thinker"].run())
+-        tg.create_task(souls["Learner"].run())
+-        tg.create_task(souls["Evolver"].run())
+-        tg.create_task(souls["Curator"].run())
+-
+-
+-if __name__ == "__main__":
+-    logging.basicConfig(
+-        level=logging.INFO,
+-        format='%(asctime)s | %(name)s | %(levelname)s | %(message)s',
+-        datefmt='%H:%M:%S',
+-    )
+-    asyncio.run(run_world())
+\ No newline at end of file
+diff --git a/test_distributed_generated.py b/test_distributed_generated.py
+deleted file mode 100644
+index f7788ead1bf74c9aaea6e3e8539f20a72b78e4f3..0000000000000000000000000000000000000000
+--- a/test_distributed_generated.py
++++ /dev/null
+@@ -1,242 +0,0 @@
+-"""
+-NOUS Generated Code — DistributedPipeline
+-Auto-generated from .nous source. Do not edit manually.
+-Runtime: Python 3.11+ asyncio | Event-Driven Architecture
+-"""
+-from __future__ import annotations
+-
+-import asyncio
+-import logging
+-import time
+-from typing import Any, Optional
+-
+-try:
+-    from pydantic import BaseModel, Field
+-except ImportError:
+-    BaseModel = object
+-    def Field(**kw): return kw.get('default')
+-
+-from runtime import (
+-    NousRuntime, SoulRunner, SoulWakeStrategy,
+-    CircuitBreakerTripped, CostTracker, SenseCache,
+-    ChannelRegistry, SenseExecutor, DistributedRuntime,
+-)
+-
+-log = logging.getLogger('nous.runtime')
+-
+-# ═══ World Laws ═══
+-
+-WORLD_NAME = "DistributedPipeline"
+-HEARTBEAT_SECONDS = 30
+-COST_CEILING = 0.5
+-LAW_COST_CEILING = 0.5
+-
+-ENTRYPOINT_SOULS = ['Scanner']
+-LISTENER_SOULS = ['Analyzer', 'Executor']
+-
+-# ═══ Message Types ═══
+-
+-class Signal(BaseModel):
+-    source: str
+-    data: str
+-    confidence: float = 0.0
+-
+-class Analysis(BaseModel):
+-    result: str
+-    score: float = 0.0
+-
+-
+-# ═══ Soul Definitions ═══
+-
+-class Soul_Scanner:
+-    """Soul: Scanner | Wake: HEARTBEAT"""
+-
+-    def __init__(self, runtime: NousRuntime) -> None:
+-        self.name = "Scanner"
+-        self._runtime = runtime
+-        self.model = "claude-sonnet"
+-        self.tier = "Tier0A"
+-        self.senses = ['http_get']
+-        self.cycle_count = 0
+-        self.scan_count = 0
+-
+-    async def _sense(self, tool_name: str, **kwargs: Any) -> Any:
+-        return await self._runtime.sense_executor.call(tool_name, kwargs)
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Scanner"""
+-        raw = await self._sense("http_get", url="https://api.example.com/data")
+-        self.scan_count += 1
+-        await self._runtime.channels.send("Scanner_Signal", Signal(source=scanner, data=raw, confidence=0.85))
+-
+-    async def heal(self, error: Exception) -> bool:
+-        error_type = type(error).__name__.lower()
+-        if error_type == "timeout" or "timeout" in str(error).lower():
+-            for _retry in range(3):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-class Soul_Analyzer:
+-    """Soul: Analyzer | Wake: LISTENER"""
+-
+-    def __init__(self, runtime: NousRuntime) -> None:
+-        self.name = "Analyzer"
+-        self._runtime = runtime
+-        self.model = "claude-sonnet"
+-        self.tier = "Tier0A"
+-        self.senses = []
+-        self.cycle_count = 0
+-        self.analyses = 0
+-
+-    async def _sense(self, tool_name: str, **kwargs: Any) -> Any:
+-        return await self._runtime.sense_executor.call(tool_name, kwargs)
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Analyzer"""
+-        msg = await self._runtime.channels.receive("Scanner_Signal")
+-        self.analyses += 1
+-        await self._runtime.channels.send("Analyzer_Analysis", Analysis(result=analyzed, score=0.9))
+-
+-    async def heal(self, error: Exception) -> bool:
+-        error_type = type(error).__name__.lower()
+-        log.warning(f'{self.name}: no heal rules, error: {error}')
+-        return False
+-
+-class Soul_Executor:
+-    """Soul: Executor | Wake: LISTENER"""
+-
+-    def __init__(self, runtime: NousRuntime) -> None:
+-        self.name = "Executor"
+-        self._runtime = runtime
+-        self.model = "claude-sonnet"
+-        self.tier = "Tier0A"
+-        self.senses = ['http_post']
+-        self.cycle_count = 0
+-        self.executions = 0
+-
+-    async def _sense(self, tool_name: str, **kwargs: Any) -> Any:
+-        return await self._runtime.sense_executor.call(tool_name, kwargs)
+-
+-    async def instinct(self) -> None:
+-        """Instinct cycle for Executor"""
+-        cmd = await self._runtime.channels.receive("Analyzer_Analysis")
+-        self.executions += 1
+-        await self._sense("http_post", url="https://api.example.com/execute", body=cmd)
+-
+-    async def heal(self, error: Exception) -> bool:
+-        error_type = type(error).__name__.lower()
+-        if error_type == "api_error" or "api_error" in str(error).lower():
+-            for _retry in range(2):
+-                await asyncio.sleep(2 ** _retry)
+-                try:
+-                    await self.instinct()
+-                    break
+-                except Exception:
+-                    continue
+-            return True
+-        log.warning(f'{self.name}: unhandled error: {error}')
+-        return False
+-
+-# ═══ Topology ═══
+-
+-TOPOLOGY = [
+-    {"name": "node_alpha", "host": "192.168.1.10", "port": 9100, "souls": ['Scanner']},
+-    {"name": "node_beta", "host": "192.168.1.20", "port": 9100, "souls": ['Analyzer', 'Executor']},
+-]
+-
+-SPEAK_CHANNELS = {"Scanner": "Scanner_Signal", "Analyzer": "Analyzer_Analysis"}
+-ROUTES = [("Scanner", "Analyzer"), ("Analyzer", "Executor")]
+-
+-
+-# ═══ Runtime Builder ═══
+-
+-def build_runtime(node_name: str = "") -> NousRuntime:
+-    """Build runtime for DistributedPipeline — auto-selects distributed if topology present."""
+-    if not node_name:
+-        import sys, os
+-        node_name = os.environ.get("NOUS_NODE", "")
+-        for arg in sys.argv:
+-            if arg.startswith("--node="):
+-                node_name = arg.split("=", 1)[1]
+-
+-    node_info = None
+-    for n in TOPOLOGY:
+-        if n["name"] == node_name:
+-            node_info = n
+-            break
+-
+-    if node_info:
+-        rt = DistributedRuntime(
+-            world_name="DistributedPipeline",
+-            heartbeat_seconds=HEARTBEAT_SECONDS,
+-            cost_ceiling=COST_CEILING,
+-            node_name=node_name,
+-            node_host=node_info["host"],
+-            node_port=node_info["port"],
+-            topology=TOPOLOGY,
+-            local_souls=node_info["souls"],
+-        )
+-        rt.set_route_map(ROUTES, SPEAK_CHANNELS)
+-        local_set = set(node_info["souls"])
+-    else:
+-        rt = NousRuntime(
+-            world_name="DistributedPipeline",
+-            heartbeat_seconds=HEARTBEAT_SECONDS,
+-            cost_ceiling=COST_CEILING,
+-        )
+-        local_set = None
+-
+-    if local_set is None or "Scanner" in local_set:
+-        _soul_scanner = Soul_Scanner(rt)
+-        rt.add_soul(SoulRunner(
+-            name="Scanner",
+-            wake_strategy=SoulWakeStrategy.HEARTBEAT,
+-            instinct_fn=_soul_scanner.instinct,
+-            heal_fn=_soul_scanner.heal,
+-            listen_channel=None,
+-            heartbeat_seconds=HEARTBEAT_SECONDS,
+-            tier="Tier0A",
+-        ))
+-
+-    if local_set is None or "Analyzer" in local_set:
+-        _soul_analyzer = Soul_Analyzer(rt)
+-        rt.add_soul(SoulRunner(
+-            name="Analyzer",
+-            wake_strategy=SoulWakeStrategy.LISTENER,
+-            instinct_fn=_soul_analyzer.instinct,
+-            heal_fn=_soul_analyzer.heal,
+-            listen_channel="Scanner_Signal",
+-            heartbeat_seconds=HEARTBEAT_SECONDS,
+-            tier="Tier0A",
+-        ))
+-
+-    if local_set is None or "Executor" in local_set:
+-        _soul_executor = Soul_Executor(rt)
+-        rt.add_soul(SoulRunner(
+-            name="Executor",
+-            wake_strategy=SoulWakeStrategy.LISTENER,
+-            instinct_fn=_soul_executor.instinct,
+-            heal_fn=_soul_executor.heal,
+-            listen_channel="Analyzer_Analysis",
+-            heartbeat_seconds=HEARTBEAT_SECONDS,
+-            tier="Tier0A",
+-        ))
+-
+-    return rt
+-
+-
+-if __name__ == "__main__":
+-    logging.basicConfig(
+-        level=logging.INFO,
+-        format='%(asctime)s | %(name)s | %(levelname)s | %(message)s',
+-        datefmt='%H:%M:%S',
+-    )
+-    rt = build_runtime()
+-    asyncio.run(rt.run())
+\ No newline at end of file
+diff --git a/tests/test_generated_examples.py b/tests/test_generated_examples.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..65339ebff70b04fc8335f7425bc929785a9d342a
+--- /dev/null
++++ b/tests/test_generated_examples.py
+@@ -0,0 +1,89 @@
++import asyncio
++from pathlib import Path
++
++import pytest
++
++import dossier
++import fullstack_builders_generated as builders
++from codegen import check_undefined_names, generate_python
++from parser import parse_nous_file
++from validator import validate_program
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++def check_names(source, name):
++    compile(source, name, "exec")
++    pytest.importorskip("pyflakes")
++    assert not check_undefined_names(source, name, required=True)
++
++
++@pytest.mark.parametrize("name", [
++    "cross_world_command", "cross_world_test", "gate_alpha", "noesis_alpha",
++    "test_distributed",
++])
++def test_examples_generate_without_unbound_names(name):
++    path = ROOT / (name + ".nous")
++    program = parse_nous_file(path)
++    errors = [e.code for e in validate_program(program).errors]
++    assert errors == (["S003"] if name == "test_distributed" else [])
++    check_names(generate_python(program), path.name)
++
++
++@pytest.mark.parametrize("name", sorted(
++    k for k, v in vars(dossier).items()
++    if k.startswith("VERIFY_OFFLINE_PY") and isinstance(v, str)
++))
++def test_assembled_trace_verifier_names(name):
++    check_names(dossier._splice_trace_bundle_check(getattr(dossier, name)), name)
++
++
++def test_reference_verifier_names():
++    path = ROOT / "trace/reference/verifier.py"
++    check_names(path.read_text(encoding="utf-8"), str(path))
++
++
++def test_builders_one_request_one_reply():
++    async def run():
++        rt = builders.build_runtime()
++        task = asyncio.create_task(rt.run(install_signal_handlers=False))
++        try:
++            prompt = await asyncio.wait_for(
++                rt.channels.receive("LovableExpert_PromptSequence"), 3)
++            assert prompt.source == "LovableExpert"
++            assert prompt.depends_on is None
++            assert prompt.step_number == 1
++        finally:
++            await rt.shutdown()
++            await asyncio.wait_for(task, 3)
++
++    asyncio.run(run())
++
++
++def test_builders_no_auth():
++    async def run():
++        rt = builders.build_runtime()
++        request = builders.SchemaRequest(
++            tables=[], auth_flow="none", realtime_needed=False,
++            rls_requirements="user owns data", source="LovableExpert")
++        await builders.Soul_SupabaseExpert(rt).deliver(request)
++        reply = await rt.channels.receive("SupabaseExpert_SchemaReady", timeout=1)
++        assert reply.edge_functions is None
++        assert reply.source == "SupabaseExpert"
++
++    asyncio.run(run())
++
++
++def test_listener_recovery_does_not_consume_next_request():
++    async def run():
++        rt = builders.build_runtime()
++        listener = builders.Soul_SupabaseExpert(rt)
++        request = builders.SchemaRequest(
++            tables="profiles", auth_flow="password", realtime_needed=False,
++            rls_requirements="user owns data", source="LovableExpert")
++        channel = "LovableExpert_SchemaRequest"
++        await rt.channels.send(channel, request)
++        assert not await asyncio.wait_for(listener.heal(TimeoutError("timeout")), 1)
++        assert await rt.channels.receive(channel, timeout=1) is request
++
++    asyncio.run(run())

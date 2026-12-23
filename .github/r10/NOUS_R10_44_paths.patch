@@ -1,0 +1,73 @@
+diff --git a/test_distributed_runtime.py b/test_distributed_runtime.py
+index 8e8c59b9d1ce3fef0cb396c4140a1688c4ed42a5..84a2943857aca8b8569887e9865587f1d65e8839 100644
+--- a/test_distributed_runtime.py
++++ b/test_distributed_runtime.py
+@@ -10,6 +10,7 @@ import py_compile
+ import tempfile
+ import os
+ import sys
++from pathlib import Path
+ 
+ PASS = 0
+ FAIL = 0
+@@ -31,7 +32,7 @@ def check(name: str, condition: bool, detail: str = "") -> None:
+ def test_1_topology_parsing() -> None:
+     print("\n═══ Test 1: Topology Parsing ═══")
+     from parser import parse_nous_file
+-    p = parse_nous_file("test_distributed.nous")
++    p = parse_nous_file(Path(__file__).resolve().with_name("test_distributed.nous"))
+ 
+     check("topology exists", p.topology is not None)
+     check("2 servers", len(p.topology.servers) == 2)
+@@ -54,7 +55,7 @@ def test_2_codegen_distributed() -> None:
+     from parser import parse_nous_file
+     from codegen import generate_python
+ 
+-    p = parse_nous_file("test_distributed.nous")
++    p = parse_nous_file(Path(__file__).resolve().with_name("test_distributed.nous"))
+     code = generate_python(p)
+ 
+     check("TOPOLOGY in code", "TOPOLOGY" in code)
+diff --git a/test_replay_foundation.py b/test_replay_foundation.py
+index c81bdb359f5c7c5883cb55b1e0f2e3eaba0e6314..fd742ec7d311407569710bb372189cd0880e5ee7 100644
+--- a/test_replay_foundation.py
++++ b/test_replay_foundation.py
+@@ -18,9 +18,6 @@ import sys
+ import tempfile
+ from pathlib import Path
+ 
+-# Allow running from /opt/aetherlang_agents/nous directly
+-sys.path.insert(0, "/opt/aetherlang_agents/nous")
+-
+ from replay_store import EventStore, GENESIS_HASH
+ from replay_runtime import ReplayDivergence, build_context
+ 
+diff --git a/test_runtime_v2.py b/test_runtime_v2.py
+index 1feeca0f8e2e12c3832694d843df90cfff6531c8..db0a1cd7d0ce86a59e970635b75f7cc09c451840 100644
+--- a/test_runtime_v2.py
++++ b/test_runtime_v2.py
+@@ -22,7 +22,7 @@ from runtime import (
+ from codegen import NousCodeGen, generate_python
+ 
+ 
+-GATE_ALPHA = Path("/opt/aetherlang_agents/nous/gate_alpha.nous").read_text()
++GATE_ALPHA = Path(__file__).resolve().with_name("gate_alpha.nous").read_text(encoding="utf-8")
+ 
+ 
+ def test_topology_analysis() -> None:
+diff --git a/test_workspace.py b/test_workspace.py
+index 2a1183d17775a1392deac1f2a746bdf451e473bc..351ecbc0e9baf29160159aba8427871f7b3323ff 100644
+--- a/test_workspace.py
++++ b/test_workspace.py
+@@ -135,10 +135,7 @@ def test_parse_and_merge() -> None:
+ 
+ 
+ def test_workspace_build_gate_alpha() -> None:
+-    ga_path = Path("/opt/aetherlang_agents/nous/gate_alpha.nous")
+-    if not ga_path.exists():
+-        print("  ⊘ test_workspace_build_gate_alpha (skipped)")
+-        return
++    ga_path = Path(__file__).resolve().with_name("gate_alpha.nous")
+     with tempfile.TemporaryDirectory() as tmpdir:
+         tmp = Path(tmpdir)
+         shutil.copy(ga_path, tmp / "gate_alpha.nous")

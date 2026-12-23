@@ -1,0 +1,1701 @@
+diff --git a/codegen.py b/codegen.py
+index 83ee06aeedceda77925be14939ed17e724fe4d55..d6ad195e5a93f6fab7fb6f7cfa1ab356cd12b5c5 100644
+--- a/codegen.py
++++ b/codegen.py
+@@ -25,7 +25,10 @@ class NousCodeGen:
+         self.program = program
+         self.indent_level = 0
+         self.lines: list[str] = []
++        self._uses_clock = False
++        self._typing_names: set[str] = set()
+         self._current_memory_fields: set[str] = set()
++        self._metric_names: set[str] = set()
+         self._current_locals: set[str] = set()
+         self._sender_attr = "name"
+         self._needs_sender_ref = False
+@@ -47,10 +50,10 @@ class NousCodeGen:
+ 
+ 
+     def _emit_mood_engine_import(self) -> None:
+-        has_emotions = any(s.emotions for s in self.program.souls)
++        has_emotions = any(s.emotions and s.emotions.enabled for s in self.program.souls)
+         if not has_emotions:
+             return
+-        self._emit("from mood_engine import MoodEngine, MoodConfig, build_from_ast")
++        self._emit("from mood_engine import MoodEngine, MoodConfig")
+ 
+     def _emit_mood_engine_init(self, emotions_node) -> None:
+         if emotions_node is None:
+@@ -165,9 +168,9 @@ class NousCodeGen:
+             and getattr(self.program.world.replay, "mode", "off") != "off"
+         )
+         self._node_filter = node_filter
+-        self._emit_header()
+-        self._emit_imports()
+-        self._emit_blank()
++        self.lines.clear()
++        self._uses_clock = False
++        self._typing_names.clear()
+         self._emit_law_constants()
+         self._emit_blank()
+         self._emit_policy_constants()
+@@ -191,6 +194,11 @@ class NousCodeGen:
+             self._emit("return name if depth == 0 and value is sender else value")
+             self._dedent()
+         self._emit_main()
++        body, self.lines = self.lines, []
++        self._emit_header()
++        self._emit_imports()
++        self._emit_blank()
++        self.lines.extend(body)
+         return "\n".join(self.lines)
+ 
+     def _emit(self, text: str = "") -> None:
+@@ -221,8 +229,12 @@ class NousCodeGen:
+         self._emit_blank()
+         self._emit("import asyncio")
+         self._emit("import logging")
+-        self._emit("import time")
+-        self._emit("from typing import Any, Optional")
++        if self._uses_clock:
++            self._emit("import time")
++        if self.program.souls:
++            self._typing_names.add("Any")
++        if self._typing_names:
++            self._emit("from typing import " + ", ".join(sorted(self._typing_names)))
+         self._emit_blank()
+         self._emit("try:")
+         self._indent()
+@@ -234,37 +246,24 @@ class NousCodeGen:
+         self._emit("def Field(**kw): return kw.get('default')")
+         self._dedent()
+         self._emit_blank()
+-        self._emit("from runtime import (")
+-        self._indent()
+-        self._emit("NousRuntime, SoulRunner, SoulWakeStrategy,")
+-        self._emit("CircuitBreakerTripped, CostTracker, SenseCache,")
+-        self._emit("ChannelRegistry, SenseExecutor, DistributedRuntime,")
+-        self._dedent()
+-        self._emit(")")
+-        has_mitosis = any(s.mitosis for s in self.program.souls)
+-        if has_mitosis:
++        distributed = bool(self.program.topology and self.program.topology.servers)
++        runtime_names = ["NousRuntime"]
++        if self.program.souls:
++            runtime_names.extend(["SoulRunner", "SoulWakeStrategy"])
++        if distributed:
++            runtime_names.append("DistributedRuntime")
++        self._emit("from runtime import " + ", ".join(runtime_names))
++        if not distributed and any(s.mitosis for s in self.program.souls):
+             self._emit("from mitosis_engine import MitosisEngine, MitosisConfig")
+-        has_immune = any(s.immune_system for s in self.program.souls)
+-        if has_immune:
++        if not distributed and any(s.immune_system for s in self.program.souls):
+             self._emit("from immune_engine import ImmuneEngine, ImmuneConfig")
+         has_telemetry = self.program.world and self.program.world.telemetry and self.program.world.telemetry.enabled
+-        has_telemetry = self.program.world and self.program.world.telemetry and self.program.world.telemetry.enabled
+         if has_telemetry:
+-            self._emit("from telemetry_engine import TelemetryEngine, TelemetryConfig, SpanKind, SpanStatus")
+-        has_consciousness = any(s.consciousness for s in self.program.souls)
+-        if has_consciousness:
+-            self._emit("from consciousness_engine import ConsciousnessEngine, ConsciousnessConfig")
++            self._emit("from telemetry_engine import TelemetryEngine, TelemetryConfig")
+         self._emit_mood_engine_import()
+-        has_metabolism = any(s.metabolism for s in self.program.souls)
+-        if has_metabolism:
+-            self._emit("from metabolism_engine import MetabolismEngine, MetabolismConfig")
+-        has_symbiosis = any(s.symbiosis for s in self.program.souls)
+-        if has_symbiosis:
+-            self._emit("from symbiosis_engine import SymbiosisEngine, BondConfig")
+-        has_dream = any(s.dream_system for s in self.program.souls)
+-        if has_dream:
++        if not distributed and any(s.dream_system for s in self.program.souls):
+             self._emit("from dream_engine import DreamEngine, DreamConfig")
+-        if getattr(self, "_replay_on", False):
++        if not distributed and self._replay_on:
+             self._emit("from types import SimpleNamespace as _ReplaySimpleNamespace")
+         self._emit_blank()
+         self._emit("log = logging.getLogger('nous.runtime')")
+@@ -550,9 +549,8 @@ class NousCodeGen:
+ 
+         self._dedent()
+ 
+-    def _emit_mitosis_methods(self, soul: SoulNode) -> None:
+-        m = soul.mitosis
+-        self._emit("def _mitosis_check(self, _metrics=None) -> bool:")
++    def _emit_metric_check(self, soul: SoulNode, method: str, expression: Any) -> None:
++        self._emit(f"def {method}(self, _metrics=None) -> bool:")
+         self._indent()
+         self._emit("metrics = {")
+         self._indent()
+@@ -567,49 +565,22 @@ class NousCodeGen:
+         self._emit("}")
+         if self._delivery_binding(soul):
+             self._emit('if _metrics is not None: metrics["queue_depth"] = _metrics.get("queue_depth", metrics["queue_depth"])')
+-        trigger_code = self._expr_to_python(m.trigger)
+-        trigger_code = trigger_code.replace("scan_count", 'metrics.get("scan_count", 0)')
+-        trigger_code = trigger_code.replace("queue_depth", 'metrics.get("queue_depth", 0)')
+-        trigger_code = trigger_code.replace("latency", 'metrics.get("latency", 0)')
+-        trigger_code = trigger_code.replace("error_count", 'metrics.get("error_count", 0)')
+-        trigger_code = trigger_code.replace("cycle_count", 'metrics.get("cycle_count", 0)')
+-        if soul.memory:
+-            for f in soul.memory.fields:
+-                if f.name not in ("scan_count", "queue_depth", "latency", "error_count", "cycle_count"):
+-                    trigger_code = trigger_code.replace(f.name, f'metrics.get("{f.name}", 0)')
+-        self._emit(f"return {trigger_code}")
++        previous = self._metric_names
++        self._metric_names = self._current_memory_fields | {
++            "scan_count", "queue_depth", "latency", "error_count", "cycle_count",
++        }
++        try:
++            self._emit(f"return {self._expr_to_python(expression)}")
++        finally:
++            self._metric_names = previous
+         self._dedent()
+         self._emit_blank()
+ 
++    def _emit_mitosis_methods(self, soul: SoulNode) -> None:
++        m = soul.mitosis
++        self._emit_metric_check(soul, "_mitosis_check", m.trigger)
+         if m.retire_trigger is not None:
+-            self._emit("def _retire_check(self, _metrics=None) -> bool:")
+-            self._indent()
+-            self._emit("metrics = {")
+-            self._indent()
+-            self._emit('"cycle_count": self.cycle_count,')
+-            self._emit('"queue_depth": getattr(self, "_queue_depth", 0),')
+-            self._emit('"latency": getattr(self, "_last_latency", 0.0),')
+-            self._emit('"error_count": getattr(self, "_error_count", 0),')
+-            if soul.memory:
+-                for f in soul.memory.fields:
+-                    self._emit(f'"{f.name}": self.{f.name},')
+-            self._dedent()
+-            self._emit("}")
+-            if self._delivery_binding(soul):
+-                self._emit('if _metrics is not None: metrics["queue_depth"] = _metrics.get("queue_depth", metrics["queue_depth"])')
+-            retire_code = self._expr_to_python(m.retire_trigger)
+-            retire_code = retire_code.replace("scan_count", 'metrics.get("scan_count", 0)')
+-            retire_code = retire_code.replace("queue_depth", 'metrics.get("queue_depth", 0)')
+-            retire_code = retire_code.replace("latency", 'metrics.get("latency", 0)')
+-            retire_code = retire_code.replace("error_count", 'metrics.get("error_count", 0)')
+-            retire_code = retire_code.replace("cycle_count", 'metrics.get("cycle_count", 0)')
+-            if soul.memory:
+-                for f in soul.memory.fields:
+-                    if f.name not in ("scan_count", "queue_depth", "latency", "error_count", "cycle_count"):
+-                        retire_code = retire_code.replace(f.name, f'metrics.get("{f.name}", 0)')
+-            self._emit(f"return {retire_code}")
+-            self._dedent()
+-            self._emit_blank()
++            self._emit_metric_check(soul, "_retire_check", m.retire_trigger)
+ 
+         self._emit("@classmethod")
+         self._emit("def clone_factory(cls, clone_name: str, clone_tier: str | None, runtime: NousRuntime) -> 'Soul_" + soul.name + "':")
+@@ -1210,9 +1181,12 @@ class NousCodeGen:
+         if isinstance(expr, (int, float)):
+             return str(expr)
+         if isinstance(expr, str):
++            if expr in self._metric_names:
++                return f'metrics.get("{expr}", 0)'
+             if expr == "self":
+                 return "self"
+             if expr == "now()":
++                self._uses_clock = True
+                 return "time.time()"
+             if expr.startswith('"') or expr.startswith("'"):
+                 return expr
+@@ -1314,6 +1288,7 @@ class NousCodeGen:
+             return str(val)
+         if isinstance(val, str):
+             if val == "now()":
++                self._uses_clock = True
+                 return "time.time()"
+             if val.startswith('"'):
+                 return val
+@@ -1384,6 +1359,7 @@ class NousCodeGen:
+             inner = self._type_to_python(type_expr[:-1])
+             if "SoulRef" in type_expr:
+                 return f"{inner} | None"
++            self._typing_names.add("Optional")
+             return f"Optional[{inner}]"
+         if type_expr.startswith("[") and type_expr.endswith("]"):
+             inner = self._type_to_python(type_expr[1:-1])
+@@ -1393,6 +1369,8 @@ class NousCodeGen:
+             "timestamp": "float", "duration": "float", "currency": "float",
+             "SoulRef": "str", "ToolRef": "str",
+         }
++        if type_expr == "Any":
++            self._typing_names.add("Any")
+         return mapping.get(type_expr, type_expr)
+ 
+     def _duration_to_seconds(self, duration: str) -> int:
+diff --git a/dream_lucid_test.gen.py b/dream_lucid_test.gen.py
+index 0b7749beb111631786516693476a271fb1711bb4..1f0a5f1d3e8a7af39df283704f2bd9f2432ba452 100644
+--- a/dream_lucid_test.gen.py
++++ b/dream_lucid_test.gen.py
+@@ -7,8 +7,7 @@ from __future__ import annotations
+ 
+ import asyncio
+ import logging
+-import time
+-from typing import Any, Optional
++from typing import Any
+ 
+ try:
+     from pydantic import BaseModel, Field
+@@ -16,11 +15,7 @@ except ImportError:
+     BaseModel = object
+     def Field(**kw): return kw.get('default')
+ 
+-from runtime import (
+-    NousRuntime, SoulRunner, SoulWakeStrategy,
+-    CircuitBreakerTripped, CostTracker, SenseCache,
+-    ChannelRegistry, SenseExecutor, DistributedRuntime,
+-)
++from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
+ from dream_engine import DreamEngine, DreamConfig
+ 
+ log = logging.getLogger('nous.runtime')
+@@ -50,6 +45,7 @@ class Soul_Dreamer:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Dreamer"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "claude-sonnet"
+         self.tier = "Tier0A"
+         self.senses = ['check_dream_cache']
+@@ -91,6 +87,7 @@ def build_runtime() -> NousRuntime:
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         cost_ceiling=COST_CEILING,
+     )
++    rt._message_contracts = (('Report', (('source', 'string', None), ('data', 'string', None))),)
+ 
+     _soul_dreamer = Soul_Dreamer(rt)
+     rt.add_soul(SoulRunner(
+@@ -101,6 +98,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
++        model="claude-sonnet",
+     ))
+ 
+ 
+diff --git a/dream_test.gen.py b/dream_test.gen.py
+index 0e18d4938df5aae76dd03c9aa763fa5f8e85c94b..b26676110084936535cd06f5a34ae8ea28ba7953 100644
+--- a/dream_test.gen.py
++++ b/dream_test.gen.py
+@@ -7,8 +7,7 @@ from __future__ import annotations
+ 
+ import asyncio
+ import logging
+-import time
+-from typing import Any, Optional
++from typing import Any
+ 
+ try:
+     from pydantic import BaseModel, Field
+@@ -16,11 +15,7 @@ except ImportError:
+     BaseModel = object
+     def Field(**kw): return kw.get('default')
+ 
+-from runtime import (
+-    NousRuntime, SoulRunner, SoulWakeStrategy,
+-    CircuitBreakerTripped, CostTracker, SenseCache,
+-    ChannelRegistry, SenseExecutor, DistributedRuntime,
+-)
++from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
+ from dream_engine import DreamEngine, DreamConfig
+ 
+ log = logging.getLogger('nous.runtime')
+@@ -51,6 +46,7 @@ class Soul_Oracle:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Oracle"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "claude-sonnet"
+         self.tier = "Tier0A"
+         self.senses = ['http_get', 'dream_cache']
+@@ -89,6 +85,7 @@ def build_runtime() -> NousRuntime:
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         cost_ceiling=COST_CEILING,
+     )
++    rt._message_contracts = (('Prediction', (('scenario', 'string', None), ('insight', 'string', None), ('confidence', 'float', '0.0'))),)
+ 
+     _soul_oracle = Soul_Oracle(rt)
+     rt.add_soul(SoulRunner(
+@@ -99,6 +96,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
++        model="claude-sonnet",
+     ))
+ 
+ 
+diff --git a/immune_test.py b/immune_test.py
+index 017be78c61de4eeb727246a6a5c4db1969116f33..2ff17cec69447527257e52a149189977fdc008c2 100644
+--- a/immune_test.py
++++ b/immune_test.py
+@@ -7,8 +7,7 @@ from __future__ import annotations
+ 
+ import asyncio
+ import logging
+-import time
+-from typing import Any, Optional
++from typing import Any
+ 
+ try:
+     from pydantic import BaseModel, Field
+@@ -16,11 +15,7 @@ except ImportError:
+     BaseModel = object
+     def Field(**kw): return kw.get('default')
+ 
+-from runtime import (
+-    NousRuntime, SoulRunner, SoulWakeStrategy,
+-    CircuitBreakerTripped, CostTracker, SenseCache,
+-    ChannelRegistry, SenseExecutor, DistributedRuntime,
+-)
++from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
+ from mitosis_engine import MitosisEngine, MitosisConfig
+ from immune_engine import ImmuneEngine, ImmuneConfig
+ 
+@@ -56,6 +51,7 @@ class Soul_Collector:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Collector"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "claude-sonnet"
+         self.tier = "Tier0A"
+         self.senses = ['http_get']
+@@ -120,6 +116,7 @@ class Soul_Processor:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Processor"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v3"
+         self.tier = "Tier1"
+         self.senses = ['http_post']
+@@ -132,6 +129,10 @@ class Soul_Processor:
+     async def instinct(self) -> None:
+         """Instinct cycle for Processor"""
+         msg = await self._runtime.channels.receive("Collector_DataPacket")
++        await self._deliver(msg)
++
++    async def _deliver(self, msg: Any) -> None:
++        """Continue with the parcel already removed from the wake channel."""
+         self.processed += 1
+         await self._runtime.channels.send("Processor_ProcessedResult", ProcessedResult(status="ok", output=msg.payload))
+ 
+@@ -155,6 +156,7 @@ class Soul_Reporter:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Reporter"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "llama-8b"
+         self.tier = "Cerebras"
+         self.senses = ['http_post']
+@@ -167,6 +169,10 @@ class Soul_Reporter:
+     async def instinct(self) -> None:
+         """Instinct cycle for Reporter"""
+         result = await self._runtime.channels.receive("Processor_ProcessedResult")
++        await self._deliver(result)
++
++    async def _deliver(self, result: Any) -> None:
++        """Continue with the parcel already removed from the wake channel."""
+         self.reports += 1
+         await self._sense("http_post", url="https://hooks.slack.com/notify", body=result.output)
+ 
+@@ -193,6 +199,7 @@ def build_runtime() -> NousRuntime:
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         cost_ceiling=COST_CEILING,
+     )
++    rt._message_contracts = (('DataPacket', (('source', 'string', None), ('payload', 'string', None), ('confidence', 'float', '0.0'))), ('ProcessedResult', (('status', 'string', None), ('output', 'string', None))))
+ 
+     _soul_collector = Soul_Collector(rt)
+     rt.add_soul(SoulRunner(
+@@ -203,6 +210,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
++        model="claude-sonnet",
+     ))
+ 
+     _soul_processor = Soul_Processor(rt)
+@@ -210,10 +218,12 @@ def build_runtime() -> NousRuntime:
+         name="Processor",
+         wake_strategy=SoulWakeStrategy.LISTENER,
+         instinct_fn=_soul_processor.instinct,
++        delivery_fn=_soul_processor._deliver,
+         heal_fn=_soul_processor.heal,
+         listen_channel="Collector_DataPacket",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier1",
++        model="deepseek-v3",
+     ))
+ 
+     _soul_reporter = Soul_Reporter(rt)
+@@ -221,10 +231,12 @@ def build_runtime() -> NousRuntime:
+         name="Reporter",
+         wake_strategy=SoulWakeStrategy.LISTENER,
+         instinct_fn=_soul_reporter.instinct,
++        delivery_fn=_soul_reporter._deliver,
+         heal_fn=_soul_reporter.heal,
+         listen_channel="Processor_ProcessedResult",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Cerebras",
++        model="llama-8b",
+     ))
+ 
+ 
+@@ -240,7 +252,8 @@ def build_runtime() -> NousRuntime:
+             clone_tier="Groq",
+             verify=True,
+         ),
+-        clone_factory=lambda name, tier, rt=rt: Soul_Collector.clone_factory(name, tier, rt),
++        clone_factory=lambda name, tier, parent=_soul_collector: Soul_Collector.clone_factory(name, tier, parent._runtime),
++        listen_channel=None,
+     )
+     rt._mitosis_engine = mitosis
+ 
+diff --git a/kerberus.py b/kerberus.py
+index 2bf98f2ff53a64060ba8879342859176cb5091c7..3506853f1863b7eeaf39537faa1464f3673dbaf0 100644
+--- a/kerberus.py
++++ b/kerberus.py
+@@ -7,8 +7,7 @@ from __future__ import annotations
+ 
+ import asyncio
+ import logging
+-import time
+-from typing import Any, Optional
++from typing import Any
+ 
+ try:
+     from pydantic import BaseModel, Field
+@@ -16,11 +15,7 @@ except ImportError:
+     BaseModel = object
+     def Field(**kw): return kw.get('default')
+ 
+-from runtime import (
+-    NousRuntime, SoulRunner, SoulWakeStrategy,
+-    CircuitBreakerTripped, CostTracker, SenseCache,
+-    ChannelRegistry, SenseExecutor, DistributedRuntime,
+-)
++from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
+ 
+ log = logging.getLogger('nous.runtime')
+ 
+@@ -59,6 +54,7 @@ class Soul_Recon:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Recon"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "claude-sonnet-4-5"
+         self.tier = "Tier0A"
+         self.senses = ['httpx_probe', 'ssl_analyze', 'shodan_internetdb', 'email_security_check', 'secret_scanner', 'virustotal_lookup']
+@@ -77,7 +73,7 @@ class Soul_Recon:
+         email_data = await self._sense("email_security_check", )
+         shodan = await self._sense("shodan_internetdb", )
+         self.scans_run += 1
+-        await self._runtime.channels.send("Recon_ScanFindings", ScanFindings(risk_score=0.0, findings=http_data, cve_ids="", source=self))
++        await self._runtime.channels.send("Recon_ScanFindings", ScanFindings(risk_score=0.0, findings=http_data, cve_ids="", source=self.name))
+ 
+     async def heal(self, error: Exception) -> bool:
+         error_type = type(error).__name__.lower()
+@@ -102,6 +98,7 @@ class Soul_Analyst:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Analyst"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "claude-haiku-4-5"
+         self.tier = "Tier0A"
+         self.senses = ['nvd_cve_lookup']
+@@ -114,9 +111,13 @@ class Soul_Analyst:
+     async def instinct(self) -> None:
+         """Instinct cycle for Analyst"""
+         findings = await self._runtime.channels.receive("Recon_ScanFindings")
++        await self._deliver(findings)
++
++    async def _deliver(self, findings: Any) -> None:
++        """Continue with the parcel already removed from the wake channel."""
+         cve_data = await self._sense("nvd_cve_lookup", _pos_0=findings.cve_ids)
+         self.reports_generated += 1
+-        await self._runtime.channels.send("Analyst_SecurityReport", SecurityReport(executive_summary="", risk_score=findings.risk_score, nis2_status="pending", source=self))
++        await self._runtime.channels.send("Analyst_SecurityReport", SecurityReport(executive_summary="", risk_score=findings.risk_score, nis2_status="pending", source=self.name))
+ 
+     async def heal(self, error: Exception) -> bool:
+         error_type = type(error).__name__.lower()
+@@ -141,6 +142,7 @@ def build_runtime() -> NousRuntime:
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         cost_ceiling=COST_CEILING,
+     )
++    rt._message_contracts = (('ScanFindings', (('risk_score', 'float', None), ('findings', 'string', None), ('cve_ids', 'string', None), ('source', 'SoulRef', None))), ('SecurityReport', (('executive_summary', 'string', None), ('risk_score', 'float', None), ('nis2_status', 'string', None), ('source', 'SoulRef', None))))
+ 
+     _soul_recon = Soul_Recon(rt)
+     rt.add_soul(SoulRunner(
+@@ -151,6 +153,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
++        model="claude-sonnet-4-5",
+     ))
+ 
+     _soul_analyst = Soul_Analyst(rt)
+@@ -158,10 +161,12 @@ def build_runtime() -> NousRuntime:
+         name="Analyst",
+         wake_strategy=SoulWakeStrategy.LISTENER,
+         instinct_fn=_soul_analyst.instinct,
++        delivery_fn=_soul_analyst._deliver,
+         heal_fn=_soul_analyst.heal,
+         listen_channel="Recon_ScanFindings",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
++        model="claude-haiku-4-5",
+     ))
+ 
+     return rt
+diff --git a/metabolism_test.py b/metabolism_test.py
+index 9527b59e7de5898005888ccc77246b6efde1d91e..fe6258aa40a8d7b3bfcf59bf169fcfde37c533cd 100644
+--- a/metabolism_test.py
++++ b/metabolism_test.py
+@@ -7,8 +7,7 @@ from __future__ import annotations
+ 
+ import asyncio
+ import logging
+-import time
+-from typing import Any, Optional
++from typing import Any
+ 
+ try:
+     from pydantic import BaseModel, Field
+@@ -16,12 +15,7 @@ except ImportError:
+     BaseModel = object
+     def Field(**kw): return kw.get('default')
+ 
+-from runtime import (
+-    NousRuntime, SoulRunner, SoulWakeStrategy,
+-    CircuitBreakerTripped, CostTracker, SenseCache,
+-    ChannelRegistry, SenseExecutor, DistributedRuntime,
+-)
+-from metabolism_engine import MetabolismEngine, MetabolismConfig
++from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
+ 
+ log = logging.getLogger('nous.runtime')
+ 
+@@ -52,6 +46,7 @@ class Soul_Worker:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Worker"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v4-flash"
+         self.tier = "Tier0A"
+         self.senses = ['http_get']
+@@ -87,6 +82,7 @@ class Soul_Supervisor:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Supervisor"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v4-flash"
+         self.tier = "Tier0B"
+         self.senses = []
+@@ -121,6 +117,7 @@ class Soul_Logger:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Logger"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v4-flash"
+         self.tier = "Tier0B"
+         self.senses = []
+@@ -157,6 +154,7 @@ def build_runtime() -> NousRuntime:
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         cost_ceiling=COST_CEILING,
+     )
++    rt._message_contracts = (('Report', (('text', 'str', None),)), ('ScanData', (('url', 'str', None),)))
+ 
+     _soul_worker = Soul_Worker(rt)
+     rt.add_soul(SoulRunner(
+@@ -167,6 +165,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
++        model="deepseek-v4-flash",
+     ))
+ 
+     _soul_supervisor = Soul_Supervisor(rt)
+@@ -178,6 +177,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel="Worker_ScanData",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0B",
++        model="deepseek-v4-flash",
+     ))
+ 
+     _soul_logger = Soul_Logger(rt)
+@@ -189,6 +189,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel="Supervisor_Report",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0B",
++        model="deepseek-v4-flash",
+     ))
+ 
+     return rt
+diff --git a/mitosis_test.py b/mitosis_test.py
+index 617df81ead98418451d588670f1223bc134e3625..c30c0729633c84639edcf567fbdd4b5d397d5771 100644
+--- a/mitosis_test.py
++++ b/mitosis_test.py
+@@ -7,8 +7,7 @@ from __future__ import annotations
+ 
+ import asyncio
+ import logging
+-import time
+-from typing import Any, Optional
++from typing import Any
+ 
+ try:
+     from pydantic import BaseModel, Field
+@@ -16,11 +15,7 @@ except ImportError:
+     BaseModel = object
+     def Field(**kw): return kw.get('default')
+ 
+-from runtime import (
+-    NousRuntime, SoulRunner, SoulWakeStrategy,
+-    CircuitBreakerTripped, CostTracker, SenseCache,
+-    ChannelRegistry, SenseExecutor, DistributedRuntime,
+-)
++from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
+ from mitosis_engine import MitosisEngine, MitosisConfig
+ 
+ log = logging.getLogger('nous.runtime')
+@@ -55,6 +50,7 @@ class Soul_Scanner:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Scanner"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "claude-sonnet"
+         self.tier = "Tier0A"
+         self.senses = ['http_get']
+@@ -119,6 +115,7 @@ class Soul_Analyzer:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Analyzer"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v3"
+         self.tier = "Tier1"
+         self.senses = ['http_post']
+@@ -131,6 +128,10 @@ class Soul_Analyzer:
+     async def instinct(self) -> None:
+         """Instinct cycle for Analyzer"""
+         msg = await self._runtime.channels.receive("Scanner_ScanResult")
++        await self._deliver(msg)
++
++    async def _deliver(self, msg: Any) -> None:
++        """Continue with the parcel already removed from the wake channel."""
+         self.analyzed += 1
+         if (msg.confidence > 0.8):
+             await self._runtime.channels.send("Analyzer_Alert", Alert(level="high", message=msg.data))
+@@ -157,6 +158,7 @@ class Soul_Analyzer:
+             "error_count": getattr(self, "_error_count", 0),
+             "analyzed": self.analyzed,
+         }
++        if _metrics is not None: metrics["queue_depth"] = _metrics.get("queue_depth", metrics["queue_depth"])
+         return (metrics.get("queue_depth", 0) > 5)
+ 
+     @classmethod
+@@ -172,6 +174,7 @@ class Soul_Reporter:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Reporter"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "llama-8b"
+         self.tier = "Cerebras"
+         self.senses = ['http_post']
+@@ -184,6 +187,10 @@ class Soul_Reporter:
+     async def instinct(self) -> None:
+         """Instinct cycle for Reporter"""
+         alert = await self._runtime.channels.receive("Analyzer_Alert")
++        await self._deliver(alert)
++
++    async def _deliver(self, alert: Any) -> None:
++        """Continue with the parcel already removed from the wake channel."""
+         self.reports_sent += 1
+         await self._sense("http_post", url="https://hooks.slack.com/notify", body=alert.message)
+ 
+@@ -210,6 +217,7 @@ def build_runtime() -> NousRuntime:
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         cost_ceiling=COST_CEILING,
+     )
++    rt._message_contracts = (('Alert', (('level', 'string', None), ('message', 'string', None))), ('ScanResult', (('source', 'string', None), ('data', 'string', None), ('confidence', 'float', '0.0'))))
+ 
+     _soul_scanner = Soul_Scanner(rt)
+     rt.add_soul(SoulRunner(
+@@ -220,6 +228,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
++        model="claude-sonnet",
+     ))
+ 
+     _soul_analyzer = Soul_Analyzer(rt)
+@@ -227,10 +236,12 @@ def build_runtime() -> NousRuntime:
+         name="Analyzer",
+         wake_strategy=SoulWakeStrategy.LISTENER,
+         instinct_fn=_soul_analyzer.instinct,
++        delivery_fn=_soul_analyzer._deliver,
+         heal_fn=_soul_analyzer.heal,
+         listen_channel="Scanner_ScanResult",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier1",
++        model="deepseek-v3",
+     ))
+ 
+     _soul_reporter = Soul_Reporter(rt)
+@@ -238,10 +249,12 @@ def build_runtime() -> NousRuntime:
+         name="Reporter",
+         wake_strategy=SoulWakeStrategy.LISTENER,
+         instinct_fn=_soul_reporter.instinct,
++        delivery_fn=_soul_reporter._deliver,
+         heal_fn=_soul_reporter.heal,
+         listen_channel="Analyzer_Alert",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Cerebras",
++        model="llama-8b",
+     ))
+ 
+ 
+@@ -257,7 +270,8 @@ def build_runtime() -> NousRuntime:
+             clone_tier="Groq",
+             verify=True,
+         ),
+-        clone_factory=lambda name, tier, rt=rt: Soul_Scanner.clone_factory(name, tier, rt),
++        clone_factory=lambda name, tier, parent=_soul_scanner: Soul_Scanner.clone_factory(name, tier, parent._runtime),
++        listen_channel=None,
+     )
+     mitosis.register(
+         "Analyzer",
+@@ -269,7 +283,8 @@ def build_runtime() -> NousRuntime:
+             clone_tier=None,
+             verify=True,
+         ),
+-        clone_factory=lambda name, tier, rt=rt: Soul_Analyzer.clone_factory(name, tier, rt),
++        clone_factory=lambda name, tier, parent=_soul_analyzer: Soul_Analyzer.clone_factory(name, tier, parent._runtime),
++        listen_channel="Scanner_ScanResult",
+     )
+     rt._mitosis_engine = mitosis
+ 
+diff --git a/mutation_test_gen.py b/mutation_test_gen.py
+index 73aac3cb20e94e68d465e31d469beee2cd4c0d66..87d52a9a864296416adbfbcdff68f1cc351bfcc0 100644
+--- a/mutation_test_gen.py
++++ b/mutation_test_gen.py
+@@ -7,8 +7,7 @@ from __future__ import annotations
+ 
+ import asyncio
+ import logging
+-import time
+-from typing import Any, Optional
++from typing import Any
+ 
+ try:
+     from pydantic import BaseModel, Field
+@@ -16,11 +15,7 @@ except ImportError:
+     BaseModel = object
+     def Field(**kw): return kw.get('default')
+ 
+-from runtime import (
+-    NousRuntime, SoulRunner, SoulWakeStrategy,
+-    CircuitBreakerTripped, CostTracker, SenseCache,
+-    ChannelRegistry, SenseExecutor, DistributedRuntime,
+-)
++from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
+ from immune_engine import ImmuneEngine, ImmuneConfig
+ 
+ log = logging.getLogger('nous.runtime')
+diff --git a/retire_test.py b/retire_test.py
+index cd6ee79bd94ad5ec442a364c459bbc7f46ecf135..b13f397e9fce5f4711110021f50af296f79f2bd7 100644
+--- a/retire_test.py
++++ b/retire_test.py
+@@ -7,8 +7,7 @@ from __future__ import annotations
+ 
+ import asyncio
+ import logging
+-import time
+-from typing import Any, Optional
++from typing import Any
+ 
+ try:
+     from pydantic import BaseModel, Field
+@@ -16,11 +15,7 @@ except ImportError:
+     BaseModel = object
+     def Field(**kw): return kw.get('default')
+ 
+-from runtime import (
+-    NousRuntime, SoulRunner, SoulWakeStrategy,
+-    CircuitBreakerTripped, CostTracker, SenseCache,
+-    ChannelRegistry, SenseExecutor, DistributedRuntime,
+-)
++from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
+ from mitosis_engine import MitosisEngine, MitosisConfig
+ 
+ log = logging.getLogger('nous.runtime')
+@@ -54,6 +49,7 @@ class Soul_Scanner:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Scanner"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v4-flash"
+         self.tier = "Tier0A"
+         self.senses = ['http_get']
+@@ -122,6 +118,7 @@ class Soul_Analyzer:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Analyzer"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v4-flash"
+         self.tier = "Tier0A"
+         self.senses = ['http_get']
+@@ -183,6 +180,7 @@ class Soul_Reporter:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Reporter"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v4-flash"
+         self.tier = "Tier0B"
+         self.senses = []
+@@ -219,6 +217,7 @@ def build_runtime() -> NousRuntime:
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         cost_ceiling=COST_CEILING,
+     )
++    rt._message_contracts = (('AnalysisResult', (('summary', 'str', None), ('score', 'float', None))), ('ScanResult', (('url', 'str', None), ('status', 'int', None))))
+ 
+     _soul_scanner = Soul_Scanner(rt)
+     rt.add_soul(SoulRunner(
+@@ -229,6 +228,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
++        model="deepseek-v4-flash",
+     ))
+ 
+     _soul_analyzer = Soul_Analyzer(rt)
+@@ -240,6 +240,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel="Scanner_ScanResult",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
++        model="deepseek-v4-flash",
+     ))
+ 
+     _soul_reporter = Soul_Reporter(rt)
+@@ -251,6 +252,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel="Analyzer_AnalysisResult",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0B",
++        model="deepseek-v4-flash",
+     ))
+ 
+ 
+@@ -266,7 +268,8 @@ def build_runtime() -> NousRuntime:
+             clone_tier="Groq",
+             verify=True,
+         ),
+-        clone_factory=lambda name, tier, rt=rt: Soul_Scanner.clone_factory(name, tier, rt),
++        clone_factory=lambda name, tier, parent=_soul_scanner: Soul_Scanner.clone_factory(name, tier, parent._runtime),
++        listen_channel=None,
+     )
+     mitosis._configs["Scanner"].retire_trigger_fn = _soul_scanner._retire_check
+     mitosis._configs["Scanner"].retire_cooldown_seconds = 120
+@@ -281,7 +284,8 @@ def build_runtime() -> NousRuntime:
+             clone_tier="Cerebras",
+             verify=True,
+         ),
+-        clone_factory=lambda name, tier, rt=rt: Soul_Analyzer.clone_factory(name, tier, rt),
++        clone_factory=lambda name, tier, parent=_soul_analyzer: Soul_Analyzer.clone_factory(name, tier, parent._runtime),
++        listen_channel="Scanner_ScanResult",
+     )
+     mitosis._configs["Analyzer"].retire_trigger_fn = _soul_analyzer._retire_check
+     mitosis._configs["Analyzer"].retire_cooldown_seconds = 180
+diff --git a/symbiosis_test.py b/symbiosis_test.py
+index 3dafa25d7ca43e98609c4f76e5a01fd8508dffe8..5016dbc15d0d26acef2192065ddacc6b334c358b 100644
+--- a/symbiosis_test.py
++++ b/symbiosis_test.py
+@@ -7,8 +7,7 @@ from __future__ import annotations
+ 
+ import asyncio
+ import logging
+-import time
+-from typing import Any, Optional
++from typing import Any
+ 
+ try:
+     from pydantic import BaseModel, Field
+@@ -16,12 +15,7 @@ except ImportError:
+     BaseModel = object
+     def Field(**kw): return kw.get('default')
+ 
+-from runtime import (
+-    NousRuntime, SoulRunner, SoulWakeStrategy,
+-    CircuitBreakerTripped, CostTracker, SenseCache,
+-    ChannelRegistry, SenseExecutor, DistributedRuntime,
+-)
+-from symbiosis_engine import SymbiosisEngine, BondConfig
++from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
+ 
+ log = logging.getLogger('nous.runtime')
+ 
+@@ -53,6 +47,7 @@ class Soul_Scout:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Scout"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v4-flash"
+         self.tier = "Tier0A"
+         self.senses = ['http_get']
+@@ -89,6 +84,7 @@ class Soul_Analyst:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Analyst"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v4-flash"
+         self.tier = "Tier0A"
+         self.senses = []
+@@ -125,6 +121,7 @@ class Soul_Reporter:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Reporter"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v4-flash"
+         self.tier = "Tier0B"
+         self.senses = []
+@@ -161,6 +158,7 @@ def build_runtime() -> NousRuntime:
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         cost_ceiling=COST_CEILING,
+     )
++    rt._message_contracts = (('ScanData', (('url', 'str', None), ('score', 'float', None))), ('Summary', (('text', 'str', None),)))
+ 
+     _soul_scout = Soul_Scout(rt)
+     rt.add_soul(SoulRunner(
+@@ -171,6 +169,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
++        model="deepseek-v4-flash",
+     ))
+ 
+     _soul_analyst = Soul_Analyst(rt)
+@@ -182,6 +181,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel="Scout_ScanData",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
++        model="deepseek-v4-flash",
+     ))
+ 
+     _soul_reporter = Soul_Reporter(rt)
+@@ -193,6 +193,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel="Analyst_Summary",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0B",
++        model="deepseek-v4-flash",
+     ))
+ 
+     return rt
+diff --git a/telemetry_test.py b/telemetry_test.py
+index cba4af14ec0a55bd087c7dab00d077d41441cf72..fc00ef61728d63960b495e8d86970826152400a1 100644
+--- a/telemetry_test.py
++++ b/telemetry_test.py
+@@ -7,8 +7,7 @@ from __future__ import annotations
+ 
+ import asyncio
+ import logging
+-import time
+-from typing import Any, Optional
++from typing import Any
+ 
+ try:
+     from pydantic import BaseModel, Field
+@@ -16,14 +15,10 @@ except ImportError:
+     BaseModel = object
+     def Field(**kw): return kw.get('default')
+ 
+-from runtime import (
+-    NousRuntime, SoulRunner, SoulWakeStrategy,
+-    CircuitBreakerTripped, CostTracker, SenseCache,
+-    ChannelRegistry, SenseExecutor, DistributedRuntime,
+-)
++from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
+ from mitosis_engine import MitosisEngine, MitosisConfig
+ from immune_engine import ImmuneEngine, ImmuneConfig
+-from telemetry_engine import TelemetryEngine, TelemetryConfig, SpanKind, SpanStatus
++from telemetry_engine import TelemetryEngine, TelemetryConfig
+ 
+ log = logging.getLogger('nous.runtime')
+ 
+@@ -55,6 +50,7 @@ class Soul_Scanner:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Scanner"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v4-flash"
+         self.tier = "Tier0A"
+         self.senses = ['http_get']
+@@ -117,6 +113,7 @@ class Soul_Analyzer:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Analyzer"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v4-flash"
+         self.tier = "Tier0B"
+         self.senses = []
+@@ -151,6 +148,7 @@ class Soul_Reporter:
+     def __init__(self, runtime: NousRuntime) -> None:
+         self.name = "Reporter"
+         self._runtime = runtime
++        self._mood = None
+         self.model = "deepseek-v4-flash"
+         self.tier = "Tier0B"
+         self.senses = []
+@@ -187,6 +185,7 @@ def build_runtime() -> NousRuntime:
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         cost_ceiling=COST_CEILING,
+     )
++    rt._message_contracts = (('Report', (('summary', 'str', None),)), ('ScanResult', (('url', 'str', None), ('status', 'int', None))))
+ 
+     # ═══ Telemetry Engine ═══
+     _telemetry = TelemetryEngine(TelemetryConfig(
+@@ -209,6 +208,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
++        model="deepseek-v4-flash",
+     ))
+ 
+     _soul_analyzer = Soul_Analyzer(rt)
+@@ -220,6 +220,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel="Scanner_ScanResult",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0B",
++        model="deepseek-v4-flash",
+     ))
+ 
+     _soul_reporter = Soul_Reporter(rt)
+@@ -231,6 +232,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel="Analyzer_Report",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0B",
++        model="deepseek-v4-flash",
+     ))
+ 
+ 
+@@ -246,7 +248,8 @@ def build_runtime() -> NousRuntime:
+             clone_tier=None,
+             verify=True,
+         ),
+-        clone_factory=lambda name, tier, rt=rt: Soul_Scanner.clone_factory(name, tier, rt),
++        clone_factory=lambda name, tier, parent=_soul_scanner: Soul_Scanner.clone_factory(name, tier, parent._runtime),
++        listen_channel=None,
+     )
+     mitosis._configs["Scanner"].retire_trigger_fn = _soul_scanner._retire_check
+     mitosis._configs["Scanner"].retire_cooldown_seconds = 120
+diff --git a/templates/trading_floor.py b/templates/trading_floor.py
+index 8e9dda1c3f87d42d6b0fc5f2e2863d78e4c319b5..be8a3e8493f27ba325ace50df07547afcab3140f 100644
+--- a/templates/trading_floor.py
++++ b/templates/trading_floor.py
+@@ -7,8 +7,7 @@ from __future__ import annotations
+ 
+ import asyncio
+ import logging
+-import time
+-from typing import Any, Optional
++from typing import Any
+ 
+ try:
+     from pydantic import BaseModel, Field
+@@ -16,17 +15,10 @@ except ImportError:
+     BaseModel = object
+     def Field(**kw): return kw.get('default')
+ 
+-from runtime import (
+-    NousRuntime, SoulRunner, SoulWakeStrategy,
+-    CircuitBreakerTripped, CostTracker, SenseCache,
+-    ChannelRegistry, SenseExecutor, DistributedRuntime,
+-)
++from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
+ from mitosis_engine import MitosisEngine, MitosisConfig
+ from immune_engine import ImmuneEngine, ImmuneConfig
+-from telemetry_engine import TelemetryEngine, TelemetryConfig, SpanKind, SpanStatus
+-from consciousness_engine import ConsciousnessEngine, ConsciousnessConfig
+-from metabolism_engine import MetabolismEngine, MetabolismConfig
+-from symbiosis_engine import SymbiosisEngine, BondConfig
++from telemetry_engine import TelemetryEngine, TelemetryConfig
+ from dream_engine import DreamEngine, DreamConfig
+ 
+ log = logging.getLogger('nous.runtime')
+@@ -205,6 +197,10 @@ class Soul_Executor:
+     async def instinct(self) -> None:
+         """Instinct cycle for Executor"""
+         signal = await self._runtime.channels.receive("Strategist_TradeSignal")
++        await self._deliver(signal)
++
++    async def _deliver(self, signal: Any) -> None:
++        """Continue with the parcel already removed from the wake channel."""
+         if not ((signal.confidence > 0.7)):
+             await asyncio.sleep(HEARTBEAT_SECONDS * 10)
+             return
+@@ -246,6 +242,10 @@ class Soul_RiskGuard:
+     async def instinct(self) -> None:
+         """Instinct cycle for RiskGuard"""
+         order = await self._runtime.channels.receive("Executor_TradeOrder")
++        await self._deliver(order)
++
++    async def _deliver(self, order: Any) -> None:
++        """Continue with the parcel already removed from the wake channel."""
+         if not ((order is not None)):
+             await asyncio.sleep(HEARTBEAT_SECONDS * 15)
+             return
+@@ -278,6 +278,7 @@ def build_runtime() -> NousRuntime:
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         cost_ceiling=COST_CEILING,
+     )
++    rt._message_contracts = (('PriceSnapshot', (('symbol', 'string', None), ('price', 'float', None), ('volume', 'float', None), ('change_pct', 'float', None), ('timestamp', 'string', None))), ('RiskAlert', (('level', 'string', None), ('message', 'string', None), ('exposure', 'float', None), ('drawdown', 'float', None))), ('TradeOrder', (('symbol', 'string', None), ('side', 'string', None), ('quantity', 'float', None), ('price', 'float', None), ('order_type', 'string', None))), ('TradeSignal', (('symbol', 'string', None), ('action', 'string', None), ('confidence', 'float', None), ('reason', 'string', None))))
+ 
+     # ═══ Telemetry Engine ═══
+     _telemetry = TelemetryEngine(TelemetryConfig(
+@@ -320,6 +321,7 @@ def build_runtime() -> NousRuntime:
+         name="Executor",
+         wake_strategy=SoulWakeStrategy.LISTENER,
+         instinct_fn=_soul_executor.instinct,
++        delivery_fn=_soul_executor._deliver,
+         heal_fn=_soul_executor.heal,
+         listen_channel="Strategist_TradeSignal",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+@@ -332,6 +334,7 @@ def build_runtime() -> NousRuntime:
+         name="RiskGuard",
+         wake_strategy=SoulWakeStrategy.LISTENER,
+         instinct_fn=_soul_riskguard.instinct,
++        delivery_fn=_soul_riskguard._deliver,
+         heal_fn=_soul_riskguard.heal,
+         listen_channel="Executor_TradeOrder",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+@@ -352,7 +355,8 @@ def build_runtime() -> NousRuntime:
+             clone_tier="Cerebras",
+             verify=True,
+         ),
+-        clone_factory=lambda name, tier, rt=rt: Soul_Watcher.clone_factory(name, tier, rt),
++        clone_factory=lambda name, tier, parent=_soul_watcher: Soul_Watcher.clone_factory(name, tier, parent._runtime),
++        listen_channel=None,
+     )
+     mitosis._configs["Watcher"].retire_trigger_fn = _soul_watcher._retire_check
+     mitosis._configs["Watcher"].retire_cooldown_seconds = 120
+diff --git a/tests/regression_baseline.json b/tests/regression_baseline.json
+index b30bd4ab1673850864d3b5bf6e859448c13cf7bb..540f174e97da4bb857ea167d23082d0074b9c678 100644
+--- a/tests/regression_baseline.json
++++ b/tests/regression_baseline.json
+@@ -1,31 +1,31 @@
+ {
+   "aml_transaction_governance.nous": {
+     "error": null,
+-    "hash": "56a2f860f60ee1a363f7418af1896882fc46d7f42d555827fa902a88a257ca60",
++    "hash": "d90552d5b4ecbd22e12c160057be707e7bdd34f84518bcc487e5252f77649d36",
+     "replay_block": false,
+     "skipped": false
+   },
+   "compiler.nous": {
+     "error": null,
+-    "hash": "3df846c75511746f20ad1212ca444ef457df54f15285fe102d8f8b41293b1066",
++    "hash": "6ef2b2ba90d241cace8f1664abd6804031ce33679d702bbc2d2fb1cea3dbd75c",
+     "replay_block": false,
+     "skipped": false
+   },
+   "consciousness_test.nous": {
+     "error": null,
+-    "hash": "ad05e94819575299268a092d83e7147e22b970555a42af9d8b8ec4b47aad2b19",
++    "hash": "ce14038f67ca76360218d03f7c62c33c03ed780b3ad5876c244cd4a916ec0011",
+     "replay_block": false,
+     "skipped": false
+   },
+   "cross_world_command.nous": {
+     "error": null,
+-    "hash": "adb86ec05f5d9a4016fdb126a20a44327216860c1bab8b56f376e6547168bba7",
++    "hash": "3503aee311ea6dde21a48ef2571bfc6b5cc53a535500920aac927ead28bfb428",
+     "replay_block": false,
+     "skipped": false
+   },
+   "cross_world_test.nous": {
+     "error": null,
+-    "hash": "ffd25c6dee2415c9297d1e617cd9074a2634989cf545ef272ba8b85e457093b2",
++    "hash": "3aaeb05db9b930612b368ad746993af637251568b467e82af4b199aacabc7b0c",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -37,19 +37,19 @@
+   },
+   "dream_lucid_test.nous": {
+     "error": null,
+-    "hash": "2143367f7b900a0bccf0772952aba3eb6e91982bb4f693ee96e998205f817567",
++    "hash": "53c864c3bec1a07a4de48b86c4d19602c7f93db691d357df2d9ea16a17cb0cb3",
+     "replay_block": false,
+     "skipped": false
+   },
+   "dream_test.nous": {
+     "error": null,
+-    "hash": "590ad6f6e08c76632ac6f5dafe50949ea91125420960a29f8c7a1ebec07aa8a8",
++    "hash": "279e89780023008a56b5eb9af726f2860aa9c078a064c83c1a924c844bdf136f",
+     "replay_block": false,
+     "skipped": false
+   },
+   "examples/demos/cert-4679350/source.nous": {
+     "error": null,
+-    "hash": "c48abf43d99d8412388be208e80b5c99cfa7620d68ef723e946f2096ed5b7012",
++    "hash": "ba9e8dd9299cb4c90a2b9391922eb4d7865f220e869ed795e5277d7a616cf09c",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -61,79 +61,79 @@
+   },
+   "gate_alpha.nous": {
+     "error": null,
+-    "hash": "840dcdd8298e4d87fe939d734ea94d0a2afa71dc05d674be5a190af49c59fa84",
++    "hash": "96df536df9ce20530d2e9d5db1b2cb8df66be64f79d4f0e9d69b74f1af74e901",
+     "replay_block": false,
+     "skipped": false
+   },
+   "gate_alpha_test.nous": {
+     "error": null,
+-    "hash": "85af30b9a1ae42c0ad6d483b095a23d7152766a705fe3c2a87c1433d59859a0d",
++    "hash": "4515bdccf1b29bbc49e4824e2a62b015f6d559dd11200a59bd19887d21af5803",
+     "replay_block": false,
+     "skipped": false
+   },
+   "greek_tax_advisor.nous": {
+     "error": null,
+-    "hash": "72967518bb2af38d768e824b2bb24bc0ea46198fd77eddb751a90bf09b61c726",
++    "hash": "0bb5b586062be3ae41ad032aa309150b2ef371006aec7b272e2000ac02b0acdb",
+     "replay_block": false,
+     "skipped": false
+   },
+   "immune_test.nous": {
+     "error": null,
+-    "hash": "08de2c7c7dc946141d3ef7b99165e50bf7bfcdb525e36f236b4e216a7a90d3d0",
++    "hash": "e7a9e85d195ddb3541223cb86575fbbe8175415f8e4e54bb620fe749f32911df",
+     "replay_block": false,
+     "skipped": false
+   },
+   "import_test.nous": {
+     "error": null,
+-    "hash": "5e284ee4846a3ef6a08c7a0376f2ae8fd4faf310c1bed509cabaccfcf2083ec6",
++    "hash": "231e491a38ba747ce230440072a360903a9eb4d1c8c91eb08cb9c0c72a6b7612",
+     "replay_block": false,
+     "skipped": false
+   },
+   "infra_monitor.nous": {
+     "error": null,
+-    "hash": "4e754999adb6f1b0cd2feebbbfa2b6af63008366e21014bf9f5a61a4a6cf7710",
++    "hash": "86da896b8575d43d12a519e966326e060468f80fb6a91ccdd02be7c149713f07",
+     "replay_block": false,
+     "skipped": false
+   },
+   "kerberus.nous": {
+     "error": null,
+-    "hash": "6ec026fce374ae4960da197a44ef25232e1d59e9353411cd4d11fe023dcaac80",
++    "hash": "490ffa88108aa5cf8fc481ab812e6b12aadfa2ebd327f41e83631b44fdeaac79",
+     "replay_block": false,
+     "skipped": false
+   },
+   "loan_approval.nous": {
+     "error": null,
+-    "hash": "3706f13b3cf99a1d48c5988428e5b6d62fd7a33948f971b5d991906f6c5c5700",
++    "hash": "345d4950c2d03e89e3d52d3f02253e96a05beb60ea82ad5cfadaf37df746a8ea",
+     "replay_block": false,
+     "skipped": false
+   },
+   "mcp_example.nous": {
+     "error": null,
+-    "hash": "09636ecb8f6970cfeb3457874d052aab59bfb0d2b7e6c3edd2471e1ded0bf9b9",
++    "hash": "59b5436b13a7e103d5846f7b085bd335a2697220f33de7f163a93710ef6c5c9d",
+     "replay_block": false,
+     "skipped": false
+   },
+   "metabolism_test.nous": {
+     "error": null,
+-    "hash": "e39f1c4ba95e7a2c0a7336db3a111b60ca3fad56542440bc51c52f2d89a457d8",
++    "hash": "6d2fb9cf794de5ef8b8d897e2067f3edcf569d1c4a64cedf82e9cb1f7d3b7b17",
+     "replay_block": false,
+     "skipped": false
+   },
+   "mitosis_test.nous": {
+     "error": null,
+-    "hash": "c8703e1d606421a5fd396371576921fd42be44dcb81fb47fd8aa25992f1ea1b8",
++    "hash": "7ec31533543e35f194ad99a0a6b960108fd10aaef42dec5a93fb846727c2e647",
+     "replay_block": false,
+     "skipped": false
+   },
+   "mutation_test.nous": {
+     "error": null,
+-    "hash": "7dd3206edcee00be3eeed68b0ea73b0b650e57e3e786bea3de149fb61a2bf257",
++    "hash": "15afc7a5922bef53a2afb65a5fd6c799c9593e36d5fd12730b7cdcdae541feca",
+     "replay_block": false,
+     "skipped": false
+   },
+   "noesis_alpha.nous": {
+     "error": null,
+-    "hash": "a15b41196c70eb38875c357f2dfe2a8ac42127cd3bd969a36d1a60e621375f12",
++    "hash": "b3bdea21fe1d2aab14873bf3adf74e8c67339ec4a44d543c2d59a78d88de9388",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -163,19 +163,19 @@
+   },
+   "retire_test.nous": {
+     "error": null,
+-    "hash": "696fd8490990a6e17ca3ea57f255e74a89884032ebb203f1b99cd55d1b6d42e4",
++    "hash": "99033bf8c2723249d9b0976efc6d7a2321ba8df5150b17e83c4716a020f4a2b0",
+     "replay_block": false,
+     "skipped": false
+   },
+   "signals.nous": {
+     "error": null,
+-    "hash": "ea9ffb88937054f20486616210195f30e68d9c72b341107a3ff382eff1037dd1",
++    "hash": "1b53c76df4ea40e1978146187eb02ec8fb0186206990f1ac805dff31a166491a",
+     "replay_block": false,
+     "skipped": false
+   },
+   "stdlib/aggregator/main.nous": {
+     "error": null,
+-    "hash": "db0ec2d07ddd68cbfe43424a4fea546c6f085a6195707df31c00606cbf97ec65",
++    "hash": "03d9e9621dce505ef49812fd1d4486b5114935c662bf952b8e95b098e9434355",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -187,13 +187,13 @@
+   },
+   "stdlib/router/main.nous": {
+     "error": null,
+-    "hash": "aa654a11f198522c5a9dd2c8e5788a3e8b7d4aaf8e6d17fa01e0dccb1be6ed74",
++    "hash": "a66f50f230ed4402fdbff654f342e04c39fd68ce7fe3231ecfaf3e8ddbcf3008",
+     "replay_block": false,
+     "skipped": false
+   },
+   "stdlib/scheduler/main.nous": {
+     "error": null,
+-    "hash": "926c08e57f3e21bab557ce22d35cd00bb5dfd43e6027650a04a1323d88df8712",
++    "hash": "d5df8a5607041d0bd5c64a883b22b66fa08d91185b2193faa07f1bbf53fbc9a1",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -205,115 +205,115 @@
+   },
+   "symbiosis_test.nous": {
+     "error": null,
+-    "hash": "ce023ff40f8578a65051409d81490a10b6294412a44f32f2756b118b504a41ec",
++    "hash": "bb16bf898df2925d018e62fc71297cc5ed14c3497073d64fdcfa39d3c0606829",
+     "replay_block": false,
+     "skipped": false
+   },
+   "telemetry_test.nous": {
+     "error": null,
+-    "hash": "f206dd69c78c7c49310be114b874561893de0f80016f9ca2aadef35124e9a662",
++    "hash": "76760c719312f183076c72f857388869e9ab0629228127b95f277839a678cbea",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/content_pipeline.nous": {
+     "error": null,
+-    "hash": "b936ff3aed042f322f5cfcfc97ef6e9849cacc8f173610fa7425b338a789027e",
++    "hash": "677eba72edba1c67dc94a45e2574313cb49335d722d27bf86c9c7629eb2035de",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/cost_cap_basic.nous": {
+     "error": null,
+-    "hash": "d2cf647ca9c6379befcce86f4fcc5268cdc71ba9e4c3ebbdcf60cbc7111330dc",
++    "hash": "f0bb60fb25d9cf2f35b005e055e844e801cfb8932073b4f3f941439cb06394c7",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/cost_cap_emit_demo.nous": {
+     "error": null,
+-    "hash": "31a5d378c009fea516771b9c0495658d0c93a567cb6db72830c6a29061d180cf",
++    "hash": "7abab5dfe05d5ce6f80194df845afacf82c63953cfe18abe26e6e76fa1f5b352",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/cost_cap_with_souls.nous": {
+     "error": null,
+-    "hash": "c48abf43d99d8412388be208e80b5c99cfa7620d68ef723e946f2096ed5b7012",
++    "hash": "ba9e8dd9299cb4c90a2b9391922eb4d7865f220e869ed795e5277d7a616cf09c",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/coverage_farkas_demo.nous": {
+     "error": null,
+-    "hash": "3908759d19f2c4def0766b83287185f044028a5e939048280d923f27316a3be1",
++    "hash": "562d5779058ed401ef935c9c5a94d2da7ce729ce2e4e5a97bb729d2e764341f1",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/customer_service.nous": {
+     "error": null,
+-    "hash": "a831a6c32bdac484603d52c06686b2cd41389412fc8162bac3be4c42c5e4829f",
++    "hash": "f06954c9f48f927c293e0d2974e6bad6a30a23f8b1859b2e8f83b4444423208f",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/governance_demo.nous": {
+     "error": null,
+-    "hash": "e2df807f53fdb8624d59f447993ad762d3345aa3574453229319678fba08b35e",
++    "hash": "fa77b42ffcf1734a9f6740b06f5d0f648ae20897deccb4218571f10061f8e27d",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/market_monitor.nous": {
+     "error": null,
+-    "hash": "8c7e641b8152d9fcc75226f92c7e8a8877f4cd314004eeb782ee83a3790c81b6",
++    "hash": "da25e1bf3f9dd1363f65e7abb3e39cc65182a6c25fefa1d56b2e822a3a925b4b",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/quorum_gated_demo.nous": {
+     "error": null,
+-    "hash": "bb0e7ff5194e252633c6a4c10215fe30f3fdd8626d588e90b9fe0c0a2736ef9c",
++    "hash": "a51ab39596383c4d4efa8bbfcf236c0d0e4194e6ff403481f7f68fd5278ca01b",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/sequence_law_demo.nous": {
+     "error": null,
+-    "hash": "67a70a5cceeba90f400f56f0efe39456f767786a04a13fc1f4b1d70f2536ce86",
++    "hash": "5f810c8ee16665c2aeb10e7ec69b45ffa275c3bc3260723738d883da05897730",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/sycophancy_guard.nous": {
+     "error": null,
+-    "hash": "be259a07c24ad66e3dcdeb3d2be5e8436b301bb12bb61d7d5224ffb274e53eae",
++    "hash": "f39a4d6e7fffcc8fc61160d764a72c267d7d037defc560213dfecfd640a84f10",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/trading_floor.nous": {
+     "error": null,
+-    "hash": "708cac4788a4e5dbaf6f47e10128a08adad7de79a91bab5c5dd385f53bca5b05",
++    "hash": "e29e3beceb28e2325bb3ede6a142d46a9f50ead1a4df5f389876cfd0e5c416ea",
+     "replay_block": false,
+     "skipped": false
+   },
+   "test_deploy_topology.nous": {
+     "error": null,
+-    "hash": "5b3f2a0892aa1ed28d53bdc0bc4a21ce67d340a29fb7dee22630c29e919ddcca",
++    "hash": "18aeee8144bbc5a0ef15f2d8f5fa81d5af8921c8a84e50ccf8ae1d1b023bb5c2",
+     "replay_block": false,
+     "skipped": false
+   },
+   "test_distributed.nous": {
+     "error": null,
+-    "hash": "0fb5a8e9a1785a04fe346aa04650e99e223686c5518da1e27914018d1f8b2cc5",
++    "hash": "25a1e4673e2d8fd81cc9f98d5e81b318b400c3b898a74a6536a07c6e35c32154",
+     "replay_block": false,
+     "skipped": false
+   },
+   "test_emotions.nous": {
+     "error": null,
+-    "hash": "e089e65845ac6bbbb24b7db962d20ef4ccf547411634c6a3385d51e287ee62f4",
++    "hash": "530b1248e2b75643ba3a65a65ffbc6df7a4fed78a35b10c7eb6a7dcca7c6e509",
+     "replay_block": false,
+     "skipped": false
+   },
+   "test_emotions_full.nous": {
+     "error": null,
+-    "hash": "ff1471cbcec36b5c46f7b904a4a0be8578b659695dd4c8cfcf529685b0886e4d",
++    "hash": "978e3119e45de32b524d45b1bc4563c820e1b6489ffb6337746ad22c3ee8a781",
+     "replay_block": false,
+     "skipped": false
+   },
+   "test_lsp_errors.nous": {
+     "error": null,
+-    "hash": "02df4385569fde6d00687b9e4a09a664e79fcd759a227d31faa1e38b932c3661",
++    "hash": "cacbff0ca7e39152d05537fa7177668f31a46cd7ff251c32248c36c927d9788b",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -325,13 +325,13 @@
+   },
+   "test_senses_v2.nous": {
+     "error": null,
+-    "hash": "8223229540486795fc02f40a4a3d403d4714ca83a3cb233f32b90e3749ff1d08",
++    "hash": "281cc1a12135b067707dc9299530ce64a766d9cf9a750ad5460e35e8795b2332",
+     "replay_block": false,
+     "skipped": false
+   },
+   "test_senses_v2_valid.nous": {
+     "error": null,
+-    "hash": "e965af0cb6375bdd010491b319804827783d06023da5b9c61b6b6f06aa1a6188",
++    "hash": "e1d0a9634c0f1ff3980a86b126b46783b3599a454a99153af8db6a9b6f7be296",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -349,7 +349,7 @@
+   },
+   "website/.well-known/nous/vsa-vectors/v1/vsa_conformance_vector_v1.nous": {
+     "error": null,
+-    "hash": "7b03c621cf956c9e47c9efc1067d741c08f5e8732ebf15535271ec9bd2126f40",
++    "hash": "955ba38cb414b36a72355971ef545a328e2a5f5b9063939353166acc15bec4ee",
+     "replay_block": false,
+     "skipped": false
+   }
+diff --git a/tests/test_generated_imports.py b/tests/test_generated_imports.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..edb1b57287f7e865de5520c134c85bcd720a662e
+--- /dev/null
++++ b/tests/test_generated_imports.py
+@@ -0,0 +1,84 @@
++import ast
++from pathlib import Path
++import sys
++from types import ModuleType
++
++import pytest
++
++from codegen import generate_python
++from parser import parse_nous_file
++from runtime import UnpriceableSoulModel, resolve_soul_price
++
++ROOT = Path(__file__).resolve().parents[1]
++SNAPSHOTS = {
++    "dream_lucid_test": "dream_lucid_test.gen",
++    "dream_test": "dream_test.gen",
++    "immune_test": "immune_test",
++    "kerberus": "kerberus",
++    "metabolism_test": "metabolism_test",
++    "mitosis_test": "mitosis_test",
++    "mutation_test": "mutation_test_gen",
++    "retire_test": "retire_test",
++    "symbiosis_test": "symbiosis_test",
++    "telemetry_test": "telemetry_test",
++    "templates/trading_floor": "templates/trading_floor",
++}
++
++
++def generate(name):
++    return generate_python(parse_nous_file(ROOT / (name + ".nous")))
++
++
++@pytest.mark.parametrize("name", SNAPSHOTS)
++def test_snapshot_matches_compiler(name, monkeypatch):
++    source = generate(name)
++    assert (ROOT / (SNAPSHOTS[name] + ".py")).read_bytes() == source.encode()
++    mod = ModuleType("generated_example")
++    monkeypatch.setitem(sys.modules, mod.__name__, mod)
++    exec(compile(source, name, "exec"), vars(mod))
++    program = parse_nous_file(ROOT / (name + ".nous"))
++    for soul in program.souls:
++        if soul.mind is None:
++            continue
++        try:
++            resolve_soul_price(soul.mind.model)
++        except UnpriceableSoulModel as expected:
++            with pytest.raises(UnpriceableSoulModel) as refused:
++                mod.build_runtime()
++            assert refused.value.model == expected.model
++            assert refused.value.reason == expected.reason
++            return
++    assert mod.build_runtime().world_name == mod.WORLD_NAME
++
++
++@pytest.mark.parametrize("name", [
++    *SNAPSHOTS, "signals", "gate_alpha", "stdlib/scheduler/main",
++    "test_distributed", "test_replay", "test_emotions", "test_emotions_full",
++])
++def test_generated_imports(name):
++    checker = pytest.importorskip("pyflakes.checker")
++    messages = pytest.importorskip("pyflakes.messages")
++    problems = checker.Checker(ast.parse(generate(name))).messages
++    assert not [str(m) for m in problems if isinstance(
++        m, (messages.UnusedImport, messages.UndefinedName, messages.UndefinedLocal)
++    )]
++
++
++def test_distributed_builder_omits_local_engines():
++    program = parse_nous_file(ROOT / "templates/trading_floor.nous")
++    distributed = parse_nous_file(ROOT / "test_distributed.nous")
++    program = program.model_copy(update={"topology": distributed.topology})
++    source = generate_python(program)
++    compile(source, "distributed", "exec")
++    modules = {n.module for n in ast.parse(source).body if isinstance(n, ast.ImportFrom)}
++    assert "telemetry_engine" in modules
++    assert not modules.intersection({"immune_engine", "mitosis_engine", "dream_engine"})
++
++
++def test_clock_and_optional_are_per_program():
++    scheduler = generate("stdlib/scheduler/main")
++    gate = generate("gate_alpha")
++    assert "import time\n" in scheduler and "time.time()" in scheduler
++    assert "import time\n" not in gate
++    assert "Optional[" in gate and "from typing import Any, Optional" in gate
++    assert "Optional" not in scheduler
+diff --git a/tests/test_mitosis_metric_codegen.py b/tests/test_mitosis_metric_codegen.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..13cef3335eb82d36cf9b763aa9d3a637ba94ec01
+--- /dev/null
++++ b/tests/test_mitosis_metric_codegen.py
+@@ -0,0 +1,68 @@
++from pathlib import Path
++import sys
++from types import ModuleType
++
++import pytest
++
++from codegen import generate_python
++from parser import parse_nous
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++def fixture(name, monkeypatch, edits=()):
++    source = (ROOT / (name + ".nous")).read_text(encoding="utf-8")
++    for old, new in edits:
++        assert old in source
++        source = source.replace(old, new, 1)
++    module = ModuleType("trigger_example")
++    monkeypatch.setitem(sys.modules, module.__name__, module)
++    exec(compile(generate_python(parse_nous(source)), name, "exec"), vars(module))
++    return module
++
++
++@pytest.mark.parametrize("name,soul,field,limit", [
++    ("mitosis_test", "Scanner", "scan_count", 50),
++    ("retire_test", "Scanner", "scan_count", 50),
++    ("retire_test", "Analyzer", "analysis_count", 100),
++    ("telemetry_test", "Scanner", "scan_count", 100),
++])
++def test_memory_threshold(name, soul, field, limit, monkeypatch):
++    cls = getattr(fixture(name, monkeypatch), "Soul_" + soul)
++    obj = cls(None)
++    setattr(obj, field, limit)
++    assert obj._mitosis_check() is False
++    setattr(obj, field, limit + 1)
++    assert obj._mitosis_check() is True
++
++
++def test_overlapping_identifiers_and_retirement(monkeypatch):
++    mod = fixture("retire_test", monkeypatch, [
++        ("total_urls: int", "scan_count_total: int"),
++        ("queue_depth > 10", "scan_count_total > 10"),
++        ("queue_depth < 3", "scan_count_total < 3"),
++    ])
++    obj = mod.Soul_Scanner(None)
++    obj.cycle_count = 11
++    obj.scan_count_total = 2
++    assert obj._retire_check() is True
++    obj.scan_count_total = 11
++    assert obj._mitosis_check() is True
++    assert obj._retire_check() is False
++
++
++def test_metric_name_in_string_literal(monkeypatch):
++    mod = fixture("retire_test", monkeypatch, [
++        ("total_urls: int = 0", 'status: string = "idle"'),
++        ("scan_count > 50", 'status == "scan_count"'),
++    ])
++    obj = mod.Soul_Scanner(None)
++    assert obj._mitosis_check() is False
++    obj.status = "scan_count"
++    assert obj._mitosis_check() is True
++
++
++def test_listener_queue_depth(monkeypatch):
++    obj = fixture("mitosis_test", monkeypatch).Soul_Analyzer(None)
++    assert obj._mitosis_check({"queue_depth": 5}) is False
++    assert obj._mitosis_check({"queue_depth": 6}) is True

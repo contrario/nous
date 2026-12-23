@@ -1,0 +1,386 @@
+diff --git a/dream_lucid_test.gen.py b/dream_lucid_test.gen.py
+index 1f0a5f1d3e8a7af39df283704f2bd9f2432ba452..de78b7e99ceb960b21bd6a3e00ac82983ea63c86 100644
+--- a/dream_lucid_test.gen.py
++++ b/dream_lucid_test.gen.py
+@@ -46,7 +46,7 @@ class Soul_Dreamer:
+         self.name = "Dreamer"
+         self._runtime = runtime
+         self._mood = None
+-        self.model = "claude-sonnet"
++        self.model = "claude-sonnet-4-6"
+         self.tier = "Tier0A"
+         self.senses = ['check_dream_cache']
+         self.cycle_count = 0
+@@ -98,7 +98,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
+-        model="claude-sonnet",
++        model="claude-sonnet-4-6",
+     ))
+ 
+ 
+diff --git a/dream_lucid_test.nous b/dream_lucid_test.nous
+index 9d8fd9bdf63d9ffc8f6d95c340448fc3d80b2a8f..1d4632e7f85896afe6266266237ef7e92185db83 100644
+--- a/dream_lucid_test.nous
++++ b/dream_lucid_test.nous
+@@ -9,7 +9,7 @@ message Report {
+ }
+ 
+ soul Dreamer {
+-    mind: claude-sonnet @ Tier0A
++    mind: claude-sonnet-4-6 @ Tier0A
+     senses: [check_dream_cache]
+     memory {
+         cycles: int = 0
+diff --git a/dream_test.gen.py b/dream_test.gen.py
+index b26676110084936535cd06f5a34ae8ea28ba7953..92c1350d2ee80f3cd179a39e9d759dcb8290e895 100644
+--- a/dream_test.gen.py
++++ b/dream_test.gen.py
+@@ -47,7 +47,7 @@ class Soul_Oracle:
+         self.name = "Oracle"
+         self._runtime = runtime
+         self._mood = None
+-        self.model = "claude-sonnet"
++        self.model = "claude-sonnet-4-6"
+         self.tier = "Tier0A"
+         self.senses = ['http_get', 'dream_cache']
+         self.cycle_count = 0
+@@ -96,7 +96,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
+-        model="claude-sonnet",
++        model="claude-sonnet-4-6",
+     ))
+ 
+ 
+diff --git a/dream_test.nous b/dream_test.nous
+index 9f91c23fb905b7b44fd54fbce5370fe76f39f955..983326561cd83955090834aed14555e0e32d6705 100644
+--- a/dream_test.nous
++++ b/dream_test.nous
+@@ -10,7 +10,7 @@ message Prediction {
+ }
+ 
+ soul Oracle {
+-    mind: claude-sonnet @ Tier0A
++    mind: claude-sonnet-4-6 @ Tier0A
+     senses: [http_get, dream_cache]
+     memory {
+         cycles: int = 0
+diff --git a/immune_test.nous b/immune_test.nous
+index 0aa3eb9a776d086d0bb9ff1f3f41333f31923268..1a2220170d13caee5049fcbedb90875c6690bc4c 100644
+--- a/immune_test.nous
++++ b/immune_test.nous
+@@ -15,7 +15,7 @@ message ProcessedResult {
+ }
+ 
+ soul Collector {
+-    mind: claude-sonnet @ Tier0A
++    mind: claude-sonnet-4-6 @ Tier0A
+     senses: [http_get]
+     memory {
+         collected: int = 0
+@@ -45,7 +45,7 @@ soul Collector {
+ }
+ 
+ soul Processor {
+-    mind: deepseek-v3 @ Tier1
++    mind: deepseek-flash @ Tier1
+     senses: [http_post]
+     memory {
+         processed: int = 0
+@@ -66,7 +66,7 @@ soul Processor {
+ }
+ 
+ soul Reporter {
+-    mind: llama-8b @ Cerebras
++    mind: deepseek-flash @ Tier1
+     senses: [http_post]
+     memory {
+         reports: int = 0
+diff --git a/immune_test.py b/immune_test.py
+index 2ff17cec69447527257e52a149189977fdc008c2..786750ad2c04a384fba5ca1051b4f28b631aef3c 100644
+--- a/immune_test.py
++++ b/immune_test.py
+@@ -52,7 +52,7 @@ class Soul_Collector:
+         self.name = "Collector"
+         self._runtime = runtime
+         self._mood = None
+-        self.model = "claude-sonnet"
++        self.model = "claude-sonnet-4-6"
+         self.tier = "Tier0A"
+         self.senses = ['http_get']
+         self.cycle_count = 0
+@@ -117,7 +117,7 @@ class Soul_Processor:
+         self.name = "Processor"
+         self._runtime = runtime
+         self._mood = None
+-        self.model = "deepseek-v3"
++        self.model = "deepseek-flash"
+         self.tier = "Tier1"
+         self.senses = ['http_post']
+         self.cycle_count = 0
+@@ -157,8 +157,8 @@ class Soul_Reporter:
+         self.name = "Reporter"
+         self._runtime = runtime
+         self._mood = None
+-        self.model = "llama-8b"
+-        self.tier = "Cerebras"
++        self.model = "deepseek-flash"
++        self.tier = "Tier1"
+         self.senses = ['http_post']
+         self.cycle_count = 0
+         self.reports = 0
+@@ -210,7 +210,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
+-        model="claude-sonnet",
++        model="claude-sonnet-4-6",
+     ))
+ 
+     _soul_processor = Soul_Processor(rt)
+@@ -223,7 +223,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel="Collector_DataPacket",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier1",
+-        model="deepseek-v3",
++        model="deepseek-flash",
+     ))
+ 
+     _soul_reporter = Soul_Reporter(rt)
+@@ -235,8 +235,8 @@ def build_runtime() -> NousRuntime:
+         heal_fn=_soul_reporter.heal,
+         listen_channel="Processor_ProcessedResult",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+-        tier="Cerebras",
+-        model="llama-8b",
++        tier="Tier1",
++        model="deepseek-flash",
+     ))
+ 
+ 
+diff --git a/kerberus.nous b/kerberus.nous
+index 05c5e45cb1ad803103fcee8d22f90491782b4a5c..f54e7e1ec9cfa051037f0495691b0ba4ed53a98c 100644
+--- a/kerberus.nous
++++ b/kerberus.nous
+@@ -21,7 +21,7 @@ message SecurityReport {
+ }
+ 
+ soul Recon {
+-    mind: claude-sonnet-4-5 @ Tier0A
++    mind: claude-sonnet-4-6 @ Tier0A
+     senses: [httpx_probe, ssl_analyze, shodan_internetdb,
+              email_security_check, secret_scanner, virustotal_lookup]
+     memory {
+diff --git a/kerberus.py b/kerberus.py
+index 3506853f1863b7eeaf39537faa1464f3673dbaf0..f10f6406629a380c49110ed44228ac86c985790c 100644
+--- a/kerberus.py
++++ b/kerberus.py
+@@ -55,7 +55,7 @@ class Soul_Recon:
+         self.name = "Recon"
+         self._runtime = runtime
+         self._mood = None
+-        self.model = "claude-sonnet-4-5"
++        self.model = "claude-sonnet-4-6"
+         self.tier = "Tier0A"
+         self.senses = ['httpx_probe', 'ssl_analyze', 'shodan_internetdb', 'email_security_check', 'secret_scanner', 'virustotal_lookup']
+         self.cycle_count = 0
+@@ -153,7 +153,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
+-        model="claude-sonnet-4-5",
++        model="claude-sonnet-4-6",
+     ))
+ 
+     _soul_analyst = Soul_Analyst(rt)
+diff --git a/mitosis_test.nous b/mitosis_test.nous
+index eba081a6fb808ab61b1160a5d6cad043e0ba9145..fbc224e8c9cfee7b1529517b712b55081f7aa6cb 100644
+--- a/mitosis_test.nous
++++ b/mitosis_test.nous
+@@ -15,7 +15,7 @@ message Alert {
+ }
+ 
+ soul Scanner {
+-    mind: claude-sonnet @ Tier0A
++    mind: claude-sonnet-4-6 @ Tier0A
+     senses: [http_get]
+     memory {
+         scan_count: int = 0
+@@ -40,7 +40,7 @@ soul Scanner {
+ }
+ 
+ soul Analyzer {
+-    mind: deepseek-v3 @ Tier1
++    mind: deepseek-flash @ Tier1
+     senses: [http_post]
+     memory {
+         analyzed: int = 0
+@@ -64,7 +64,7 @@ soul Analyzer {
+ }
+ 
+ soul Reporter {
+-    mind: llama-8b @ Cerebras
++    mind: deepseek-flash @ Tier1
+     senses: [http_post]
+     memory {
+         reports_sent: int = 0
+diff --git a/mitosis_test.py b/mitosis_test.py
+index c30c0729633c84639edcf567fbdd4b5d397d5771..909e6fb05d537cb6c42d0495adf62b10897f1e48 100644
+--- a/mitosis_test.py
++++ b/mitosis_test.py
+@@ -51,7 +51,7 @@ class Soul_Scanner:
+         self.name = "Scanner"
+         self._runtime = runtime
+         self._mood = None
+-        self.model = "claude-sonnet"
++        self.model = "claude-sonnet-4-6"
+         self.tier = "Tier0A"
+         self.senses = ['http_get']
+         self.cycle_count = 0
+@@ -116,7 +116,7 @@ class Soul_Analyzer:
+         self.name = "Analyzer"
+         self._runtime = runtime
+         self._mood = None
+-        self.model = "deepseek-v3"
++        self.model = "deepseek-flash"
+         self.tier = "Tier1"
+         self.senses = ['http_post']
+         self.cycle_count = 0
+@@ -175,8 +175,8 @@ class Soul_Reporter:
+         self.name = "Reporter"
+         self._runtime = runtime
+         self._mood = None
+-        self.model = "llama-8b"
+-        self.tier = "Cerebras"
++        self.model = "deepseek-flash"
++        self.tier = "Tier1"
+         self.senses = ['http_post']
+         self.cycle_count = 0
+         self.reports_sent = 0
+@@ -228,7 +228,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel=None,
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier0A",
+-        model="claude-sonnet",
++        model="claude-sonnet-4-6",
+     ))
+ 
+     _soul_analyzer = Soul_Analyzer(rt)
+@@ -241,7 +241,7 @@ def build_runtime() -> NousRuntime:
+         listen_channel="Scanner_ScanResult",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+         tier="Tier1",
+-        model="deepseek-v3",
++        model="deepseek-flash",
+     ))
+ 
+     _soul_reporter = Soul_Reporter(rt)
+@@ -253,8 +253,8 @@ def build_runtime() -> NousRuntime:
+         heal_fn=_soul_reporter.heal,
+         listen_channel="Analyzer_Alert",
+         heartbeat_seconds=HEARTBEAT_SECONDS,
+-        tier="Cerebras",
+-        model="llama-8b",
++        tier="Tier1",
++        model="deepseek-flash",
+     ))
+ 
+ 
+diff --git a/tests/regression_baseline.json b/tests/regression_baseline.json
+index 540f174e97da4bb857ea167d23082d0074b9c678..02a972c49601bbd8c08e3396d40b526827893b3f 100644
+--- a/tests/regression_baseline.json
++++ b/tests/regression_baseline.json
+@@ -37,13 +37,13 @@
+   },
+   "dream_lucid_test.nous": {
+     "error": null,
+-    "hash": "53c864c3bec1a07a4de48b86c4d19602c7f93db691d357df2d9ea16a17cb0cb3",
++    "hash": "9ade59b6aafe2f5a4a42472ccd933a70a49998a63234a445f5ece6983f7eae34",
+     "replay_block": false,
+     "skipped": false
+   },
+   "dream_test.nous": {
+     "error": null,
+-    "hash": "279e89780023008a56b5eb9af726f2860aa9c078a064c83c1a924c844bdf136f",
++    "hash": "18d4fa9420349a23b0838a9483f261035541f764daaa8628a28ff21a2e531daa",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -79,7 +79,7 @@
+   },
+   "immune_test.nous": {
+     "error": null,
+-    "hash": "e7a9e85d195ddb3541223cb86575fbbe8175415f8e4e54bb620fe749f32911df",
++    "hash": "a8ff5839702e59e68e52e1a38eddc1b3aa1a8f103a2171424eafd91beef91ac6",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -97,7 +97,7 @@
+   },
+   "kerberus.nous": {
+     "error": null,
+-    "hash": "490ffa88108aa5cf8fc481ab812e6b12aadfa2ebd327f41e83631b44fdeaac79",
++    "hash": "0a664fb119db481ad051e3b26dff85dc9b1a7a28ca377766e8fb214d4962497a",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -121,7 +121,7 @@
+   },
+   "mitosis_test.nous": {
+     "error": null,
+-    "hash": "7ec31533543e35f194ad99a0a6b960108fd10aaef42dec5a93fb846727c2e647",
++    "hash": "c2b89eddefad28d855860f534dbb7d79698e04bad41917a27d12622ca2c5451a",
+     "replay_block": false,
+     "skipped": false
+   },
+diff --git a/tests/test_priced_examples.py b/tests/test_priced_examples.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c6c87d0ee2ca6fd2cd0bd95c792f7f05f3424cba
+--- /dev/null
++++ b/tests/test_priced_examples.py
+@@ -0,0 +1,42 @@
++from pathlib import Path
++import sys
++from types import ModuleType
++
++import pytest
++
++from codegen import generate_python
++from parser import parse_nous
++from runtime import UnpriceableSoulModel, resolve_soul_price
++from validator import validate_program
++
++ROOT = Path(__file__).resolve().parents[1]
++EXAMPLES = ("dream_lucid_test", "dream_test", "immune_test", "kerberus", "mitosis_test")
++
++
++def build(program, monkeypatch):
++    module = ModuleType("priced_example")
++    monkeypatch.setitem(sys.modules, module.__name__, module)
++    exec(compile(generate_python(program), module.__name__, "exec"), vars(module))
++    return module.build_runtime()
++
++
++@pytest.mark.parametrize("name", EXAMPLES)
++def test_example_models_resolve_and_build(name, monkeypatch):
++    program = parse_nous((ROOT / (name + ".nous")).read_text(encoding="utf-8"))
++    assert validate_program(program).ok
++    for soul in program.souls:
++        assert resolve_soul_price(soul.mind.model).canonical
++    runtime = build(program, monkeypatch)
++    assert runtime.world_name == program.world.name
++    assert runtime.cost_ceiling == 0.50
++
++
++def test_unpriced_example_still_refused(monkeypatch):
++    source = (ROOT / "dream_test.nous").read_text(encoding="utf-8")
++    program = parse_nous(source)
++    model = program.souls[0].mind.model
++    source = source.replace("mind: " + model, "mind: missing-price-demo", 1)
++    with pytest.raises(UnpriceableSoulModel) as refused:
++        build(parse_nous(source), monkeypatch)
++    assert refused.value.reason == "unpriceable"
++    assert refused.value.model == "missing-price-demo"

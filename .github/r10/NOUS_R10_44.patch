@@ -1,0 +1,993 @@
+diff --git a/test_distributed_runtime.py b/test_distributed_runtime.py
+index bd3b989de04072d8c60de2960b8c25cafc749a0c..8e8c59b9d1ce3fef0cb396c4140a1688c4ed42a5 100644
+--- a/test_distributed_runtime.py
++++ b/test_distributed_runtime.py
+@@ -6,12 +6,10 @@ Tests: parser topology, codegen distributed, runtime bridge, TCP transport.
+ from __future__ import annotations
+ 
+ import asyncio
+-import json
+ import py_compile
+ import tempfile
+ import os
+ import sys
+-import time
+ 
+ PASS = 0
+ FAIL = 0
+@@ -159,7 +157,7 @@ def test_4_distributed_channel_bridge() -> None:
+ 
+ def test_5_tcp_transport() -> None:
+     print("\n═══ Test 5: TCP Transport ═══")
+-    from distributed import ChannelServer, RemoteChannelClient, DistributedChannelRegistry, NodeInfo, Envelope
++    from distributed import RemoteChannelClient, DistributedChannelRegistry, NodeInfo
+ 
+     async def _run() -> None:
+         registry = DistributedChannelRegistry(
+diff --git a/test_replay_foundation.py b/test_replay_foundation.py
+index 3ba591f0bd532e9d7d9f997ad845d1e68f85940b..c81bdb359f5c7c5883cb55b1e0f2e3eaba0e6314 100644
+--- a/test_replay_foundation.py
++++ b/test_replay_foundation.py
+@@ -14,7 +14,6 @@ from __future__ import annotations
+ 
+ import asyncio
+ import json
+-import os
+ import sys
+ import tempfile
+ from pathlib import Path
+@@ -22,8 +21,8 @@ from pathlib import Path
+ # Allow running from /opt/aetherlang_agents/nous directly
+ sys.path.insert(0, "/opt/aetherlang_agents/nous")
+ 
+-from replay_store import EventStore, HashChainBroken, GENESIS_HASH, _compute_hash
+-from replay_runtime import ReplayContext, ReplayDivergence, build_context
++from replay_store import EventStore, GENESIS_HASH
++from replay_runtime import ReplayDivergence, build_context
+ 
+ 
+ def test_append_and_chain() -> None:
+diff --git a/test_runtime_v2.py b/test_runtime_v2.py
+index 20f5e390e2c76dd6edc528f858cb339efb96bc5f..1feeca0f8e2e12c3832694d843df90cfff6531c8 100644
+--- a/test_runtime_v2.py
++++ b/test_runtime_v2.py
+@@ -6,15 +6,18 @@ from __future__ import annotations
+ 
+ import asyncio
+ import py_compile
+-import sys
+ import tempfile
+ from pathlib import Path
+ 
+ from parser import parse_nous
+ from runtime import (
+-    NousRuntime, SoulRunner, SoulWakeStrategy,
+-    CostTracker, SenseCache, CircuitBreakerTripped,
+-    ChannelRegistry, determine_wake_strategies,
++    SoulRunner,
++    SoulWakeStrategy,
++    CostTracker,
++    SenseCache,
++    CircuitBreakerTripped,
++    ChannelRegistry,
++    determine_wake_strategies,
+ )
+ from codegen import NousCodeGen, generate_python
+ 
+diff --git a/test_workspace.py b/test_workspace.py
+index 475ac020b1137654a73d8d6bf60f7ae7e05190f8..2a1183d17775a1392deac1f2a746bdf451e473bc 100644
+--- a/test_workspace.py
++++ b/test_workspace.py
+@@ -5,14 +5,17 @@ Tests nous.toml discovery, file discovery, merge, validate, typecheck.
+ from __future__ import annotations
+ 
+ import shutil
+-import sys
+ import tempfile
+ from pathlib import Path
+ 
+ from workspace import (
+-    WorkspaceConfig, Workspace, find_workspace_root,
+-    load_config, discover_files, init_workspace,
+-    open_workspace, print_workspace_report,
++    Workspace,
++    find_workspace_root,
++    load_config,
++    discover_files,
++    init_workspace,
++    open_workspace,
++    print_workspace_report,
+ )
+ 
+ 
+diff --git a/tests/test_cli_prices_upgrade.py b/tests/test_cli_prices_upgrade.py
+index 11340d97c6304646a140d0e5ba70be022d23fb4a..fe6f0a2ed0fc5d6b0316f4a5b4efd5a50277be9c 100644
+--- a/tests/test_cli_prices_upgrade.py
++++ b/tests/test_cli_prices_upgrade.py
+@@ -24,7 +24,6 @@ from decimal import Decimal
+ from pathlib import Path
+ from textwrap import dedent
+ 
+-import pytest
+ import tomllib
+ 
+ from cli_prices import (
+diff --git a/tests/test_cli_skill_export.py b/tests/test_cli_skill_export.py
+index 1db89db16bded35aa7fb59ae7b3821466182b841..e96f2a53d729b4950402bc618e6361d6fb9528bf 100644
+--- a/tests/test_cli_skill_export.py
++++ b/tests/test_cli_skill_export.py
+@@ -11,7 +11,6 @@ from __future__ import annotations
+ import argparse
+ from pathlib import Path
+ 
+-import pytest
+ 
+ from cli_skill_export import cmd_skill_export
+ 
+diff --git a/tests/test_codegen_topology.py b/tests/test_codegen_topology.py
+index 1eff54326c5a3cdeda1c413a4ba303b9e027d415..3172424075360d84c4165611d0f152589e868d80 100644
+--- a/tests/test_codegen_topology.py
++++ b/tests/test_codegen_topology.py
+@@ -29,7 +29,6 @@ Marker: __session69_codegen_topology_xfail_v1__
+ """
+ from __future__ import annotations
+ 
+-import pytest
+ 
+ from ast_nodes import (
+     NousProgram,
+diff --git a/tests/test_cost_cap_parse.py b/tests/test_cost_cap_parse.py
+index 10185771a5c53711abe38edea5a5f641f7a3cb80..340167bf6f3d21bbad1deeb16f85d1d8b80c7ac2 100644
+--- a/tests/test_cost_cap_parse.py
++++ b/tests/test_cost_cap_parse.py
+@@ -10,7 +10,6 @@ from __future__ import annotations
+ 
+ from decimal import Decimal
+ 
+-import pytest
+ 
+ from ast_nodes import CostCap, WorldNode
+ from parser import parse_nous
+diff --git a/tests/test_cost_cap_tokens_max_ticks.py b/tests/test_cost_cap_tokens_max_ticks.py
+index e973270e77449747f09725a83d8a344c80982d60..a01e2e305e47f181a4e0080eedc003840f52d5f6 100644
+--- a/tests/test_cost_cap_tokens_max_ticks.py
++++ b/tests/test_cost_cap_tokens_max_ticks.py
+@@ -12,7 +12,6 @@ from __future__ import annotations
+ 
+ from decimal import Decimal
+ 
+-import pytest
+ 
+ from ast_nodes import SoulNode, TokensDecl, WorldNode
+ from parser import parse_nous
+diff --git a/tests/test_governance_dashboard.py b/tests/test_governance_dashboard.py
+index 61cdac9f968cf3f43c4f76d64916571c2f218d7a..8b07ee441fcb7a37d9755b51f1ccfa58f80600ff 100644
+--- a/tests/test_governance_dashboard.py
++++ b/tests/test_governance_dashboard.py
+@@ -9,13 +9,7 @@ import time
+ 
+ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ 
+-from governance import (
+-    GovernanceLog,
+-    GovernanceStats,
+-    InterventionRecord,
+-    PolicyInfo,
+-    PolicyInspector,
+-)
++from governance import GovernanceLog, InterventionRecord, PolicyInfo, PolicyInspector
+ 
+ PASS = 0
+ FAIL = 0
+diff --git a/tests/test_governance_lint.py b/tests/test_governance_lint.py
+index 320d80e5a2fbd1cc0172ca365b41e7a4140ab6e4..61985cb3c9f84f1aaa5c1d300158f484e72b8686 100644
+--- a/tests/test_governance_lint.py
++++ b/tests/test_governance_lint.py
+@@ -15,8 +15,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
+ 
+ from governance_lint import (
+     GovernanceLinter,
+-    LintIssue,
+-    LintReport,
+     lint_cli,
+     render_json,
+     render_text,
+diff --git a/tests/test_governance_simulator.py b/tests/test_governance_simulator.py
+index 959a1111a5205b9468c807793c59d1c08da9b689..c83264c2e27e6bc6a8fe12c059c3aa0642ed0c1e 100644
+--- a/tests/test_governance_simulator.py
++++ b/tests/test_governance_simulator.py
+@@ -6,13 +6,7 @@ import sys
+ from pathlib import Path
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+-from governance_simulator import (
+-    SimulationMatch,
+-    SimulationResult,
+-    _build_namespace,
+-    _safe_eval,
+-    simulate_event,
+-)
++from governance_simulator import _build_namespace, _safe_eval, simulate_event
+ 
+ 
+ PASSED: list[str] = []
+diff --git a/tests/test_inject_message.py b/tests/test_inject_message.py
+index 6e66f23f528264759294fb6c02cefbda0ace6020..bf306c28d32f2cd4389b88d153f7c13e368854be 100644
+--- a/tests/test_inject_message.py
++++ b/tests/test_inject_message.py
+@@ -1,7 +1,6 @@
+ #!/usr/bin/env python3
+ """tests/test_inject_message.py -- Phase G Layer 2.5: inject_message E2E tests."""
+ # __inject_message_tests_v1__
+-import json
+ import os
+ import sys
+ import tempfile
+@@ -161,7 +160,7 @@ def test_05_codegen_no_inject_configs_without():
+ 
+ def test_06_intervention_engine_returns_inject_data():
+     """InterventionEngine returns inject data in outcome."""
+-    from intervention import InterventionEngine, InterventionOutcome
++    from intervention import InterventionEngine
+     from risk_engine import RiskRule
+ 
+     rules = [
+@@ -225,7 +224,6 @@ def test_07_intervention_engine_no_inject_backward_compat():
+ 
+ def test_08_replay_context_injects_message():
+     """ReplayContext modifies messages in-place on inject_message."""
+-    import asyncio
+     from replay_store import EventStore
+     from replay_runtime import ReplayContext
+     from intervention import InterventionEngine
+@@ -324,7 +322,6 @@ def test_10_regression_no_inject_codegen_unchanged():
+ # __inject_message_rehash_tests_v1__
+ def test_11_llm_request_event_has_post_inject_hash():
+     """On inject_message, llm.request event data contains post-inject metadata."""
+-    import asyncio
+     import json as _json
+     import hashlib as _hashlib
+     from replay_store import EventStore
+@@ -397,7 +394,6 @@ def test_11_llm_request_event_has_post_inject_hash():
+ 
+ def test_12_no_inject_no_rehash_fields():
+     """Without inject_message (log_only action), event has no post-inject fields."""
+-    import asyncio
+     import json as _json
+     from replay_store import EventStore
+     from replay_runtime import ReplayContext
+@@ -453,7 +449,6 @@ def test_12_no_inject_no_rehash_fields():
+ 
+ def test_13_post_inject_hash_matches_injected_messages():
+     """post_inject hash equals sha256 of canonical messages after injection."""
+-    import asyncio
+     import json as _json
+     import hashlib as _hashlib
+     from replay_store import EventStore
+diff --git a/tests/test_manifest.py b/tests/test_manifest.py
+index 0439202ceacd0e49ab4445b3ff96ec8a09ba3a59..a5713358cc24304a83ae714e54165a0d544c373e 100644
+--- a/tests/test_manifest.py
++++ b/tests/test_manifest.py
+@@ -16,7 +16,6 @@ Covers:
+ from __future__ import annotations
+ 
+ import json
+-import os
+ from datetime import date, datetime, timezone
+ from decimal import Decimal
+ from pathlib import Path
+@@ -29,7 +28,6 @@ from ast_nodes import (
+     CostCap, MindNode, NousProgram, SoulNode, TokensDecl, WorldNode,
+ )
+ from manifest import (
+-    Manifest,
+     load_or_create_keypair,
+     manifest_from_verify,
+     manifest_json,
+diff --git a/tests/test_nt_v1b_certify_canon.py b/tests/test_nt_v1b_certify_canon.py
+index 27283b6163878cf32c37798586049164cba3af1e..4d1c577498973acbf99efc98b75d86f1bb143cad 100644
+--- a/tests/test_nt_v1b_certify_canon.py
++++ b/tests/test_nt_v1b_certify_canon.py
+@@ -10,7 +10,6 @@ import argparse
+ import dataclasses
+ import hashlib
+ 
+-import pytest
+ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+     Ed25519PrivateKey,
+ )
+diff --git a/tests/test_nt_v3_classes.py b/tests/test_nt_v3_classes.py
+index 3766874592f81085dbb03cedf1f0d7c1525b0e73..cf6c7cf05d85f4bfbd637cc88397cbb27a86c602 100644
+--- a/tests/test_nt_v3_classes.py
++++ b/tests/test_nt_v3_classes.py
+@@ -12,7 +12,6 @@ from __future__ import annotations
+ import argparse
+ import base64
+ import dataclasses
+-import hashlib
+ import importlib.util
+ import json
+ import re
+diff --git a/tests/test_phase2_stage6_verify_sequence.py b/tests/test_phase2_stage6_verify_sequence.py
+index a18a3b2f8d73b122beffae0a893f84bbf0163f81..9978fdeb14354c4726448754058f790c7eff3d3f 100644
+--- a/tests/test_phase2_stage6_verify_sequence.py
++++ b/tests/test_phase2_stage6_verify_sequence.py
+@@ -5,7 +5,6 @@ from __future__ import annotations
+ # Verdict -> exit code mapping is the contract under test.
+ 
+ import argparse
+-from decimal import Decimal
+ from pathlib import Path
+ from textwrap import dedent
+ 
+diff --git a/tests/test_phase2_stage7a_never_after.py b/tests/test_phase2_stage7a_never_after.py
+index a041be65adcded0dd4ea85221613c46c0ffc6c4e..fea0395ab58f20044fd36b4f7885dc1957c156e2 100644
+--- a/tests/test_phase2_stage7a_never_after.py
++++ b/tests/test_phase2_stage7a_never_after.py
+@@ -16,10 +16,7 @@ from parser import parse_nous
+ 
+ z3 = pytest.importorskip("z3")
+ 
+-from cli_verify_sequence import (
+-    build_verify_sequence_parser,
+-    cmd_verify_sequence,
+-)
++from cli_verify_sequence import cmd_verify_sequence
+ 
+ 
+ _NEVER_AFTER_CONSISTENT = dedent('''\
+diff --git a/tests/test_phase2_stage7b_leads_to.py b/tests/test_phase2_stage7b_leads_to.py
+index d77623abcda5c7c938760ab690e80463f8594d19..a52006ec3a2de77f90588297fcf97bd3259b07cc 100644
+--- a/tests/test_phase2_stage7b_leads_to.py
++++ b/tests/test_phase2_stage7b_leads_to.py
+@@ -16,10 +16,7 @@ from parser import parse_nous
+ 
+ z3 = pytest.importorskip("z3")
+ 
+-from cli_verify_sequence import (
+-    build_verify_sequence_parser,
+-    cmd_verify_sequence,
+-)
++from cli_verify_sequence import cmd_verify_sequence
+ 
+ 
+ _LEADS_TO_CONSISTENT = dedent('''\
+diff --git a/tests/test_pricing.py b/tests/test_pricing.py
+index 8f354426c73e074c29782c8a312aa97ede52d1d4..e1a16e7b1d8b8fbf206e91ca586c1aa0786a06ba 100644
+--- a/tests/test_pricing.py
++++ b/tests/test_pricing.py
+@@ -25,10 +25,7 @@ from textwrap import dedent
+ import pytest
+ 
+ from pricing import (
+-    PricingEntry,
+     PricingTable,
+-    STALENESS_ERROR_DAYS_UNDER_SMT,
+-    STALENESS_WARN_DAYS,
+     get_price_for_smt,
+     lifecycle_status,
+     load_pricing,
+diff --git a/tests/test_reference_evidence_consistency.py b/tests/test_reference_evidence_consistency.py
+index 2368b2e59b96579b502fcca93f83e392f307815f..d35aab4919e0ca3986276ae53e2f844667930dfb 100644
+--- a/tests/test_reference_evidence_consistency.py
++++ b/tests/test_reference_evidence_consistency.py
+@@ -18,7 +18,6 @@ import ast
+ import hashlib
+ import importlib.util
+ import json
+-import re
+ import sys
+ import tempfile
+ from pathlib import Path
+diff --git a/tests/test_rekor_checkpoint.py b/tests/test_rekor_checkpoint.py
+index 69d0bec0d890d477b9eaa5420571efc9ad6143fd..2a6f81a6094998e7ff47c846d44918b503f57810 100644
+--- a/tests/test_rekor_checkpoint.py
++++ b/tests/test_rekor_checkpoint.py
+@@ -17,13 +17,8 @@ import pytest
+ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+     Ed25519PrivateKey,
+ )
+-from cryptography.hazmat.primitives.serialization import (
+-    Encoding,
+-    PublicFormat,
+-)
+ 
+ from rekor_checkpoint import (
+-    Checkpoint,
+     CheckpointError,
+     CheckpointMalformed,
+     InclusionProofError,
+diff --git a/tests/test_rekor_entry.py b/tests/test_rekor_entry.py
+index 017d73eff6768f939f6128659198aefa58f71202..acd4f3a94a4db82d55337cf4af055c90b8d4b62e 100644
+--- a/tests/test_rekor_entry.py
++++ b/tests/test_rekor_entry.py
+@@ -11,12 +11,7 @@ import textwrap
+ 
+ import pytest
+ 
+-from rekor_entry import (
+-    NormalizedLeaf,
+-    RekorEntryMalformed,
+-    RekorEntryUnsupported,
+-    parse_rekor_leaf,
+-)
++from rekor_entry import RekorEntryMalformed, RekorEntryUnsupported, parse_rekor_leaf
+ 
+ V2_RAW_BYTES = (
+     "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2slOf8eZcj2moW2t4UFj7vCL6QpDzkDq"
+diff --git a/tests/test_replay_e2e.py b/tests/test_replay_e2e.py
+index 3d4ffdfeef61452f1f11174d6d136d13c8304560..8ba261249c81bcd85555bc1572dd75e056db5dc5 100755
+--- a/tests/test_replay_e2e.py
++++ b/tests/test_replay_e2e.py
+@@ -3,7 +3,6 @@ from __future__ import annotations
+ 
+ import asyncio
+ import json
+-import os
+ import sys
+ import tempfile
+ from pathlib import Path
+diff --git a/tests/test_risk_engine.py b/tests/test_risk_engine.py
+index 490e89b2b9634441eeff0a0578689f50b3532a5a..0d27357cc25cbaa20ce7b042cf228149d646d526 100644
+--- a/tests/test_risk_engine.py
++++ b/tests/test_risk_engine.py
+@@ -16,14 +16,8 @@ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parent
+ sys.path.insert(0, str(ROOT))
+ 
+-from replay_store import Event, EventStore
+-from risk_engine import (
+-    RiskEngine,
+-    RiskRule,
+-    RiskAssessment,
+-    RiskReport,
+-    render_report_text,
+-)
++from replay_store import Event
++from risk_engine import RiskEngine, render_report_text
+ 
+ 
+ PASS: list[str] = []
+diff --git a/tests/test_s104_producer_existence.py b/tests/test_s104_producer_existence.py
+index a435c0b57beaae3fdb8527d1d9fbfc3c5fa940a9..8374470d2570f6476b41da7a551c8313176dc513 100644
+--- a/tests/test_s104_producer_existence.py
++++ b/tests/test_s104_producer_existence.py
+@@ -16,8 +16,8 @@ from ast_nodes import (
+     CostCap, LawSequenceNode, MindNode, NousProgram, SoulNode,
+     TokensDecl, WorldNode,
+ )
+-from conformance import _sequence_vacuous_laws, verify_conformance
+-from nous_trace import TraceEnvelope, TraceEvent
++from conformance import _sequence_vacuous_laws
++from nous_trace import TraceEnvelope
+ from pricing import PricingTable
+ from smt_emit import emit_smt
+ from parser import parse_nous
+diff --git a/tests/test_s120_chain_carry.py b/tests/test_s120_chain_carry.py
+index b2b552cb1a46ddc1c4685fc3d1cf62d1feb096bc..b5d5b67d83e7be07fb881207b3ea2c6f1f9e459a 100644
+--- a/tests/test_s120_chain_carry.py
++++ b/tests/test_s120_chain_carry.py
+@@ -18,7 +18,6 @@ satisfies the producer's sha-bearing-field-moved check.
+ """
+ from __future__ import annotations
+ 
+-import hashlib
+ import json
+ from pathlib import Path
+ 
+diff --git a/tests/test_s121_region_contains.py b/tests/test_s121_region_contains.py
+index fd11865303792ddad9956a2da422eaf78dfdd96c..2892c12f208708dc4bf6018ce8319f8d0e54c20b 100644
+--- a/tests/test_s121_region_contains.py
++++ b/tests/test_s121_region_contains.py
+@@ -8,16 +8,8 @@ directly as serialized normalized inequalities ('L (< or <=) 0').
+ """
+ from __future__ import annotations
+ 
+-from fractions import Fraction
+ 
+-import pytest
+-
+-from coverage_farkas import (
+-    region_contains,
+-    serialize_containment,
+-    MonotonicityIncomparable,
+-    MonotonicityOutOfFragment,
+-)
++from coverage_farkas import region_contains, serialize_containment
+ 
+ 
+ def C(coeffs: dict, strict: bool) -> dict:
+diff --git a/tests/test_s124_farkas_dnf_bundle.py b/tests/test_s124_farkas_dnf_bundle.py
+index baf7a2eb21f452f79743362415c233222cc1e564..99cf8b44538b1b3bbabd9382322d83ff8233c574 100644
+--- a/tests/test_s124_farkas_dnf_bundle.py
++++ b/tests/test_s124_farkas_dnf_bundle.py
+@@ -35,7 +35,6 @@ import pytest
+ from parser import parse_nous
+ from coverage_farkas import (
+     BUNDLE_FRAGMENT,
+-    DISJUNCT_BOUND,
+     FarkasError,
+     check_serialized_bundle,
+     serialize_auto,
+@@ -43,7 +42,6 @@ from coverage_farkas import (
+     serialize_system,
+ )
+ from coverage_minilang import (
+-    MinilangError,
+     bundle_cert_keys,
+     derive_disjunct_constraints,
+     ml_scan_blocking_signals,
+diff --git a/tests/test_s144_witnessed_run_trust.py b/tests/test_s144_witnessed_run_trust.py
+index 580be1e36f69cf988ef7c40434c4725f7376cfd5..7f0a9faada05d046f66f720eb910210215e1c50a 100644
+--- a/tests/test_s144_witnessed_run_trust.py
++++ b/tests/test_s144_witnessed_run_trust.py
+@@ -15,7 +15,6 @@ directly. Vocabulary per docs/STRATIFIED_TRUST_DESIGN.md.
+ """
+ from __future__ import annotations
+ 
+-import hashlib
+ from decimal import Decimal
+ from datetime import datetime, timezone
+ 
+diff --git a/tests/test_s146_capture_tool.py b/tests/test_s146_capture_tool.py
+index fb87306ea256807203cf561f384ae8412b27d6a5..c18fbfa015b103bb459e34842823147950fa3db7 100644
+--- a/tests/test_s146_capture_tool.py
++++ b/tests/test_s146_capture_tool.py
+@@ -2,7 +2,6 @@ from __future__ import annotations
+ 
+ import hashlib
+ import importlib.util
+-import sys
+ from pathlib import Path
+ 
+ import pytest
+diff --git a/tests/test_s147_u2_ndec_container.py b/tests/test_s147_u2_ndec_container.py
+index 435cfe65ae454a337082b1578cd1c45615f728e4..10803706ac90375f3e6572e6c0d4a94cbb717e4e 100644
+--- a/tests/test_s147_u2_ndec_container.py
++++ b/tests/test_s147_u2_ndec_container.py
+@@ -121,7 +121,6 @@ def test_envelope_roundtrip_verifies(tmp_path) -> None:
+     result = ndec.build_ndec(d, key_path=key_path)
+     out = _extract(result.path, tmp_path / "out")
+     env = json.loads((out / "attestation.intoto.json").read_text())
+-    from cryptography.hazmat.primitives.serialization import load_pem_public_key
+     import manifest as _m
+     priv, pub, _ = _m.load_or_create_keypair(key_path)
+     stmt = ndec.verify_envelope(envelope=env, public_key=pub)
+diff --git a/tests/test_s147_u3_ndec_cli.py b/tests/test_s147_u3_ndec_cli.py
+index 8432918eabff390031435e55f2d3a3650237bd6c..16a0caa32d1d365bb8f5df5834b01fe2e55cf85f 100644
+--- a/tests/test_s147_u3_ndec_cli.py
++++ b/tests/test_s147_u3_ndec_cli.py
+@@ -10,7 +10,6 @@ import json
+ import zipfile
+ from pathlib import Path
+ 
+-import pytest
+ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+ 
+diff --git a/tests/test_s147_u4_canonical_allowlist.py b/tests/test_s147_u4_canonical_allowlist.py
+index a7e19ef197aba04d2758fec9b7b5ce3e84e1ade5..fe44956cd28050af57a703dadc5ca8e5a5159451 100644
+--- a/tests/test_s147_u4_canonical_allowlist.py
++++ b/tests/test_s147_u4_canonical_allowlist.py
+@@ -8,7 +8,6 @@ import _pricing_evidence as _pe  # __fg_s427_i_pricing_evidence_v1__
+ import base64
+ import hashlib
+ import json
+-import zipfile
+ from pathlib import Path
+ 
+ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+diff --git a/tests/test_s151_conformant_gated_run.py b/tests/test_s151_conformant_gated_run.py
+index 2b6e383a599da2c412bae8aed262b325d52b493c..ba7114e6b4ab642f48ad996defe7ac52634939a9 100644
+--- a/tests/test_s151_conformant_gated_run.py
++++ b/tests/test_s151_conformant_gated_run.py
+@@ -24,7 +24,6 @@ path emits authorization=None and is CORRECTLY non-conformant: no human decided.
+ """
+ from __future__ import annotations
+ 
+-import base64
+ import tomllib
+ from datetime import date, datetime, timezone
+ from decimal import Decimal
+diff --git a/tests/test_s152_decision_ledger.py b/tests/test_s152_decision_ledger.py
+index ebdf886459e218dc3164502fb635f3d2bfa67790..2246308bc1499d661f498705b2551daa4a87e09c 100644
+--- a/tests/test_s152_decision_ledger.py
++++ b/tests/test_s152_decision_ledger.py
+@@ -19,12 +19,7 @@ from decision_ledger import (
+     build_ledger,
+     render_text,
+ )
+-from nous_trace import (
+-    AuthorizationAttestation,
+-    TraceEnvelope,
+-    TraceEvent,
+-    sign_trace,
+-)
++from nous_trace import AuthorizationAttestation, TraceEnvelope, TraceEvent
+ 
+ _SPEC_SHA = "a" * 64
+ 
+diff --git a/tests/test_s152_gov_ledger_cli.py b/tests/test_s152_gov_ledger_cli.py
+index 57ff85cec2a08cd833dc1f558714c49d63793a56..c64ff39884394dbca6e8df80a0589d94848a9ad2 100644
+--- a/tests/test_s152_gov_ledger_cli.py
++++ b/tests/test_s152_gov_ledger_cli.py
+@@ -11,7 +11,6 @@ from __future__ import annotations
+ import json
+ from pathlib import Path
+ 
+-import pytest
+ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+ 
+ import cli as _cli
+diff --git a/tests/test_s156_u4_offline_codegen.py b/tests/test_s156_u4_offline_codegen.py
+index 3c4081907e445a0c402b7769a91d37f3fd315014..caf9f5a5364cabc661704eeca4dd36a4a2036a9c 100644
+--- a/tests/test_s156_u4_offline_codegen.py
++++ b/tests/test_s156_u4_offline_codegen.py
+@@ -30,12 +30,7 @@ from conformance import (
+     verify_conformance,
+ )
+ from conformance_verifier import emit_conformance_verifier
+-from manifest import (
+-    load_or_create_keypair,
+-    manifest_from_verify,
+-    manifest_json,
+-    sign_manifest,
+-)
++from manifest import manifest_from_verify, manifest_json, sign_manifest
+ from nous_trace import TraceEnvelope, TraceEvent, sign_trace
+ from parser import parse_nous
+ from pricing import load_pricing
+diff --git a/tests/test_s157_u1_vsa.py b/tests/test_s157_u1_vsa.py
+index 131e72285152b3271cb38f1c2a0f8923e232d769..d452aea076afb6146f5f11d4098b8b1b3ccec76d 100644
+--- a/tests/test_s157_u1_vsa.py
++++ b/tests/test_s157_u1_vsa.py
+@@ -2,10 +2,8 @@
+ from __future__ import annotations
+ 
+ import base64
+-import json
+ import os
+ import stat
+-from pathlib import Path
+ 
+ import pytest
+ 
+diff --git a/tests/test_s157_u3_cli_vsa.py b/tests/test_s157_u3_cli_vsa.py
+index 71ec8fbdc6571bdca3250a4c6b3116de9f8ea2ea..502438c9b0e7ebfe1fa34bb60e7553355fa5dbe1 100644
+--- a/tests/test_s157_u3_cli_vsa.py
++++ b/tests/test_s157_u3_cli_vsa.py
+@@ -10,7 +10,6 @@ import json
+ import subprocess
+ from _v3pin import vsa_pin_args  # __nt_v3_classes_tests_v1__
+ import sys
+-from pathlib import Path
+ 
+ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+     Ed25519PrivateKey,
+diff --git a/tests/test_s157_u5_e2e_vsa.py b/tests/test_s157_u5_e2e_vsa.py
+index 4e6fb212aba3b361e8fac62b88346b85fe50c2e5..b114b7d8ff2a4d7c3099ba3bb37c4b94a2cf896f 100644
+--- a/tests/test_s157_u5_e2e_vsa.py
++++ b/tests/test_s157_u5_e2e_vsa.py
+@@ -23,7 +23,6 @@ import json
+ import subprocess
+ from _v3pin import vsa_pin_args  # __nt_v3_classes_tests_v1__
+ import sys
+-from pathlib import Path
+ 
+ import pytest
+ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+diff --git a/tests/test_s180_attribution.py b/tests/test_s180_attribution.py
+index 42f2e68b96533aeac07d4443cf25e91d66dd7767..0000fc9ef59e4274d7b2e4bdffe194f3c0f48c84 100644
+--- a/tests/test_s180_attribution.py
++++ b/tests/test_s180_attribution.py
+@@ -123,7 +123,6 @@ def test_circularity_run_digest_stable_with_attribution_present():
+ # ============================================================
+ # __s180_attribution_reach_tests_v1__  (increment-2: verifier reach)
+ # ============================================================
+-import os
+ import subprocess
+ from _v3pin import manifest_signer_args  # __nt_v3_classes_tests_v1__
+ import sys
+@@ -281,7 +280,6 @@ def test_no_attribution_dossier_verifier_is_byte_identical():
+ 
+ 
+ def test_materiality_and_attribution_splices_compose_either_order():
+-    import py_compile  # noqa: F401  (compile via builtins.compile)
+     base = D.VERIFY_OFFLINE_PY
+ 
+     mat_then_attr = D._splice_attribution_check(
+diff --git a/tests/test_s183_patch2_verifier.py b/tests/test_s183_patch2_verifier.py
+index 9784e504cec866fda205da6f4837a111dcbcafb1..88e1b48e88efa8ceca1c14acffa535d7f0179233 100644
+--- a/tests/test_s183_patch2_verifier.py
++++ b/tests/test_s183_patch2_verifier.py
+@@ -5,7 +5,6 @@ import subprocess
+ import sys
+ from pathlib import Path
+ 
+-import pytest
+ 
+ from continuity_checkpoint import (
+     build_continuity_checkpoint,
+diff --git a/tests/test_s186_cap_monotonic.py b/tests/test_s186_cap_monotonic.py
+index a37515b8d4fd8e642d8d772b216031c515f5893d..74428569508b672852f1f8c65df00c4250a0c93b 100644
+--- a/tests/test_s186_cap_monotonic.py
++++ b/tests/test_s186_cap_monotonic.py
+@@ -22,8 +22,6 @@ from __future__ import annotations
+ 
+ import hashlib
+ import json
+-import subprocess
+-import sys
+ from pathlib import Path
+ 
+ import continuity_ledger as cl
+diff --git a/tests/test_s187_policy_monotonic.py b/tests/test_s187_policy_monotonic.py
+index 68115ddbc08221d91a1651cb03b35c5cf3a61b97..72ff010a8e94c60b0a50890714512cd314e45854 100644
+--- a/tests/test_s187_policy_monotonic.py
++++ b/tests/test_s187_policy_monotonic.py
+@@ -23,8 +23,6 @@ from __future__ import annotations
+ 
+ import hashlib
+ import json
+-import subprocess
+-import sys
+ from pathlib import Path
+ 
+ import continuity_ledger as cl
+diff --git a/tests/test_s189_smt_cost_proof.py b/tests/test_s189_smt_cost_proof.py
+index 5949abce3ff5e01f47a6ff471cfa79fcbfb56cbc..22f60eb0f33db256ffa31818f653d1b91b4a9f54 100644
+--- a/tests/test_s189_smt_cost_proof.py
++++ b/tests/test_s189_smt_cost_proof.py
+@@ -31,7 +31,6 @@ from ast_nodes import (
+ )
+ from pricing import PricingTable
+ from verifier import NousVerifier, verify_program
+-import smt_verify
+ from smt_verify import VerifyResult
+ 
+ 
+diff --git a/tests/test_s190_pce_envelope.py b/tests/test_s190_pce_envelope.py
+index de60945fa3ed96ad35f5deb6bc43db997ad0a66c..0c25e9385689b9d0713c11ac9b9d1c2692456db0 100644
+--- a/tests/test_s190_pce_envelope.py
++++ b/tests/test_s190_pce_envelope.py
+@@ -7,7 +7,6 @@ import hashlib
+ import pytest
+ 
+ from envelope import (
+-    Envelope,
+     EnvelopeError,
+     MembershipResult,
+     decide_per_step,
+diff --git a/tests/test_s191_pce_anchor.py b/tests/test_s191_pce_anchor.py
+index df2bc9e3180fc4a62a5fa6c7b1b63eda934b2c88..e1d4b9e1ef558a3bc2febe9daa8182aab2ebbc55 100644
+--- a/tests/test_s191_pce_anchor.py
++++ b/tests/test_s191_pce_anchor.py
+@@ -8,7 +8,6 @@ from __future__ import annotations
+ import base64
+ import hashlib
+ import json
+-from pathlib import Path
+ 
+ import pytest
+ 
+diff --git a/tests/test_s191_pce_anchor_verifier.py b/tests/test_s191_pce_anchor_verifier.py
+index b33b27eeef70c77291ff19c9376ba5ed581c1a89..6a0b3ec8156aa9d333c1d78a3a578882525dc549 100644
+--- a/tests/test_s191_pce_anchor_verifier.py
++++ b/tests/test_s191_pce_anchor_verifier.py
+@@ -27,10 +27,8 @@ from __future__ import annotations
+ 
+ import base64
+ import hashlib
+-import importlib.util
+ import io
+ import json
+-import tempfile
+ from contextlib import redirect_stdout
+ from pathlib import Path
+ 
+diff --git a/tests/test_s193_envelope_ledger.py b/tests/test_s193_envelope_ledger.py
+index a10a4d622e871894176e104a4e5a67306c40757a..a3242065b478e3ee38e1c2ad9dc1ccff8a71c7fe 100644
+--- a/tests/test_s193_envelope_ledger.py
++++ b/tests/test_s193_envelope_ledger.py
+@@ -1,7 +1,6 @@
+ """S193 Inc A tests for the envelope-commitment substrate.
+ # __s193_envelope_ledger_test_v1__
+ """
+-import hashlib
+ 
+ import pytest
+ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+diff --git a/tests/test_s236_claim_lint.py b/tests/test_s236_claim_lint.py
+index 2d608f61312c4a686dd128766c2989fca609112a..e53be9e1cd4390ffacafabe04bf3e38c2c4370b2 100644
+--- a/tests/test_s236_claim_lint.py
++++ b/tests/test_s236_claim_lint.py
+@@ -25,7 +25,6 @@ import json
+ import sys
+ from pathlib import Path
+ 
+-import pytest
+ 
+ REPO_ROOT = Path(__file__).resolve().parent.parent
+ LINT_PATH = REPO_ROOT / "scripts" / "claim_lint.py"
+diff --git a/tests/test_s485_mint_root_guard.py b/tests/test_s485_mint_root_guard.py
+index fc2d4debb881da67c1cc0fc10677f5112de37aa3..c5523fc4d707287402518bac98f388f0fc0f7c69 100644
+--- a/tests/test_s485_mint_root_guard.py
++++ b/tests/test_s485_mint_root_guard.py
+@@ -12,7 +12,6 @@ import ast
+ import importlib
+ import importlib.machinery
+ import os
+-import stat
+ import sys
+ import types
+ from pathlib import Path
+diff --git a/tests/test_s497_w1_quickstart.py b/tests/test_s497_w1_quickstart.py
+index 56d79ca0208ba8171220513ddb3e703fea36ebb6..a1a8a25ec11fc4872a6a89345705faf99aaf264e 100644
+--- a/tests/test_s497_w1_quickstart.py
++++ b/tests/test_s497_w1_quickstart.py
+@@ -7,7 +7,6 @@ release.py installs [smt] and runs that check on the built wheel."""
+ import argparse
+ import ast
+ import importlib.util
+-import os
+ import stat
+ import sys
+ import tempfile
+diff --git a/tests/test_s92_rekor_v2_timestamp.py b/tests/test_s92_rekor_v2_timestamp.py
+index 8d5068d9499362334e38c5777f5447ecc76de1ca..7501b57d5843512ef3bea5be32d9561c5e897cbf 100644
+--- a/tests/test_s92_rekor_v2_timestamp.py
++++ b/tests/test_s92_rekor_v2_timestamp.py
+@@ -17,7 +17,6 @@ import hashlib
+ import json
+ from pathlib import Path
+ 
+-import pytest
+ from cryptography.hazmat.primitives import serialization
+ from cryptography.hazmat.primitives.asymmetric import ed25519
+ 
+diff --git a/tests/test_s97_certificate.py b/tests/test_s97_certificate.py
+index f2879fdc62bb0f796d85f3cb3b7468f2c4c44f34..ffda687ef783a32a253cf2db2483f4bf29c9d471 100644
+--- a/tests/test_s97_certificate.py
++++ b/tests/test_s97_certificate.py
+@@ -261,7 +261,7 @@ _OP_KEY = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))  # __nt_v3_clas
+ 
+ def test_offline_verifier_passes_conforming(pricing: _PricingTable) -> None:
+     _spec_, man, tr, detail = _conforming(pricing)
+-    from manifest import manifest_json, sign_manifest, load_or_create_keypair
++    from manifest import manifest_json, sign_manifest
+     signed = sign_certificate(
+         build_certificate(
+             detail, tr, man, nous_version="5.13.0", issued_utc="t"
+@@ -292,7 +292,7 @@ def test_offline_verifier_detects_trace_tamper(
+     pricing: _PricingTable,
+ ) -> None:
+     _spec_, man, tr, detail = _conforming(pricing)
+-    from manifest import manifest_json, sign_manifest, load_or_create_keypair
++    from manifest import manifest_json, sign_manifest
+     signed = sign_certificate(
+         build_certificate(
+             detail, tr, man, nous_version="5.13.0", issued_utc="t"
+@@ -446,7 +446,6 @@ def test_certify_cli_verdict_print(
+ 
+ def _full_bundle_json(pricing: _PricingTable, tmp_path) -> tuple[str, str, str]:
+     """Build a souls-bearing, signed (cert, trace, manifest) triple as JSON."""
+-    import argparse  # noqa: F401
+     from parser import parse_nous
+     from manifest import (
+         manifest_json as _manifest_json,
+diff --git a/tests/test_santander_adapter.py b/tests/test_santander_adapter.py
+index 6bfdcba214844e3baae5c1b74a9b9ab4ae0e27b5..55313ee1fa9fc9f9816e41222a98b144316d77ae 100644
+--- a/tests/test_santander_adapter.py
++++ b/tests/test_santander_adapter.py
+@@ -307,10 +307,6 @@ def test_s216_anchored_dossier_verifies_green() -> None:
+ def test_s216_verifier_total_never_raises() -> None:
+     import json as _json
+ 
+-    from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+-        Ed25519PublicKey,
+-    )
+-
+     priv = Ed25519PrivateKey.generate()
+     log_priv = Ed25519PrivateKey.generate()
+     block, _allowlist = _s216_synthetic_anchor(
+diff --git a/tests/test_skill_export_endpoint.py b/tests/test_skill_export_endpoint.py
+index 0af23d0295b792ed45192e16622df107c75e1173..d1b10f751ba793ca44ba07d51de07a02f8d74d59 100644
+--- a/tests/test_skill_export_endpoint.py
++++ b/tests/test_skill_export_endpoint.py
+@@ -12,10 +12,8 @@ from __future__ import annotations
+ from _v3pin import manifest_signer_args  # __nt_v3_classes_tests_v1__
+ 
+ import io
+-import os
+ import zipfile
+ from pathlib import Path
+-from typing import Any
+ 
+ import pytest
+ from fastapi.testclient import TestClient
+diff --git a/tests/test_smt_emit.py b/tests/test_smt_emit.py
+index b607d5da3de5d82632cd648b8b33386643839b87..8789ef695aa87e0143faefc1d4db9fe668b86018 100644
+--- a/tests/test_smt_emit.py
++++ b/tests/test_smt_emit.py
+@@ -19,7 +19,6 @@ Covers:
+ from __future__ import annotations
+ 
+ import importlib.util
+-import sys
+ from datetime import date
+ from decimal import Decimal
+ from pathlib import Path
+diff --git a/tests/test_smt_verify.py b/tests/test_smt_verify.py
+index cccecf85720cccaff7ea0a8312bd7cedc31db23a..e28eaea734dc530a41477780857f3ae54fb38c43 100644
+--- a/tests/test_smt_verify.py
++++ b/tests/test_smt_verify.py
+@@ -27,9 +27,7 @@ from ast_nodes import (
+ )
+ from pricing import PricingTable
+ from smt_emit import emit_smt
+-from smt_verify import (
+-    CounterExample, SoulOverage, VerifyResult, format_verdict, verify,
+-)
++from smt_verify import VerifyResult, format_verdict, verify
+ 
+ 
+ z3_available = importlib.util.find_spec("z3") is not None
+diff --git a/tests/test_templates.py b/tests/test_templates.py
+index 1c68085f4cd8a6e56a9a07029090571dcf9a64a1..d9f290574353638496f5df4d3aadff4248695828 100644
+--- a/tests/test_templates.py
++++ b/tests/test_templates.py
+@@ -7,7 +7,6 @@ Runs standalone: python3 tests/test_templates.py
+ """
+ from __future__ import annotations
+ 
+-import os
+ import subprocess
+ import sys
+ import tempfile
+@@ -19,7 +18,6 @@ _ROOT = _HERE.parent
+ if str(_ROOT) not in sys.path:
+     sys.path.insert(0, str(_ROOT))
+ 
+-import templates as tpl
+ from templates import (
+     TemplateExtractError,
+     TemplateNotFoundError,
+diff --git a/tests/test_trace_bundle_dossier_e2e.py b/tests/test_trace_bundle_dossier_e2e.py
+index 51b04fc121fded342ffc19a2dfb6a3bb13943631..071d42fbd6061a67d314989e87095d7c40fb1f7b 100644
+--- a/tests/test_trace_bundle_dossier_e2e.py
++++ b/tests/test_trace_bundle_dossier_e2e.py
+@@ -26,7 +26,6 @@ import shutil
+ import subprocess
+ from _v3pin import manifest_signer_args  # __nt_v3_classes_tests_v1__
+ import sys
+-import tempfile
+ 
+ import pytest
+ 
+diff --git a/tests/test_uds_signer.py b/tests/test_uds_signer.py
+index 89544cb5bcb4cd4791c6ca688671c0271e37163f..7a9ede6f92e334513d9e222190427013179923fc 100644
+--- a/tests/test_uds_signer.py
++++ b/tests/test_uds_signer.py
+@@ -7,10 +7,8 @@ Marked offline (no network); the signer is a local UDS process.
+ from __future__ import annotations
+ 
+ import os
+-import socket
+ import subprocess
+ import sys
+-import tempfile
+ from pathlib import Path
+ 
+ import pytest
+diff --git a/tests/test_xd5_outside_conformance.py b/tests/test_xd5_outside_conformance.py
+index 546f7bc62a6637306e1db5ad2a808025ebfab54e..06d765966061fa7497f9956decc1c2ef23b8a359 100644
+--- a/tests/test_xd5_outside_conformance.py
++++ b/tests/test_xd5_outside_conformance.py
+@@ -24,7 +24,6 @@ import sys
+ import types
+ from pathlib import Path
+ 
+-import pytest
+ 
+ import cli_conformance as CC
+ import conformance_verifier as CV
