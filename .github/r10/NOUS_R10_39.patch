@@ -1,0 +1,702 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 5b75c413600e6dbeb6041d4339fbc491ae0d01ad..baa6def844d06f7af176405831a9e1e305319d2e 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -7,6 +7,10 @@
+ 
+ ### Fixed
+ 
++- The in-process [multi-world runner](docs/MULTIWORLD.md) loads generated
++  runtimes and connects qualified sends to matching listeners before startup.
++  Regenerate both ends. Unbound sends now fail instead of entering a local queue.
++
+ - `nous diff --json` emits machine-readable results with or without
+   `--verdict`. The pull request report reads the same findings and
+   per-cycle estimates. Missing or invalid comparisons fail the check.
+diff --git a/codegen.py b/codegen.py
+index b9ae5d3b9272eb1814928817c6e3ea79fdb2ed55..83ee06aeedceda77925be14939ed17e724fe4d55 100644
+--- a/codegen.py
++++ b/codegen.py
+@@ -40,6 +40,8 @@ class NousCodeGen:
+         self._listeners: set[str] = set()
+         self._cost_ceiling: float = 0.10
+         self._heartbeat_seconds: int = 300
++        self._cross_inputs: dict[str, str] = {}
++        self._cross_outputs: set[tuple[str, str, str]] = set()
+         self._analyze_topology()
+ 
+ 
+@@ -133,6 +135,17 @@ class NousCodeGen:
+ 
+         soul_names = {s.name for s in self.program.souls}
+         self._listeners = soul_names & set(self._incoming.keys())
++        for soul in self.program.souls:
++            if not soul.instinct or not soul.instinct.statements:
++                continue
++            first = soul.instinct.statements[0]
++            if isinstance(first, LetNode) and isinstance(first.value, dict):
++                expr = first.value
++                if expr.get("kind") == "listen" and expr.get("world"):
++                    if soul.name in self._listeners:
++                        raise ValueError(f"Ambiguous local and cross-world wake route for {soul.name}")
++                    self._cross_inputs[soul.name] = self._cross_channel(expr)
++                    self._listeners.add(soul.name)
+         self._entrypoints = soul_names - self._listeners
+ 
+         if self.program.world:
+@@ -328,6 +341,10 @@ class NousCodeGen:
+             self._emit_blank()
+             self._emit_soul(soul)
+ 
++    @staticmethod
++    def _cross_channel(expr: dict) -> str:
++        return f"@{expr['world']}::{expr['soul']}::{expr['type']}"
++
+     def _delivery_binding(self, soul: SoulNode) -> str | None:
+         if self.program.topology and self.program.topology.servers:
+             return None
+@@ -341,6 +358,10 @@ class NousCodeGen:
+         expr = first.value
+         if expr.get("kind") != "listen" or first.name == "self":
+             return None
++        if expr.get("world"):
++            if soul.memory and any(f.name == "_deliver" for f in soul.memory.fields):
++                return None
++            return first.name
+         src, kind = expr.get("soul"), expr.get("type")
+         if not src or not kind or self._incoming.get(soul.name) != [src]:
+             return None
+@@ -458,6 +479,8 @@ class NousCodeGen:
+         self._indent()
+         self._emit(f'"""Instinct cycle for {soul.name}"""')
+         binding = self._delivery_binding(soul)
++        if soul.name in self._cross_inputs and not binding:
++            raise ValueError(f"Unsupported cross-world listener mode for {soul.name}")
+         if binding:
+             self._emit_statement(soul.instinct.statements[0], soul.name)
+             self._emit(f"await self._deliver({binding})")
+@@ -607,6 +630,11 @@ class NousCodeGen:
+                     src_soul = value.get("soul", "")
+                     msg_type = value.get("type", "")
+                     channel = f"{src_soul}_{msg_type}"
++                    if value.get("world"):
++                        channel = self._cross_channel(value)
++                        first = self._find_soul(soul_name).instinct.statements[0]
++                        if stmt is not first:
++                            raise ValueError("Cross-world listen must lead the instinct")
+                     self._emit(f'{stmt.name} = await self._runtime.channels.receive("{channel}")')
+                     return
+                 elif kind == "resonate":
+@@ -654,7 +682,11 @@ class NousCodeGen:
+ 
+         elif isinstance(stmt, SpeakNode):
+             if stmt.target_world:
+-                channel = f"cross_{stmt.target_world}_{stmt.message_type}"
++                route = (stmt.target_world, soul_name, stmt.message_type)
++                self._cross_outputs.add(route)
++                args = self._kv_to_python(stmt.args, stmt.message_type)
++                self._emit(f"await self._runtime.channels.send_cross({route!r}, {stmt.message_type}({args}))")
++                return
+             else:
+                 channel = f"{soul_name}_{stmt.message_type}"
+             args_str = self._kv_to_python(stmt.args, stmt.message_type)
+@@ -810,6 +842,8 @@ class NousCodeGen:
+             for msg in sorted(self.program.messages, key=lambda msg: msg.name)
+         )
+         self._emit(f"rt._message_contracts = {contracts!r}")
++        if self._cross_outputs:
++            self._emit(f"rt._cross_outputs = {tuple(sorted(self._cross_outputs))!r}")
+         self._emit_custom_sense_registration()
+         has_telemetry = self.program.world and self.program.world.telemetry and self.program.world.telemetry.enabled
+         if has_telemetry:
+@@ -849,6 +883,8 @@ class NousCodeGen:
+                         if msg_type:
+                             listen_ch = f'"{first_src}_{msg_type}"'
+ 
++            if sname in self._cross_inputs:
++                listen_ch = repr(self._cross_inputs[sname])
+             wake_channels[sname] = listen_ch
+             self._emit(f"_soul_{sname.lower()} = Soul_{sname}(rt)")
+             self._emit("rt.add_soul(SoulRunner(")
+@@ -1245,6 +1281,8 @@ class NousCodeGen:
+                 args = self._kv_to_python(expr.get("args", {}), msg_type)
+                 return f"{msg_type}({args})"
+             elif kind == "listen":
++                if expr.get("world"):
++                    raise ValueError("Cross-world listen must lead the instinct")
+                 channel = f"{expr['soul']}_{expr['type']}"
+                 return f'await self._runtime.channels.receive("{channel}")'
+             elif kind == "sense_call":
+diff --git a/docs/MULTIWORLD.md b/docs/MULTIWORLD.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..89cf63c4fdba3f108d022faef6a221afad6e6c8c
+--- /dev/null
++++ b/docs/MULTIWORLD.md
+@@ -0,0 +1,31 @@
++# In-process cross-world delivery
++
++Use MultiWorldRunner with trusted Python generated from the same NOUS release. Each world owns its runtime and local channels. The runner connects declared routes before starting any world. This is a single-process asyncio transport. It provides no network authentication, persistence or exactly-once guarantee.
++
++## Radar and Command
++
++```python
++from pathlib import Path
++from codegen import generate_python
++from multiworld import MultiWorldRunner
++from parser import parse_nous_file
++from validator import validate_program
++
++def configure(check_health, write_log):
++    runner = MultiWorldRunner()
++    for path in map(Path, ("cross_world_test.nous", "cross_world_command.nous")):
++        program = parse_nous_file(path)
++        result = validate_program(program)
++        if not result.ok:
++            raise ValueError(result.errors)
++        runner.add_world(path, generate_python(program), program.world.name)
++    runner.register_sense("Radar", "check_health", check_health)
++    runner.register_sense("Command", "write_log", write_log)
++    return runner
++```
++
++Supply async handlers. check_health returns an object with is_critical and message attributes. write_log accepts an entry keyword. Start runner.run_all() in a task, await runner.shutdown() when ready to stop and await the task. The host owns signal handling. Shut down after observing the required work because pending messages are not drained on shutdown.
++
++Watcher sends an Alert addressed to Command. The receiving instinct must start with a qualified listen such as `let alert = listen @Radar::Watcher::Alert`. A single matching destination listener receives the parcel through its normal admission and delivery path. Its local Dispatcher_Response wakes Logger. The registry checks the generated message class and reconstructs the recipient's model. Declared field names, order, types and defaults must match.
++
++Duplicate names, unmatched endpoints, ambiguous wake sources and mismatched contracts prevent startup. Unhandled soul errors stop the multi-world batch. An unbound cross-world send raises an error. Rebuild both worlds together after route or schema changes. Standalone generated snapshots from earlier releases do not contain these bindings. Use the .nous sources. Distributed execution, hot rewiring and clone-specific routes are outside this contract.
+diff --git a/multiworld.py b/multiworld.py
+index ae5e8cc81d48b4a5c9db832ceeced8dad467262e..0478b772f6ddbd8aaa510a7d044ec9206bdb530e 100644
+--- a/multiworld.py
++++ b/multiworld.py
+@@ -8,13 +8,13 @@ Cross-world communication via shared channel bus.
+ from __future__ import annotations
+ 
+ import asyncio
+-import importlib.util
+ import logging
+ import sys
+-import tempfile
+ import time
+ from pathlib import Path
++from types import ModuleType
+ from typing import Any
++from uuid import uuid4
+ 
+ log = logging.getLogger("nous.multiworld")
+ 
+@@ -25,31 +25,72 @@ class WorldInstance:
+         self.compiled_code = compiled_code
+         self.world_name = world_name
+         self.module: Any = None
+-        self.tmp_path: Path | None = None
++        self.runtime: Any = None
+ 
+     def load_module(self) -> Any:
+-        self.tmp_path = self.source_path.with_suffix(f".{self.world_name}.gen.py")
+-        self.tmp_path.write_text(self.compiled_code, encoding="utf-8")
+-        spec = importlib.util.spec_from_file_location(
+-            f"nous_world_{self.world_name}", str(self.tmp_path)
+-        )
+-        if spec is None or spec.loader is None:
+-            raise ImportError(f"Cannot load compiled world: {self.world_name}")
+-        module = importlib.util.module_from_spec(spec)
+-        module.__name__ = f"nous_world_{self.world_name}"
+-        spec.loader.exec_module(module)
++        name = f"nous_world_{uuid4().hex}"
++        module = ModuleType(name)
++        module.__file__ = str(self.source_path)
+         self.module = module
++        self.runtime = None
++        sys.modules[name] = module
++        try:
++            exec(compile(self.compiled_code, str(self.source_path), "exec",
++                         dont_inherit=True), module.__dict__)
++            if hasattr(module, "build_runtime"):
++                self.runtime = module.build_runtime()
++                if self.runtime.world_name != self.world_name:
++                    raise ValueError(f"World name mismatch: {self.world_name}")
++            elif not callable(getattr(module, "run_world", None)):
++                raise ValueError(f"No runtime entry point for {self.world_name}")
++        except BaseException:
++            self.cleanup()
++            raise
+         return module
+ 
+     def cleanup(self) -> None:
+-        if self.tmp_path and self.tmp_path.exists():
+-            self.tmp_path.unlink()
++        if self.module is not None and sys.modules.get(self.module.__name__) is self.module:
++            del sys.modules[self.module.__name__]
+ 
+ 
+ class SharedChannelBus:
+     def __init__(self) -> None:
+         self._channels: dict[str, asyncio.Queue[Any]] = {}
+-        self._subscribers: dict[str, list[asyncio.Queue[Any]]] = {}
++
++    async def connect(self, worlds: list[WorldInstance]) -> None:
++        inputs = {}
++        outputs = {}
++        for world in worlds:
++            rt = world.runtime
++            if rt is None:
++                continue
++            for runner in rt._runners:
++                runner._raise_unhandled = True
++                channel = runner._listen_channel
++                if channel and channel.startswith("@"):
++                    key = (world.world_name, channel)
++                    if key in inputs or runner._delivery is None:
++                        raise ValueError(f"Ambiguous or unsupported cross-world route: {key}")
++                    inputs[key] = world
++            for route in getattr(rt, "_cross_outputs", ()):
++                destination, sender, kind = route
++                key = (destination, f"@{world.world_name}::{sender}::{kind}")
++                outputs[key] = (world, route)
++        if inputs.keys() != outputs.keys():
++            raise ValueError(f"Unpaired cross-world routes: {sorted(inputs.keys() ^ outputs.keys())}")
++        bindings = []
++        for key, target in inputs.items():
++            source, route = outputs[key]
++            kind = route[2]
++            left = dict(source.runtime._message_contracts).get(kind)
++            right = dict(target.runtime._message_contracts).get(kind)
++            if left is None or left != right:
++                raise ValueError(f"Message contract mismatch: {key}")
++            channel = await target.runtime.channels.get(key[1])
++            binding = (channel, getattr(source.module, kind), getattr(target.module, kind))
++            bindings.append((source.runtime.channels, route, binding))
++        for registry, route, binding in bindings:
++            registry._cross_routes[route] = binding
+ 
+     def get_queue(self, channel: str) -> asyncio.Queue[Any]:
+         if channel not in self._channels:
+@@ -72,66 +113,61 @@ class MultiWorldRunner:
+     def __init__(self) -> None:
+         self.worlds: list[WorldInstance] = []
+         self.bus = SharedChannelBus()
+-        self._results: dict[str, str] = {}
++        self._senses: dict[tuple[str, str], Any] = {}
++        self._running = False
+ 
+     def add_world(self, source_path: Path, compiled_code: str, world_name: str) -> None:
++        if self._running:
++            raise RuntimeError("Cannot add a world during execution")
++        if any(w.world_name == world_name for w in self.worlds):
++            raise ValueError(f"Duplicate world: {world_name}")
+         self.worlds.append(WorldInstance(source_path, compiled_code, world_name))
+ 
+-    async def run_all(self) -> dict[str, str]:
+-        log.info("=" * 60)
+-        log.info("NOUS Multi-World Runner — %d worlds", len(self.worlds))
+-        log.info("=" * 60)
+-
+-        for w in self.worlds:
+-            log.info("  Loading: %s (%s)", w.world_name, w.source_path.name)
+-            try:
+-                w.load_module()
+-                log.info("  Loaded:  %s ✓", w.world_name)
+-            except Exception as e:
+-                log.error("  Failed:  %s — %s", w.world_name, e)
+-                self._results[w.world_name] = f"LOAD_ERROR: {e}"
+-
+-        runnable = [w for w in self.worlds if w.module is not None]
+-        if not runnable:
+-            log.error("No worlds loaded successfully")
+-            return self._results
++    def register_sense(self, world: str, name: str, handler: Any) -> None:
++        if self._running or not any(w.world_name == world for w in self.worlds):
++            raise ValueError(f"Expected a registered, inactive world: {world}")
++        self._senses[world, name] = handler
+ 
+-        log.info("")
+-        log.info("Starting %d worlds concurrently...", len(runnable))
+-        log.info("")
++    async def shutdown(self) -> None:
++        for world in self.worlds:
++            if world.runtime is not None:
++                await world.runtime.shutdown()
+ 
++    async def run_all(self) -> dict[str, str]:
++        if self._running:
++            raise RuntimeError("Multi-world runner already active")
++        self._running = True
++        results = {}
+         try:
+-            async with asyncio.TaskGroup() as tg:
+-                for w in runnable:
+-                    tg.create_task(self._run_world(w))
+-        except* KeyboardInterrupt:
+-            log.info("Multi-world stopped by user")
+-        except* Exception as eg:
+-            for exc in eg.exceptions:
+-                log.error("World crashed: %s", exc)
++            for world in self.worlds:
++                world.load_module()
++                world.module.cross_bus = self.bus
++                for (owner, name), handler in self._senses.items():
++                    if owner == world.world_name:
++                        world.runtime.register_sense(name, handler)
++            await self.bus.connect(self.worlds)
++            async with asyncio.TaskGroup() as group:
++                for world in self.worlds:
++                    group.create_task(self._run_world(world, results))
++            return results
+         finally:
+-            for w in self.worlds:
+-                w.cleanup()
+-
+-        return self._results
+-
+-    async def _run_world(self, world: WorldInstance) -> None:
+-        run_fn = getattr(world.module, "run_world", None)
+-        if run_fn is None:
+-            self._results[world.world_name] = "ERROR: no run_world() found"
+-            log.error("%s: no run_world() function", world.world_name)
+-            return
+-
+-        log.info("[%s] Starting...", world.world_name)
+-        t0 = time.perf_counter()
+-        try:
+-            await run_fn()
+-            elapsed = time.perf_counter() - t0
+-            self._results[world.world_name] = f"OK ({elapsed:.1f}s)"
+-        except Exception as e:
+-            elapsed = time.perf_counter() - t0
+-            self._results[world.world_name] = f"ERROR: {e} ({elapsed:.1f}s)"
+-            log.error("[%s] Crashed after %.1fs: %s", world.world_name, elapsed, e)
++            try:
++                await self.shutdown()
++            finally:
++                for world in self.worlds:
++                    if world.runtime is not None:
++                        for route in getattr(world.runtime, "_cross_outputs", ()):
++                            world.runtime.channels._cross_routes.pop(route, None)
++                    world.cleanup()
++                self._running = False
++
++    async def _run_world(self, world: WorldInstance, results: dict[str, str]) -> None:
++        start = time.monotonic()
++        if world.runtime is None:
++            await world.module.run_world()
++        else:
++            await world.runtime.run(install_signal_handlers=False)
++        results[world.world_name] = f"OK ({time.monotonic() - start:.1f}s)"
+ 
+ 
+ async def run_multi(
+@@ -139,6 +175,8 @@ async def run_multi(
+     compile_fn: Any,
+     parse_fn: Any,
+     validate_fn: Any,
++    *,
++    senses: dict[tuple[str, str], Any] | None = None,
+ ) -> int:
+     runner = MultiWorldRunner()
+ 
+@@ -161,11 +199,17 @@ async def run_multi(
+         except Exception as e:
+             log.error("Compile error for %s: %s", source.name, e)
+ 
+-    if not runner.worlds:
+-        log.error("No worlds compiled successfully")
++    if not runner.worlds or len(runner.worlds) != len(sources):
++        log.error("Cannot start an incomplete world set")
+         return 1
+ 
+-    results = await runner.run_all()
++    try:
++        for (world, name), handler in (senses or {}).items():
++            runner.register_sense(world, name, handler)
++        results = await runner.run_all()
++    except Exception as exc:
++        log.error("Multi-world execution failed: %s", exc)
++        return 1
+     log.info("")
+     log.info("=" * 60)
+     log.info("Multi-World Summary:")
+diff --git a/pyproject.toml b/pyproject.toml
+index 1492e7e95f2d90406bcc5846a4a9618ffec6c3a4..68385b42d16bc0cade980e25bd1f2ef3aeec53a8 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -60,7 +60,7 @@ py-modules = [
+     "codegen", "codegen_js", "runtime", "bridge", "nsp",
+     "formatter", "profiler", "debugger", "repl", "test_runner",
+     "plugin_manager", "registry", "workspace", "import_resolver",
+-    "cross_world", "error_recovery", "watcher", "watch", "benchmarks",
++    "cross_world", "multiworld", "error_recovery", "watcher", "watch", "benchmarks",
+     "docs_generator", "visualizer", "distributed", "wasm_builder",
+     "self_compiler", "compiler_senses", "verifier", "natural_lang",
+     "lsp_server", "behavioral_diff", "cost_oracle", "mcp_bridge",
+diff --git a/runtime.py b/runtime.py
+index 1d8f5061c8e24fc986a88d7bfda8bab7f1b17b2f..8cf524712d41f9bd2be8fb05a09f4f1130d6b4e5 100644
+--- a/runtime.py
++++ b/runtime.py
+@@ -319,6 +319,7 @@ class ChannelRegistry:
+         self, default_maxsize: int = 100, trace_ctx: Optional[Any] = None
+     ) -> None:  # __s105_u2_chan_record_v1__
+         self._channels: dict[str, Channel] = {}
++        self._cross_routes: dict[tuple[str, str, str], tuple[Channel, type, type]] = {}
+         self._delivery_owners: dict[asyncio.Task, SoulRunner] = {}
+         self._default_maxsize = default_maxsize
+         self._lock = asyncio.Lock()
+@@ -330,11 +331,24 @@ class ChannelRegistry:
+                 self._channels[name] = Channel(name, self._default_maxsize)
+             return self._channels[name]
+ 
+-    async def send(self, name: str, message: Any) -> None:
++    async def send_cross(self, route: tuple[str, str, str], message: Any) -> None:
++        if route not in self._cross_routes:
++            raise RuntimeError(f"Unbound cross-world route: {route}")
++        channel, source, target = self._cross_routes[route]
++        if type(message) is not source:
++            raise TypeError("Unexpected cross-world message class")
++        parcel = target.model_validate(message.model_dump(mode="python"), strict=True)
++        self._record_send(message)
++        await channel.send(parcel)
++
++    def _record_send(self, message: Any) -> None:
+         if self._trace_ctx is not None:  # __s105_u2_chan_record_v1__
+             self._trace_ctx.record_message(  # __s118_u1_ctxvar_readsite_v1__
+                 _ACTIVE_SOUL.get(), 0, action=type(message).__name__
+             )
++
++    async def send(self, name: str, message: Any) -> None:
++        self._record_send(message)
+         ch = await self.get(name)
+         await ch.send(message)
+ 
+@@ -426,6 +440,7 @@ class SoulRunner:
+         self._delivery = delivery_fn
+         self._supervisor: Optional[_ListenerSupervisor] = None
+         self._direct_running = False
++        self._raise_unhandled = False
+         self._channel_wait: Optional[asyncio.Task] = None
+         self._claims = 0
+         self._active_deliveries = 0
+@@ -507,6 +522,8 @@ class SoulRunner:
+                 if not recovered:
+                     log.critical(f"Soul [{self.name}]: unrecoverable, stopping")
+                     self._alive = False
++                    if self._raise_unhandled:
++                        raise
+ 
+         log.info(f"Soul [{self.name}]: stopped after {self._cycle_count} cycles")
+ 
+@@ -1000,7 +1017,7 @@ class NousRuntime:
+     def register_sense(self, name: str, func: Callable[..., Coroutine[Any, Any, Any]]) -> None:
+         self.sense_executor.register_tool(name, func)
+ 
+-    async def run(self) -> None:
++    async def run(self, *, install_signal_handlers: bool = True) -> None:
+         if self._runner_group is not None:
+             raise RuntimeError("runtime already running")
+         log.info(f"═══ NOUS Runtime v2 — {self.world_name} ═══")
+@@ -1010,15 +1027,16 @@ class NousRuntime:
+         for r in self._runners:
+             log.info(f"    [{r.name}] strategy={r.wake_strategy}")
+ 
+-        loop = asyncio.get_running_loop()
+-        for sig_name in ("SIGINT", "SIGTERM"):
+-            try:
+-                loop.add_signal_handler(
+-                    getattr(signal, sig_name),
+-                    self._handle_shutdown,
+-                )
+-            except (NotImplementedError, AttributeError):
+-                pass
++        if install_signal_handlers:
++            loop = asyncio.get_running_loop()
++            for sig_name in ("SIGINT", "SIGTERM"):
++                try:
++                    loop.add_signal_handler(
++                        getattr(signal, sig_name),
++                        self._handle_shutdown,
++                    )
++                except (NotImplementedError, AttributeError):
++                    pass
+ 
+         for runner in self._runners:
+             if self._immune_engine and runner._immune_engine is None:
+diff --git a/tests/test_example_and_annotation_contracts.py b/tests/test_example_and_annotation_contracts.py
+index b2b443fcedb8331d11fe42ccb6bc25248767ec62..1fe4f8d628c0119c5dfb7b7ed20890f711566afc 100644
+--- a/tests/test_example_and_annotation_contracts.py
++++ b/tests/test_example_and_annotation_contracts.py
+@@ -67,7 +67,7 @@ def test_dispatcher(monkeypatch, level):
+     channels = SimpleNamespace(receive=AsyncMock(return_value=alert), send=AsyncMock())
+     soul = mod.Soul_Dispatcher(SimpleNamespace(channels=channels))
+     asyncio.run(soul.instinct())
+-    channels.receive.assert_awaited_once_with("Watcher_Alert")
++    channels.receive.assert_awaited_once_with("@Radar::Watcher::Alert")
+     if level == "critical":
+         channels.send.assert_awaited_once_with(
+             "Dispatcher_Response", mod.Response(action="escalate", target="Watcher")
+diff --git a/tests/test_world_delivery.py b/tests/test_world_delivery.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..324940c586ba595fcef8fae3637cbbdff6424788
+--- /dev/null
++++ b/tests/test_world_delivery.py
+@@ -0,0 +1,163 @@
++import asyncio
++from pathlib import Path
++from types import SimpleNamespace
++from unittest.mock import AsyncMock
++
++import pytest
++
++from codegen import generate_python
++from multiworld import MultiWorldRunner, run_multi
++from parser import parse_nous_file
++from validator import validate_program
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++def pair(tmp_path, *, sender=True, receiver=True, edit=lambda code: code):
++    runner = MultiWorldRunner()
++    for enabled, name in [(receiver, "cross_world_command"), (sender, "cross_world_test")]:
++        if enabled:
++            path = ROOT / (name + ".nous")
++            program = parse_nous_file(path)
++            assert validate_program(program).ok
++            code = generate_python(program)
++            runner.add_world(tmp_path / path.name, edit(code) if name == "cross_world_command" else code, program.world.name)
++    return runner
++
++
++def test_generated_pair(tmp_path):
++    async def exercise():
++        runner = pair(tmp_path)
++        delivered = asyncio.Event()
++        entries = []
++
++        async def log(entry):
++            entries.append(entry)
++            delivered.set()
++
++        check = AsyncMock(return_value=SimpleNamespace(is_critical=True, message="test"))
++        runner.register_sense("Radar", "check_health", check)
++        runner.register_sense("Command", "write_log", log)
++        task = asyncio.create_task(runner.run_all())
++        try:
++            await asyncio.wait_for(delivered.wait(), 3)
++        finally:
++            await runner.shutdown()
++            results = await asyncio.wait_for(task, 3)
++        assert set(results) == {"Command", "Radar"}
++        assert all(status.startswith("OK") for status in results.values())
++        check.assert_awaited_once()
++        assert entries == ["escalate"]
++        command, radar = runner.worlds
++        assert command.runtime.channels is not radar.runtime.channels
++        assert [r._cycle_count for r in command.runtime._runners] == [1, 1]
++        assert [r._claims for r in command.runtime._runners] == [1, 1]
++        assert not list(tmp_path.iterdir())
++
++    asyncio.run(exercise())
++
++
++@pytest.mark.parametrize("kwargs", [
++    {"sender": False}, {"receiver": False},
++    {"edit": lambda s: s.replace("Radar", "Elsewhere")},
++    {"edit": lambda s: s.replace("Watcher", "Other")},
++    {"edit": lambda s: s.replace("('level', 'string'", "('level', 'int'")},
++])
++def test_bad_routes_never_start(tmp_path, kwargs):
++    runner = pair(tmp_path, **kwargs)
++    with pytest.raises(ValueError, match="route|contract"):
++        asyncio.run(asyncio.wait_for(runner.run_all(), 2))
++    assert all(not w.runtime._runner_group for w in runner.worlds)
++    assert not list(tmp_path.iterdir())
++
++
++def test_duplicate_world(tmp_path):
++    runner = pair(tmp_path)
++    with pytest.raises(ValueError, match="Duplicate"):
++        runner.add_world(tmp_path / "extra.nous", "", "Radar")
++
++
++def test_legacy_and_no_file_overwrite(tmp_path):
++    path = tmp_path / "one.nous"
++    existing = tmp_path / "one.One.gen.py"
++    existing.write_text("keep")
++    runner = MultiWorldRunner()
++    runner.add_world(path, "async def run_world(): pass", "One")
++    assert asyncio.run(runner.run_all())["One"].startswith("OK")
++    assert existing.read_text() == "keep"
++
++
++def test_incomplete_batch_is_error(tmp_path):
++    result = asyncio.run(run_multi([ROOT / "cross_world_test.nous", tmp_path / "missing.nous"],
++                                    generate_python, parse_nous_file, validate_program))
++    assert result == 1
++
++
++def test_handler_failure_terminates_batch(tmp_path):
++    runner = pair(tmp_path)
++    check = AsyncMock(side_effect=ValueError("test handler failed"))
++    runner.register_sense("Radar", "check_health", check)
++    with pytest.raises(ExceptionGroup):
++        asyncio.run(asyncio.wait_for(runner.run_all(), 2))
++    check.assert_awaited_once()
++    assert all(w.runtime._runner_group is None for w in runner.worlds)
++
++
++def test_typed_route_and_isolation(tmp_path):
++    async def exercise():
++        runner = pair(tmp_path)
++        command, radar = runner.worlds
++        route = ("Command", "Watcher", "Alert")
++        try:
++            for w in runner.worlds:
++                w.load_module()
++            src = radar.runtime.channels
++            dst = command.runtime.channels
++            message = radar.module.Alert(level="critical", source="Watcher", detail="test")
++            with pytest.raises(RuntimeError, match="Unbound"):
++                await src.send_cross(route, message)
++            await runner.bus.connect(runner.worlds)
++            with pytest.raises(TypeError):
++                await src.send_cross(route, command.module.Alert(**message.model_dump()))
++            for bad in [("Other", "Watcher", "Alert"), ("Command", "Other", "Alert")]:
++                with pytest.raises(RuntimeError, match="Unbound"):
++                    await src.send_cross(bad, message)
++            await dst.send("Watcher_Alert", "local")
++            await src.send_cross(route, message)
++            message.detail = "changed"
++            parcel = await dst.receive("@Radar::Watcher::Alert", timeout=1)
++            assert type(parcel) is command.module.Alert and parcel.detail == "test"
++            assert await dst.receive("Watcher_Alert", timeout=1) == "local"
++            assert (await dst.get("@Radar::Watcher::Alert")).pending == 0
++        finally:
++            for w in runner.worlds:
++                w.cleanup()
++
++    asyncio.run(exercise())
++
++
++def test_idle_shutdown_and_signal_ownership(tmp_path, monkeypatch):
++    async def exercise():
++        runner = pair(tmp_path)
++        ready = asyncio.Event()
++        loop = asyncio.get_running_loop()
++        monkeypatch.setattr(loop, "add_signal_handler",
++                            lambda *args: pytest.fail("child runtime installed a signal handler"))
++
++        async def check():
++            ready.set()
++            return SimpleNamespace(is_critical=False, message="fine")
++
++        write = AsyncMock()
++        runner.register_sense("Radar", "check_health", check)
++        runner.register_sense("Command", "write_log", write)
++        task = asyncio.create_task(runner.run_all())
++        await asyncio.wait_for(ready.wait(), 2)
++        with pytest.raises(RuntimeError, match="already active"):
++            await runner.run_all()
++        await runner.shutdown()
++        await asyncio.wait_for(task, 2)
++        write.assert_not_awaited()
++        assert not runner.worlds[1].runtime.channels._cross_routes
++
++    asyncio.run(exercise())

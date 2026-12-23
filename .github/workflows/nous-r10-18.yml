@@ -1,4 +1,4 @@
-name: NOUS R10.38 combined verification
+name: NOUS R10.40 combined verification
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -44,14 +44,28 @@ jobs:
           echo "23a958988c8c03430a66f0f2faaf3d05153f3bfe05263c52b11f0c0d79cc0b47  $gate/NOUS_R10_38.patch" | sha256sum -c -
           git apply --index "$gate/NOUS_R10_38.patch"
           test "$(git write-tree)" = 4cecf2910fcd3d372557d464cc24fe19027488b0
+          echo "4444b93e411811131592266386698c41ee8eadae2ebce03180736e8949edf68c  $gate/NOUS_R10_39.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_39.patch"
+          test "$(git write-tree)" = 6217372417744593029cfca5a5917fdb5f71ccd6
+          echo "49976d40f8ce8b1fba9c8f7a3ff2324e573e1e748d369fc06126a58f27b00c78  $gate/NOUS_R10_39_baseline.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_39_baseline.patch"
+          test "$(git write-tree)" = 35458c9163fcab8c5871a0d29a4875273b2e6574
           git diff --cached --check
-          test "$(git write-tree)" = 4cecf2910fcd3d372557d464cc24fe19027488b0
+          test "$(git write-tree)" = 35458c9163fcab8c5871a0d29a4875273b2e6574
           echo "Verified $candidate with patch $(git write-tree)"
           git -c user.name=Verification -c user.email=ci@example.invalid commit -qm "Temporary candidate"
-          test "$(git rev-parse HEAD^{tree})" = 4cecf2910fcd3d372557d464cc24fe19027488b0
+          test "$(git rev-parse HEAD^{tree})" = 35458c9163fcab8c5871a0d29a4875273b2e6574
           command -v rsync
           python -m pip install -e '.[all]' pytest build pyflakes
           python -m pip freeze
+          mkdir "$RUNNER_TEMP/build-src" "$RUNNER_TEMP/demo"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/build-src"
+          python -m pip wheel --no-deps "$RUNNER_TEMP/build-src" -w "$RUNNER_TEMP/wheels"
+          python -m venv "$RUNNER_TEMP/wc"
+          "$RUNNER_TEMP/wc/bin/python" -m pip install "$RUNNER_TEMP"/wheels/*.whl
+          cp cross_world_command.nous cross_world_test.nous "$RUNNER_TEMP/demo/"
+          (cd "$RUNNER_TEMP/demo"; "$RUNNER_TEMP/wc/bin/python" -I -B "$gate/wheel_test.py") | tee "$RUNNER_TEMP/wheel.log"
+          grep -Fx 'pairs 10 health checks 10 escalations 10' "$RUNNER_TEMP/wheel.log"
       - name: Run suite and verify required test IDs
         run: |
           set -euo pipefail
@@ -66,19 +80,20 @@ jobs:
           test "$preview_rc" = 1
           echo "Incomplete comparison confirmed (exit 1)"
           cmp "$GITHUB_WORKSPACE/.github/r10/expected38.md" "$RUNNER_TEMP/preview.md"
-          python -m pyflakes cli.py codegen.py hot_reload_engine.py mitosis_engine.py runtime.py noesis_superbrain.py tests/test_core_pyflakes.py tests/test_superbrain_reply.py .github/scripts/pr_comment_generator.py tests/test_behavioral_diff_ci.py tests/test_example_and_annotation_contracts.py
+          python -m pyflakes multiworld.py tests/test_world_delivery.py cli.py codegen.py hot_reload_engine.py mitosis_engine.py runtime.py noesis_superbrain.py tests/test_core_pyflakes.py tests/test_superbrain_reply.py .github/scripts/pr_comment_generator.py tests/test_behavioral_diff_ci.py tests/test_example_and_annotation_contracts.py
           status=0
           python -m pytest tests/ -q --tb=short -r fs --junitxml="$RUNNER_TEMP/suite.xml" || status=$?
-          python "$GITHUB_WORKSPACE/.github/r10/check38.py" "$RUNNER_TEMP/suite.xml"
+          python "$GITHUB_WORKSPACE/.github/r10/check40.py" "$RUNNER_TEMP/suite.xml"
           exit "$status"
       - name: Retain test report
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-38-candidate
+          name: r10-40-candidate
           path: |
             ${{ runner.temp }}/suite.xml
             ${{ runner.temp }}/harness.log
             ${{ runner.temp }}/preview.md
+            ${{ runner.temp }}/wheel.log
           retention-days: 7
           if-no-files-found: error

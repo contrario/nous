@@ -1,0 +1,20 @@
+diff --git a/tests/regression_baseline.json b/tests/regression_baseline.json
+index 55a04f2662f16ce01746b9a6daeb5d2abf68193e..b30bd4ab1673850864d3b5bf6e859448c13cf7bb 100644
+--- a/tests/regression_baseline.json
++++ b/tests/regression_baseline.json
+@@ -19,13 +19,13 @@
+   },
+   "cross_world_command.nous": {
+     "error": null,
+-    "hash": "5494937601be970b25678a0540f3c571150636e8b3f7f8caff6495249b35e908",
++    "hash": "adb86ec05f5d9a4016fdb126a20a44327216860c1bab8b56f376e6547168bba7",
+     "replay_block": false,
+     "skipped": false
+   },
+   "cross_world_test.nous": {
+     "error": null,
+-    "hash": "b85ed7e95598595954b759c5bab1039b15d0d23e2c6048d9798b5d5afcbf21f4",
++    "hash": "ffd25c6dee2415c9297d1e617cd9074a2634989cf545ef272ba8b85e457093b2",
+     "replay_block": false,
+     "skipped": false
+   },
