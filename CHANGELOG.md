@@ -7,6 +7,11 @@
 
 ### Fixed
 
+- `nous diff --json` emits machine-readable results with or without
+  `--verdict`. The pull request report reads the same findings and
+  per-cycle estimates. Missing or invalid comparisons fail the check.
+  Added and removed files are listed separately from comparisons.
+
 - Python generation resolves declared scalar `world.config` values and
   rejects missing or unsupported references. GateAlpha uses quoted action
   strings, per-row filters and named handler arguments. Deeply nested

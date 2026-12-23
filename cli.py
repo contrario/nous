@@ -1963,7 +1963,7 @@ def build_parser() -> "argparse.ArgumentParser":  # __s104_build_parser_v1__
 
     p.add_argument("file", help="Original .nous file")
     p.add_argument("target", help="Modified .nous file")
-    p.add_argument("--json", action="store_true", help="Output as JSON")
+    p.add_argument("--json", dest="json_output", action="store_true", help="Output as JSON")
     p.add_argument("--verdict", action="store_true", help="Append a materiality classification (minor vs material) advising the governance route; classification, not an Article 25 proof. Default output is unchanged without this flag.")  # __s171_leg1_diff_verdict_args_v1__
     p.add_argument("--threshold-pct", dest="threshold_pct", type=float, default=10.0, help="Absolute total cost delta percent at or above which --verdict classifies a change as material (default 10.0).")  # __s171_leg1_diff_verdict_args_v1__
 
