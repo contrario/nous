@@ -1,0 +1,66 @@
+diff --git a/noesis_superbrain.py b/noesis_superbrain.py
+index 930d82188c62ed272d3774fe54863b3a612a4404..386c7b04b433d21476750d230cbb549914fed2b4 100644
+--- a/noesis_superbrain.py
++++ b/noesis_superbrain.py
+@@ -8,9 +8,8 @@ v2.0: HTTP API via localhost:8900 (SSH tunnel to Oracle Server)
+ v1.0: Direct SSH (11s latency) → deprecated
+ """
+ from __future__ import annotations
+-import asyncio, json, logging, os, time
++import asyncio, logging, os, time
+ from dataclasses import dataclass, field
+-from typing import Any, Optional
+ import httpx
+ logger = logging.getLogger("noesis.superbrain")
+ SUPERBRAIN_API = os.environ.get("SUPERBRAIN_API_URL", "http://localhost:8900")
+@@ -127,7 +126,7 @@ def _patch_telegram():
+         try:
+             r=self.engine.superbrain_think(txt.strip())
+             if "error" in r: return f"Error: {r['error']}"
+-            return f"Hybrid: {txt.strip()[:50]}\nSource: {r['source']}\nScore: {r['noesis_score']}\nSB: {r['superbrain_chunks']} chunks {','.join(r['superbrain_domains'][:3])}\n{rr['latency_ms']}ms\n\n{r['merged_response'][:2000]}"
++            return f"Hybrid: {txt.strip()[:50]}\nSource: {r['source']}\nScore: {r['noesis_score']}\nSB: {r['superbrain_chunks']} chunks {','.join(r['superbrain_domains'][:3])}\n{r['latency_ms']}ms\n\n{r['merged_response'][:2000]}"
+         except Exception as e: return f"Error: {e}"
+     def _cmd_dom(self,cid,txt):
+         try:
+diff --git a/tests/test_superbrain_reply.py b/tests/test_superbrain_reply.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..b78363ff38d4dd42949438e579219d7b5c8b59a9
+--- /dev/null
++++ b/tests/test_superbrain_reply.py
+@@ -0,0 +1,36 @@
++import runpy
++import sys
++from pathlib import Path
++from types import SimpleNamespace
++
++import pytest
++
++
++@pytest.fixture
++def bot(monkeypatch):
++    class Bot:
++        def __init__(self):
++            self.commands = {}
++
++    monkeypatch.setitem(sys.modules, "noesis_engine", None)
++    monkeypatch.setitem(sys.modules, "noesis_telegram", SimpleNamespace(NoesisTelegramBot=Bot))
++    runpy.run_path(str(Path(__file__).resolve().parents[1] / "noesis_superbrain.py"))
++    return Bot()
++
++
++@pytest.mark.parametrize("command", ["superbrain", "sb"])
++def test_hybrid_reply(bot, command):
++    def think(query):
++        assert query == "hello"
++        return dict(source="hybrid", noesis_score=0.8, superbrain_chunks=2,
++                    superbrain_domains=["a", "b"], latency_ms=12.5, merged_response="answer")
++
++    bot.engine = SimpleNamespace(superbrain_think=think)
++    reply = bot.commands[command](1, " hello ")
++    assert reply == "Hybrid: hello\nSource: hybrid\nScore: 0.8\nSB: 2 chunks a,b\n12.5ms\n\nanswer"
++
++
++def test_empty_and_error(bot):
++    assert bot.commands["sb"](1, " ") == "Usage: /superbrain <query>"
++    bot.engine = SimpleNamespace(superbrain_think=lambda query: {"error": "offline"})
++    assert bot.commands["sb"](1, "hello") == "Error: offline"

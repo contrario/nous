@@ -1,0 +1,609 @@
+diff --git a/cli.py b/cli.py
+index 5798fc91fa3d700b72db20e1b7a2ed2d70e9f3ed..772ab94a8ad7f38e8d440523c961ec3e75331ec7 100644
+--- a/cli.py
++++ b/cli.py
+@@ -47,7 +47,7 @@ from conformance_verifier import StrictJsonError as _S7B_SJE  # __s7b_b_catch_v1
+ import tempfile
+ import time
+ from pathlib import Path
+-from typing import Any, Optional
++from typing import Any
+ 
+ from parser import parse_nous_file
+ from validator import validate_program
+@@ -88,7 +88,7 @@ def _parse_and_validate(source: Path, typecheck: bool = True) -> tuple:
+             print(f"      {e}")
+         print(f"\nValidation FAILED: {len(vresult.errors)} errors")
+         return None, None, None, 1
+-    print(f"      Validation PASS")
++    print("      Validation PASS")
+ 
+     if typecheck:
+         print("[3/4] Type checking...")
+@@ -121,7 +121,7 @@ def cmd_compile(args: argparse.Namespace) -> int:
+ 
+     target = getattr(args, "target", "python")
+     if target in ("js", "wasm"):
+-        print(f"[4/4] Generating JavaScript...")
++        print("[4/4] Generating JavaScript...")
+         from codegen_js import generate_javascript
+         code = generate_javascript(program)
+         out_path = Path(args.output) if args.output else source.with_suffix(".mjs" if target == "js" else ".html")
+@@ -159,7 +159,7 @@ def cmd_compile(args: argparse.Namespace) -> int:
+         tmp = f.name
+     try:
+         py_compile.compile(tmp, doraise=True)
+-        print(f"      py_compile PASS")
++        print("      py_compile PASS")
+     except py_compile.PyCompileError as e:
+         print(f"      py_compile FAIL: {e}")
+         return 1
+@@ -217,10 +217,10 @@ def _run_hot_reload(source: Path) -> int:
+     import tempfile
+     import py_compile as _pyc
+ 
+-    print(f"\n  ═══ NOUS Hot Reload Mode ═══")
++    print("\n  ═══ NOUS Hot Reload Mode ═══")
+     print(f"  Source:  {source}")
+     print(f"  Edit {source.name}, save, and souls swap live.")
+-    print(f"  Press Ctrl+C to stop.\n")
++    print("  Press Ctrl+C to stop.\n")
+ 
+     src_text = source.read_text(encoding="utf-8")
+     program = parse_nous(src_text)
+@@ -278,7 +278,7 @@ def _run_hot_reload(source: Path) -> int:
+     world_name = program.world.name if program.world else "Unknown"
+     print(f"  World:   {world_name}")
+     print(f"  Souls:   {len(program.souls)}")
+-    print(f"  Hot reload active (polling every 2s)\n")
++    print("  Hot reload active (polling every 2s)\n")
+ 
+     try:
+         asyncio.run(rt.run())
+@@ -346,10 +346,6 @@ def cmd_docker(args: argparse.Namespace) -> int:
+     app_py.write_text(code, encoding="utf-8")
+ 
+     soul_names = [s.name for s in program.souls]
+-    soul_senses: list[str] = []
+-    for s in program.souls:
+-        soul_senses.extend(s.senses)
+-    unique_senses = sorted(set(soul_senses))
+ 
+     env_vars: dict[str, str] = {}
+     if program.world and program.world.config:
+@@ -372,14 +368,14 @@ def cmd_docker(args: argparse.Namespace) -> int:
+     (out_dir / ".env").write_text(env_file, encoding="utf-8")
+ 
+     print(f"      Output: {out_dir}/")
+-    print(f"        Dockerfile          (multi-stage)")
++    print("        Dockerfile          (multi-stage)")
+     print(f"        docker-compose.yml  (tag: {tag})")
+     print(f"        app.py              ({len(code.splitlines())} lines)")
+-    print(f"        requirements.txt")
+-    print(f"        healthcheck.py")
++    print("        requirements.txt")
++    print("        healthcheck.py")
+     if env_vars:
+         print(f"        .env                ({len(env_vars)} vars)")
+-    print(f"\n✓ Docker artifacts generated")
++    print("\n✓ Docker artifacts generated")
+     print(f"\n  Build:  cd {out_dir} && docker compose build")
+     print(f"  Run:    cd {out_dir} && docker compose up -d")
+     print(f"  Health: curl http://localhost:{port}/health")
+@@ -597,7 +593,7 @@ def cmd_info(args: argparse.Namespace) -> int:
+         return 1
+     result = validate_program(program)
+     w = program.world
+-    print(f"═══ NOUS Program Info ═══")
++    print("═══ NOUS Program Info ═══")
+     print(f"File:       {source.name}")
+     print(f"World:      {w.name if w else 'None'}")
+     print(f"Heartbeat:  {w.heartbeat if w else 'N/A'}")
+@@ -751,7 +747,7 @@ def cmd_fmt(args: argparse.Namespace) -> int:
+ 
+ 
+ def cmd_build(args: argparse.Namespace) -> int:
+-    from workspace import open_workspace, Workspace, WorkspaceConfig, load_config, init_workspace, print_workspace_report
++    from workspace import open_workspace, print_workspace_report
+     from codegen import generate_python
+     ws = open_workspace()
+     if ws is None:
+@@ -773,7 +769,7 @@ def cmd_build(args: argparse.Namespace) -> int:
+             tmp = f.name
+         try:
+             py_compile.compile(tmp, doraise=True)
+-            print(f"\n  py_compile PASS")
++            print("\n  py_compile PASS")
+         except py_compile.PyCompileError as e:
+             print(f"\n  py_compile FAIL: {e}")
+             return 1
+@@ -854,7 +850,7 @@ def cmd_create(args: argparse.Namespace) -> int:
+     result = generate_from_description(description, use_llm=use_llm)
+     print_generation_report(result)
+     if result.ok:
+-        print(f"\n  Generated source:\n")
++        print("\n  Generated source:\n")
+         for line in result.source.splitlines():
+             print(f"    {line}")
+         if args.output:
+@@ -1074,7 +1070,7 @@ def cmd_dream(args: argparse.Namespace) -> int:
+         print()
+     verified = len([i for i in dream_items if i.severity == "PROVEN"])
+     errors = len([i for i in dream_items if i.severity == "ERROR"])
+-    print(f"  \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550")
++    print("  \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550")
+     print(f"  {len(dream_souls)} soul(s) with dream system | {verified} verified, {errors} errors")
+     return 1 if errors else 0
+ 
+@@ -1126,7 +1122,7 @@ def cmd_immune(args: argparse.Namespace) -> int:
+     verified = len([i for i in immune_items if i.severity == "PROVEN"])
+     errors = len([i for i in immune_items if i.severity == "ERROR"])
+     warnings = len([i for i in immune_items if i.severity == "WARNING"])
+-    print(f"  ══════════════════════════════════════")
++    print("  ══════════════════════════════════════")
+     print(f"  {len(immune_souls)} soul(s) with immune system")
+     print(f"  Verification: {verified} verified, {warnings} warnings, {errors} errors")
+     return 1 if errors else 0
+@@ -1403,7 +1399,7 @@ def cmd_mitosis(args: argparse.Namespace) -> int:
+     print(f"\n  ═══ NOUS Mitosis Analysis — {world_name} ═══")
+     print()
+ 
+-    from verifier import verify_program, TIER_COSTS
++    from verifier import verify_program
+     vresult = verify_program(program, _verify_pricing(args))  # __s364_p2_cli_mitosis_v1__
+ 
+     for soul in mitosis_souls:
+@@ -1432,7 +1428,7 @@ def cmd_mitosis(args: argparse.Namespace) -> int:
+     errors = len([i for i in mitosis_items if i.severity == "ERROR"])
+     warnings = len([i for i in mitosis_items if i.severity == "WARNING"])
+     total_clones = sum(s.mitosis.max_clones for s in mitosis_souls)
+-    print(f"  ══════════════════════════════════════")
++    print("  ══════════════════════════════════════")
+     print(f"  {len(mitosis_souls)} soul(s) with mitosis | {total_clones} max clones")
+     print(f"  Verification: {verified} verified, {warnings} warnings, {errors} errors")
+     return 1 if errors else 0
+@@ -2138,7 +2134,6 @@ def cmd_build_witness(args: "argparse.Namespace") -> int:  # __s196_incd_build_w
+         write_witness_sidecar,
+         WitnessProducerError,
+     )
+-    from envelope_ledger import default_store_path
+ 
+     if not getattr(args, "from_store", False):
+         print(
+diff --git a/codegen.py b/codegen.py
+index 907863c330edf8f79e76057cfcaa0657f3cede72..b9ae5d3b9272eb1814928817c6e3ea79fdb2ed55 100644
+--- a/codegen.py
++++ b/codegen.py
+@@ -12,16 +12,9 @@ import math
+ from typing import Any
+ 
+ from ast_nodes import (
+-    NousProgram, WorldNode, SoulNode, MindNode, MemoryNode,
+-    InstinctNode, DnaNode, HealNode, HealRuleNode, HealActionNode,
+-    HealStrategy, MessageNode, NervousSystemNode, RouteNode,
+-    MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
+-    iter_route_edges,
+-    EvolutionNode, PerceptionNode, LetNode, RememberNode,
+-    SpeakNode, GuardNode, SenseCallNode, SleepNode, IfNode, ForNode,
+-    GeneNode, LawCost, LawDuration, LawBool, LawInt, LawConstitutional,
+-    TopologyNode, ServerNode,
+-    PolicyNode,
++    NousProgram, SoulNode, HealActionNode, HealStrategy, iter_route_edges,
++    LetNode, RememberNode, SpeakNode, GuardNode, SenseCallNode, SleepNode,
++    IfNode, ForNode, LawCost, LawDuration, LawBool, LawInt, LawConstitutional,
+ )
+ 
+ 
+@@ -204,11 +197,11 @@ class NousCodeGen:
+ 
+     def _emit_header(self) -> None:
+         world_name = self.program.world.name if self.program.world else "Unknown"
+-        self._emit(f'"""')
++        self._emit('"""')
+         self._emit(f"NOUS Generated Code — {world_name}")
+-        self._emit(f"Auto-generated from .nous source. Do not edit manually.")
+-        self._emit(f"Runtime: Python 3.11+ asyncio | Event-Driven Architecture")
+-        self._emit(f'"""')
++        self._emit("Auto-generated from .nous source. Do not edit manually.")
++        self._emit("Runtime: Python 3.11+ asyncio | Event-Driven Architecture")
++        self._emit('"""')
+ 
+     def _emit_imports(self) -> None:
+         self._emit("from __future__ import annotations")
+@@ -520,10 +513,10 @@ class NousCodeGen:
+                     self._emit_heal_action(action)
+                 self._emit("return True")
+                 self._dedent()
+-            self._emit(f"log.warning(f'{{self.name}}: unhandled error: {{error}}')")
++            self._emit("log.warning(f'{self.name}: unhandled error: {error}')")
+             self._emit("return False")
+         else:
+-            self._emit(f"log.warning(f'{{self.name}}: no heal rules, error: {{error}}')")
++            self._emit("log.warning(f'{self.name}: no heal rules, error: {error}')")
+             self._emit("return False")
+         self._dedent()
+ 
+@@ -540,10 +533,10 @@ class NousCodeGen:
+         self._indent()
+         self._emit("metrics = {")
+         self._indent()
+-        self._emit(f'"cycle_count": self.cycle_count,')
+-        self._emit(f'"queue_depth": getattr(self, "_queue_depth", 0),')
+-        self._emit(f'"latency": getattr(self, "_last_latency", 0.0),')
+-        self._emit(f'"error_count": getattr(self, "_error_count", 0),')
++        self._emit('"cycle_count": self.cycle_count,')
++        self._emit('"queue_depth": getattr(self, "_queue_depth", 0),')
++        self._emit('"latency": getattr(self, "_last_latency", 0.0),')
++        self._emit('"error_count": getattr(self, "_error_count", 0),')
+         if soul.memory:
+             for f in soul.memory.fields:
+                 self._emit(f'"{f.name}": self.{f.name},')
+@@ -570,10 +563,10 @@ class NousCodeGen:
+             self._indent()
+             self._emit("metrics = {")
+             self._indent()
+-            self._emit(f'"cycle_count": self.cycle_count,')
+-            self._emit(f'"queue_depth": getattr(self, "_queue_depth", 0),')
+-            self._emit(f'"latency": getattr(self, "_last_latency", 0.0),')
+-            self._emit(f'"error_count": getattr(self, "_error_count", 0),')
++            self._emit('"cycle_count": self.cycle_count,')
++            self._emit('"queue_depth": getattr(self, "_queue_depth", 0),')
++            self._emit('"latency": getattr(self, "_last_latency", 0.0),')
++            self._emit('"error_count": getattr(self, "_error_count", 0),')
+             if soul.memory:
+                 for f in soul.memory.fields:
+                     self._emit(f'"{f.name}": self.{f.name},')
+@@ -598,11 +591,11 @@ class NousCodeGen:
+         self._emit("@classmethod")
+         self._emit("def clone_factory(cls, clone_name: str, clone_tier: str | None, runtime: NousRuntime) -> 'Soul_" + soul.name + "':")
+         self._indent()
+-        self._emit(f"clone = cls(runtime)")
++        self._emit("clone = cls(runtime)")
+         self._emit(f"clone.{self._sender_attr} = clone_name")
+         if soul.mind:
+             self._emit(f'clone.tier = clone_tier or "{soul.mind.tier.value}"')
+-        self._emit(f"return clone")
++        self._emit("return clone")
+         self._dedent()
+ 
+     def _emit_statement(self, stmt: Any, soul_name: str) -> None:  # dream_cache_inject
+@@ -628,7 +621,7 @@ class NousCodeGen:
+                     gt = value.get("guard_threshold")
+                     if gf and gt is not None:
+                         self._emit(f"if {stmt.name}.{gf} < {gt}:")
+-                        self._emit(f"    pass")
++                        self._emit("    pass")
+                     return
+                 elif kind == "sense_call":
+                     tool = value.get("tool", "unknown")
+@@ -652,7 +645,7 @@ class NousCodeGen:
+             else:
+                 self._emit(f"self.{stmt.name} = {val}")
+             if _replay_on:
+-                self._emit(f'self._runtime.replay_ctx.record_memory_write(')
++                self._emit('self._runtime.replay_ctx.record_memory_write(')
+                 self._indent()
+                 self._emit(f'"{soul_name}", self.cycle_count, "{stmt.name}",')
+                 self._emit(f'_old_{stmt.name}, self.{stmt.name},')
+@@ -799,11 +792,11 @@ class NousCodeGen:
+         self._emit(f'"""Build event-driven runtime for {world_name}"""')
+         if getattr(self, "_replay_on", False):
+             self._emit_replay_config_block()
+-        self._emit(f"rt = NousRuntime(")
++        self._emit("rt = NousRuntime(")
+         self._indent()
+         self._emit(f'world_name="{world_name}",')
+-        self._emit(f"heartbeat_seconds=HEARTBEAT_SECONDS,")
+-        self._emit(f"cost_ceiling=COST_CEILING,")
++        self._emit("heartbeat_seconds=HEARTBEAT_SECONDS,")
++        self._emit("cost_ceiling=COST_CEILING,")
+         if getattr(self, "_replay_on", False):
+             self._emit("replay_config=_replay_config,")
+         self._dedent()
+@@ -824,9 +817,9 @@ class NousCodeGen:
+             self._emit_blank()
+             self._emit("# ═══ Telemetry Engine ═══")
+             endpoint_str = f'"{t.endpoint}"' if t.endpoint else "None"
+-            self._emit(f"_telemetry = TelemetryEngine(TelemetryConfig(")
++            self._emit("_telemetry = TelemetryEngine(TelemetryConfig(")
+             self._indent()
+-            self._emit(f"enabled=True,")
++            self._emit("enabled=True,")
+             self._emit(f'exporter="{t.exporter}",')
+             self._emit(f"endpoint={endpoint_str},")
+             self._emit(f"sample_rate={t.sample_rate},")
+@@ -834,8 +827,8 @@ class NousCodeGen:
+             self._emit(f"trace_llm={t.trace_llm},")
+             self._emit(f"buffer_size={t.buffer_size},")
+             self._dedent()
+-            self._emit(f"))")
+-            self._emit(f"rt._telemetry_engine = _telemetry")
++            self._emit("))")
++            self._emit("rt._telemetry_engine = _telemetry")
+         self._emit_blank()
+ 
+         wake_channels: dict[str, str] = {}
+@@ -858,7 +851,7 @@ class NousCodeGen:
+ 
+             wake_channels[sname] = listen_ch
+             self._emit(f"_soul_{sname.lower()} = Soul_{sname}(rt)")
+-            self._emit(f"rt.add_soul(SoulRunner(")
++            self._emit("rt.add_soul(SoulRunner(")
+             self._indent()
+             self._emit(f'name="{sname}",')
+             self._emit(f"wake_strategy={wake},")
+@@ -867,7 +860,7 @@ class NousCodeGen:
+                 self._emit(f"delivery_fn=_soul_{sname.lower()}._deliver,")
+             self._emit(f"heal_fn=_soul_{sname.lower()}.heal,")
+             self._emit(f"listen_channel={listen_ch},")
+-            self._emit(f"heartbeat_seconds=HEARTBEAT_SECONDS,")
++            self._emit("heartbeat_seconds=HEARTBEAT_SECONDS,")
+             self._emit(f"tier={tier},")
+             self._emit('model="' + (soul.mind.model if soul.mind else "unknown") + '",')  # __s365_p3_emit_model_a_v1__
+             self._dedent()
+@@ -885,23 +878,23 @@ class NousCodeGen:
+                     sn = soul.name
+                     cooldown_s = self._duration_to_seconds(m.cooldown)
+                     tier_str = f'"{m.clone_tier}"' if m.clone_tier else "None"
+-                    self._emit(f"mitosis.register(")
++                    self._emit("mitosis.register(")
+                     self._indent()
+                     self._emit(f'"{sn}",')
+-                    self._emit(f"MitosisConfig(")
++                    self._emit("MitosisConfig(")
+                     self._indent()
+                     self._emit(f"trigger_fn=_soul_{sn.lower()}._mitosis_check,")
+-                    self._emit(f'trigger_expr="",')
++                    self._emit('trigger_expr="",')
+                     self._emit(f"max_clones={m.max_clones},")
+                     self._emit(f"cooldown_seconds={cooldown_s},")
+                     self._emit(f"clone_tier={tier_str},")
+                     self._emit(f"verify={m.verify},")
+                     self._dedent()
+-                    self._emit(f"),")
++                    self._emit("),")
+                     self._emit(f"clone_factory=lambda name, tier, parent=_soul_{sn.lower()}: Soul_{sn}.clone_factory(name, tier, parent._runtime),")
+                     self._emit(f"listen_channel={wake_channels[sn]},")
+                     self._dedent()
+-                    self._emit(f")")
++                    self._emit(")")
+                     if m.retire_trigger is not None:
+                         retire_cd = self._duration_to_seconds(m.retire_cooldown)
+                         self._emit(f"mitosis._configs[\"{sn}\"].retire_trigger_fn = _soul_{sn.lower()}._retire_check")
+@@ -921,10 +914,10 @@ class NousCodeGen:
+                     sn = soul.name
+                     dm_model = ds.dream_mind.model if ds.dream_mind else "deepseek-v4-flash"
+                     dm_tier = ds.dream_mind.tier.value if ds.dream_mind else "Tier1"
+-                    self._emit(f"dream.register(")
++                    self._emit("dream.register(")
+                     self._indent()
+                     self._emit(f'"{sn}",')
+-                    self._emit(f"DreamConfig(")
++                    self._emit("DreamConfig(")
+                     self._indent()
+                     self._emit(f"enabled={ds.enabled},")
+                     self._emit(f"trigger_idle_sec={ds.trigger_idle_sec},")
+@@ -933,7 +926,7 @@ class NousCodeGen:
+                     self._emit(f"max_cache={ds.max_cache},")
+                     self._emit(f"speculation_depth={ds.speculation_depth},")
+                     self._dedent()
+-                    self._emit(f"),")
++                    self._emit("),")
+                     self._dedent()
+                     self._emit(")")
+             self._emit("rt._dream_engine = dream")
+@@ -959,17 +952,17 @@ class NousCodeGen:
+                 if soul.immune_system:
+                     im = soul.immune_system
+                     sn = soul.name
+-                    self._emit(f"immune.register(")
++                    self._emit("immune.register(")
+                     self._indent()
+                     self._emit(f'"{sn}",')
+-                    self._emit(f"ImmuneConfig(")
++                    self._emit("ImmuneConfig(")
+                     self._indent()
+                     self._emit(f"adaptive_recovery={im.adaptive_recovery},")
+                     self._emit(f"share_with_clones={im.share_with_clones},")
+                     lifespan_s = self._duration_to_seconds(im.antibody_lifespan)
+                     self._emit(f"antibody_lifespan_seconds={lifespan_s},")
+                     self._dedent()
+-                    self._emit(f"),")
++                    self._emit("),")
+                     self._dedent()
+                     self._emit(")")
+             self._emit("rt._immune_engine = immune")
+@@ -1034,16 +1027,16 @@ class NousCodeGen:
+         self._emit_blank()
+         self._emit("if node_info:")
+         self._indent()
+-        self._emit(f"rt = DistributedRuntime(")
++        self._emit("rt = DistributedRuntime(")
+         self._indent()
+         self._emit(f'world_name="{world_name}",')
+-        self._emit(f"heartbeat_seconds=HEARTBEAT_SECONDS,")
+-        self._emit(f"cost_ceiling=COST_CEILING,")
+-        self._emit(f"node_name=node_name,")
+-        self._emit(f'node_host=node_info["host"],')
+-        self._emit(f'node_port=node_info["port"],')
+-        self._emit(f"topology=TOPOLOGY,")
+-        self._emit(f'local_souls=node_info["souls"],')
++        self._emit("heartbeat_seconds=HEARTBEAT_SECONDS,")
++        self._emit("cost_ceiling=COST_CEILING,")
++        self._emit("node_name=node_name,")
++        self._emit('node_host=node_info["host"],')
++        self._emit('node_port=node_info["port"],')
++        self._emit("topology=TOPOLOGY,")
++        self._emit('local_souls=node_info["souls"],')
+         self._dedent()
+         self._emit(")")
+         self._emit("rt.set_route_map(ROUTES, SPEAK_CHANNELS)")
+@@ -1051,11 +1044,11 @@ class NousCodeGen:
+         self._dedent()
+         self._emit("else:")
+         self._indent()
+-        self._emit(f"rt = NousRuntime(")
++        self._emit("rt = NousRuntime(")
+         self._indent()
+         self._emit(f'world_name="{world_name}",')
+-        self._emit(f"heartbeat_seconds=HEARTBEAT_SECONDS,")
+-        self._emit(f"cost_ceiling=COST_CEILING,")
++        self._emit("heartbeat_seconds=HEARTBEAT_SECONDS,")
++        self._emit("cost_ceiling=COST_CEILING,")
+         self._dedent()
+         self._emit(")")
+         has_telemetry = self.program.world and self.program.world.telemetry and self.program.world.telemetry.enabled
+@@ -1064,9 +1057,9 @@ class NousCodeGen:
+             self._emit_blank()
+             self._emit("# ═══ Telemetry Engine ═══")
+             endpoint_str = f'"{t.endpoint}"' if t.endpoint else "None"
+-            self._emit(f"_telemetry = TelemetryEngine(TelemetryConfig(")
++            self._emit("_telemetry = TelemetryEngine(TelemetryConfig(")
+             self._indent()
+-            self._emit(f"enabled=True,")
++            self._emit("enabled=True,")
+             self._emit(f'exporter="{t.exporter}",')
+             self._emit(f"endpoint={endpoint_str},")
+             self._emit(f"sample_rate={t.sample_rate},")
+@@ -1074,8 +1067,8 @@ class NousCodeGen:
+             self._emit(f"trace_llm={t.trace_llm},")
+             self._emit(f"buffer_size={t.buffer_size},")
+             self._dedent()
+-            self._emit(f"))")
+-            self._emit(f"rt._telemetry_engine = _telemetry")
++            self._emit("))")
++            self._emit("rt._telemetry_engine = _telemetry")
+         self._emit("local_set = None")
+         self._dedent()
+         self._emit_blank()
+@@ -1100,14 +1093,14 @@ class NousCodeGen:
+             self._emit(f"if local_set is None or \"{sname}\" in local_set:")
+             self._indent()
+             self._emit(f"_soul_{sname.lower()} = Soul_{sname}(rt)")
+-            self._emit(f"rt.add_soul(SoulRunner(")
++            self._emit("rt.add_soul(SoulRunner(")
+             self._indent()
+             self._emit(f'name="{sname}",')
+             self._emit(f"wake_strategy={wake},")
+             self._emit(f"instinct_fn=_soul_{sname.lower()}.instinct,")
+             self._emit(f"heal_fn=_soul_{sname.lower()}.heal,")
+             self._emit(f"listen_channel={listen_ch},")
+-            self._emit(f"heartbeat_seconds=HEARTBEAT_SECONDS,")
++            self._emit("heartbeat_seconds=HEARTBEAT_SECONDS,")
+             self._emit(f"tier={tier},")
+             self._emit('model="' + (soul.mind.model if soul.mind else "unknown") + '",')  # __s365_p3_emit_model_b_v1__
+             self._dedent()
+@@ -1492,10 +1485,10 @@ class CodegenSemanticError(Exception):  # __session85_undefined_gate_codegen_v1_
+ 
+ def undefined_name_gate_available() -> bool:  # __s497_w1_gate_skip_honest_v1__
+     try:
+-        import pyflakes.api  # noqa: F401
++        import pyflakes.api as api
+     except ModuleNotFoundError:
+         return False
+-    return True
++    return callable(getattr(api, "check", None))
+ 
+ 
+ def check_undefined_names(
+diff --git a/hot_reload_engine.py b/hot_reload_engine.py
+index e602d3be96a07d150f05700e5e335f151b7d1bcb..e889bd79e87702ef4b2bab470fac5b06e282b785 100644
+--- a/hot_reload_engine.py
++++ b/hot_reload_engine.py
+@@ -11,7 +11,6 @@ import asyncio
+ import importlib
+ import importlib.util
+ import logging
+-import os
+ import py_compile
+ import sys
+ import tempfile
+@@ -137,7 +136,7 @@ class HotReloadEngine:
+                 return False
+             for w in result.warnings:
+                 log.warning(f"  Validate WARN: {w}")
+-            log.info(f"  Validate OK")
++            log.info("  Validate OK")
+             return True
+         except Exception as e:
+             self._errors.append(f"Validate error: {e}")
+diff --git a/mitosis_engine.py b/mitosis_engine.py
+index 2c3f203387c6057a7712feba2378bcf77d20ebda..e6d7a607364cfc3c98975b6fe3c6e8d1b521c90e 100644
+--- a/mitosis_engine.py
++++ b/mitosis_engine.py
+@@ -8,11 +8,10 @@ World-first: no other framework has verified self-replication.
+ from __future__ import annotations
+ 
+ import asyncio
+-import copy
+ import logging
+ import time
+ from dataclasses import dataclass, field
+-from typing import Any, Callable, Coroutine, Optional
++from typing import Any, Callable, Optional
+ 
+ log = logging.getLogger("nous.mitosis")
+ 
+@@ -297,11 +296,10 @@ class MitosisEngine:
+         config: MitosisConfig,
+     ) -> tuple[bool, str]:
+         try:
+-            from verifier import NousVerifier, VerificationResult
++            from verifier import NousVerifier
+             from ast_nodes import (
+-                NousProgram, WorldNode, SoulNode, MindNode, MemoryNode,
+-                InstinctNode, HealNode, NervousSystemNode, RouteNode,
+-                MessageNode, LawNode, LawCost, Tier,
++                NousProgram, WorldNode, SoulNode, MindNode, HealNode,
++                NervousSystemNode, LawNode, LawCost, Tier,
+             )
+ 
+             parent_runner = self._find_runner(parent_name)
+@@ -309,7 +307,6 @@ class MitosisEngine:
+                 return False, f"parent runner {parent_name} not found"
+ 
+             parent_model = getattr(parent_runner, "_model", None) or "unknown"  # __s365_p3_mitosis_parent_model_v1__
+-            parent_soul = self._build_soul_node(parent_name, config, model=parent_model)
+             clone_soul = self._build_soul_node(clone_name, config, is_clone=True, model=parent_model)
+ 
+             existing_souls = []
+diff --git a/runtime.py b/runtime.py
+index dd5a8199bfb4789521f1c5027573e28e0492135f..1d8f5061c8e24fc986a88d7bfda8bab7f1b17b2f 100644
+--- a/runtime.py
++++ b/runtime.py
+@@ -1067,7 +1067,7 @@ class NousRuntime:
+         finally:
+             self._runner_group = None
+             await self.sense_executor.close()
+-            log.info(f"═══ NOUS Runtime shutdown complete ═══")
++            log.info("═══ NOUS Runtime shutdown complete ═══")
+ 
+     async def _heartbeat_cost_reset(self) -> None:
+         while not self._shutdown.is_set():
+@@ -1267,7 +1267,7 @@ class DistributedRuntime(NousRuntime):
+         finally:
+             await self._dist_registry.stop()
+             await self.sense_executor.close()
+-            log.info(f"═══ NOUS Distributed Runtime shutdown complete ═══")
++            log.info("═══ NOUS Distributed Runtime shutdown complete ═══")
+ 
+     async def shutdown(self) -> None:
+         self._handle_shutdown()
+diff --git a/tests/test_core_pyflakes.py b/tests/test_core_pyflakes.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..f499e3fe5bb5699e62081642e910c51557342a4a
+--- /dev/null
++++ b/tests/test_core_pyflakes.py
+@@ -0,0 +1,12 @@
++from pathlib import Path
++
++import pytest
++
++
++@pytest.mark.parametrize("module", [
++    "cli.py", "codegen.py", "hot_reload_engine.py", "mitosis_engine.py", "runtime.py",
++])
++def test_core_pyflakes(module):
++    api = pytest.importorskip("pyflakes.api")
++    path = Path(__file__).resolve().parents[1] / module
++    assert api.checkPath(str(path)) == 0

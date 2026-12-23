@@ -1,4 +1,4 @@
-name: NOUS R10.34 combined verification
+name: NOUS R10.36 combined verification
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -22,20 +22,23 @@ jobs:
           root="$RUNNER_TEMP/nous"
           gate="$GITHUB_WORKSPACE/.github/r10"
           base=04eb145c3c291f228dd3d1544928df6ab9cee8b1
-          candidate=81385dcdb9cd9d9035a35d235ac3aa68becd4467
+          candidate=e8c626bc84476ce4597808238c453ad94b11ef89
           git cat-file -e "$candidate^{commit}" || git fetch --no-tags origin refs/heads/integration/r10-listener-delivery
           test "$(git rev-parse "$base^{tree}")" = "221730446f86cbc8425c7a39bc55c0d24df83a09"
-          test "$(git rev-parse "$candidate^{tree}")" = "b5bec534b54a11589dcfba39e99329c20608bd84"
+          test "$(git rev-parse "$candidate^{tree}")" = "719d62f85267df999402b407e9c7f54ddb8ebb97"
           git diff --check "$base" "$candidate"
           git worktree add --detach "$root" "$candidate"
           cd "$root"
-          echo "3048525abbe337d842039dad56502689560a209280b811429574c45ea155460d  $gate/candidate.patch" | sha256sum -c -
-          git apply --index "$gate/candidate.patch"
+          echo "42342dd828ac702a96f239b0dba90d4bbd4feaabb707abc77794c1ff408139b4  $gate/NOUS_R10_35.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_35.patch"
+          test "$(git write-tree)" = 7a517f7c5bc799b2f27e7be576bbe58f3356e567
+          echo "067960808fb02e822bfc60575b39ccb29f9042386d641bc3556ab4c3dd6f694b  $gate/NOUS_R10_35_superbrain.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_35_superbrain.patch"
           git diff --cached --check
-          test "$(git write-tree)" = 719d62f85267df999402b407e9c7f54ddb8ebb97
+          test "$(git write-tree)" = 5c436096d02d9ef9c164968b05eec84000008a34
           echo "Verified $candidate with patch $(git write-tree)"
           git -c user.name=Verification -c user.email=ci@example.invalid commit -qm "Temporary candidate"
-          test "$(git rev-parse HEAD^{tree})" = 719d62f85267df999402b407e9c7f54ddb8ebb97
+          test "$(git rev-parse HEAD^{tree})" = 5c436096d02d9ef9c164968b05eec84000008a34
           command -v rsync
           python -m pip install -e '.[all]' pytest build pyflakes
           python -m pip freeze
@@ -50,15 +53,16 @@ jobs:
           python regression_harness.py verify | tee "$RUNNER_TEMP/harness.log"
           GITHUB_OUTPUT="" python .github/scripts/pr_comment_generator.py 04eb145c3c291f228dd3d1544928df6ab9cee8b1 HEAD | tee "$RUNNER_TEMP/preview.md"
           cmp "$GITHUB_WORKSPACE/.github/r10/expected.md" "$RUNNER_TEMP/preview.md"
+          python -m pyflakes cli.py codegen.py hot_reload_engine.py mitosis_engine.py runtime.py noesis_superbrain.py tests/test_core_pyflakes.py tests/test_superbrain_reply.py
           status=0
           python -m pytest tests/ -q --tb=short -r fs --junitxml="$RUNNER_TEMP/suite.xml" || status=$?
-          python "$GITHUB_WORKSPACE/.github/r10/check34.py" "$RUNNER_TEMP/suite.xml"
+          python "$GITHUB_WORKSPACE/.github/r10/check36.py" "$RUNNER_TEMP/suite.xml"
           exit "$status"
       - name: Retain test report
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-34-candidate
+          name: r10-36-candidate
           path: |
             ${{ runner.temp }}/suite.xml
             ${{ runner.temp }}/harness.log
