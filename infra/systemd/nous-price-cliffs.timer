@@ -1,0 +1,11 @@
+[Unit]
+Description=NOUS price cliffs, once a day
+Documentation=file:///opt/aetherlang_agents/nous/scripts/price_cliffs.py
+
+[Timer]
+OnCalendar=*-*-* 06:20:00 UTC
+Persistent=yes
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

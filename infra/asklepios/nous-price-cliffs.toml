@@ -1,0 +1,13 @@
+# __s520_price_cliffs_v1__ The block of /etc/asklepios/watchlist.toml on
+# Server A. The marker is written at 06:20 UTC while no price needs a hand:
+# missing = a model is, or within 21 days will be, refused under --smt and is
+# not acknowledged; stale = the check did not run. Read
+# /var/lib/nous-price-cliffs/report.txt. Alert only.
+[[services.nous-price-cliffs]]
+probe_type = "file_fresh"
+file_path = "/var/lib/nous-price-cliffs/ok"
+max_age_sec = 93600
+tags = ["nous", "prices"]
+
+[services.nous-price-cliffs.heal]
+enabled = false

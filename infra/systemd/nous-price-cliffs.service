@@ -1,0 +1,32 @@
+[Unit]
+Description=NOUS price cliffs: entries core refuses under --smt within 21 days
+Documentation=file:///opt/aetherlang_agents/nous/scripts/price_cliffs.py
+
+[Service]
+# __s520_price_cliffs_v1__ A monitor: rc 0 whatever the table says, rc 2 when
+# it cannot be read. Asklepios reads the marker /var/lib/nous-price-cliffs/ok
+# (infra/asklepios/nous-price-cliffs.toml): missing = a price will be refused,
+# or is, unacknowledged; stale = this check did not run. The words are in
+# /var/lib/nous-price-cliffs/report.txt.
+Type=oneshot
+DynamicUser=yes
+StateDirectory=nous-price-cliffs
+StateDirectoryMode=0755
+ExecStart=/usr/bin/python3 -I -B /opt/aetherlang_agents/nous/scripts/price_cliffs.py --ack /etc/nous-price-cliffs.ack --state-dir /var/lib/nous-price-cliffs
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+DevicePolicy=closed
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM

@@ -2685,3 +2685,43 @@ Kill criterion: a stored copy whose sha256 differs from this section, a
 re-asserted value that is no longer on its page, or a clock leg that
 fails in a way only a code change would fix, stops the data patch
 before it writes.
+
+## 28. S520 decisions (D520-7 to D520-11: a daily warning before core refuses a price), written before the tool
+
+<!-- __s520_price_cliffs_doc_v1__ -->
+
+Sections 25 to 27 re-read prices before the 90-day rule refuses them, and
+each time a seat found the day by hand. The operator ruled on 2026-12-18
+for two readers, neither of which gates anything: a leg in the seats'
+opening rule and a daily Asklepios probe on Server A, warning 21 days
+before the first refusal. R8 (REJECTED_IDEAS.md) stands: no clock
+override for --smt is added.
+
+- D520-7 One rule. scripts/price_cliffs.py asks core's own
+  get_price_for_smt, day by day, for the first UTC day each non-alias
+  entry is refused. The age limit and the removal rule are not written a
+  second time, and a removal counts as much as age: both stop --smt.
+- D520-8 Red until acknowledged. A probe that only looks ahead would turn
+  green, and send a recovery, on the day the refusal begins. An entry is
+  RED from 21 days before its first refused day and stays RED after it,
+  until its price is re-read or a line "MODEL YYYY-MM-DD" in
+  /etc/nous-price-cliffs.ack names it with that same day. A re-read
+  moves the day, so the old line stops counting.
+- D520-9 The verdict is not an exit code. The tool exits 0 when it could
+  read the table and 2 when it could not. Under --state-dir it writes
+  report.txt at every run and the marker "ok" only when nothing is RED.
+- D520-10 The host. infra/systemd/nous-price-cliffs.service runs it once a
+  day (.timer, 06:20 UTC) as a dynamic user, with no network and a
+  read-only file system but its state directory. Asklepios watches the
+  marker as a file_fresh probe with heal off
+  (infra/asklepios/nous-price-cliffs.toml): "missing" means a price,
+  "stale" means the check. Its message names only the service; the words
+  are in /var/lib/nous-price-cliffs/report.txt.
+- D520-11 Limit. The daily check reads Server A's table. Server B serves
+  the same table only while it runs the same release; the opening rule's
+  leg reads both.
+
+The installation acknowledges the four entries refused already:
+llama-3-3-70b-local (per_hour, refused at any date), deepseek-chat,
+deepseek-r1 and gpt-5-mini. It leaves gpt-4o-mini unacknowledged, so
+that its warning of 2026-12-25 is the first live test of the path.
