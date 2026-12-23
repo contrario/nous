@@ -1,4 +1,4 @@
-name: NOUS R10.23 listener integration verification
+name: NOUS R10.31 combined verification
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -8,10 +8,6 @@ jobs:
   compare:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        version: [base, candidate]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -21,8 +17,6 @@ jobs:
         with:
           python-version: '3.12'
       - name: Prepare pinned source
-        env:
-          VERSION: ${{ matrix.version }}
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/nous"
@@ -35,35 +29,36 @@ jobs:
           test "$(git rev-parse "$base^{tree}")" = "221730446f86cbc8425c7a39bc55c0d24df83a09"
           test "$(git rev-parse "$candidate^{tree}")" = "a0353854f4a49a6faa5e5f34306574f86df24aab"
           git diff --check "$base" "$candidate"
-          revision="$base"
-          if [ "$VERSION" = candidate ]; then
-            revision="$candidate"
-          fi
-          git worktree add --detach "$root" "$revision"
+          git worktree add --detach "$root" "$candidate"
           cd "$root"
-          test "$(git rev-parse HEAD)" = "$revision"
-          echo "Verified $VERSION $revision $(git rev-parse HEAD^{tree})"
+          echo "30e43f9015a6521c2877a249a0bb940a393bd4ca2eeb8e3aff79445c2fabd066  $gate/combined.patch" | sha256sum -c -
+          git apply --index "$gate/combined.patch"
+          git diff --cached --check
+          test "$(git write-tree)" = b5bec534b54a11589dcfba39e99329c20608bd84
+          echo "Verified $candidate with patch $(git write-tree)"
           command -v rsync
           python -m pip install -e '.[all]' pytest build pyflakes
           python -m pip freeze
       - name: Run suite and verify required test IDs
-        env:
-          VERSION: ${{ matrix.version }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/nous"
           umask 022
           python scripts/sync_grammar.py
           python -m pytest tests/test_grammar_sync.py -q
+          git diff --exit-code
+          python regression_harness.py verify | tee "$RUNNER_TEMP/harness.log"
           status=0
           python -m pytest tests/ -q --tb=short -r fs --junitxml="$RUNNER_TEMP/suite.xml" || status=$?
-          python "$GITHUB_WORKSPACE/.github/r10/verdict.py" "$RUNNER_TEMP/suite.xml" "$VERSION"
+          python "$GITHUB_WORKSPACE/.github/r10/check31.py" "$RUNNER_TEMP/suite.xml"
           exit "$status"
       - name: Retain test report
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-23-${{ matrix.version }}
-          path: ${{ runner.temp }}/suite.xml
+          name: r10-31-candidate
+          path: |
+            ${{ runner.temp }}/suite.xml
+            ${{ runner.temp }}/harness.log
           retention-days: 7
           if-no-files-found: error

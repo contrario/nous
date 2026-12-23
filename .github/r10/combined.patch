@@ -1,0 +1,1117 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index f0e9907cb20f464c5377f96900baf7a48bb8ac30..25a5468d7554f6bf65d9684ad3ab07977f499176 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -5,6 +5,18 @@
+ ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
+ 
+ 
++### Fixed
++
++- Python generation resolves declared scalar `world.config` values and
++  rejects missing or unsupported references. GateAlpha uses quoted action
++  strings, per-row filters and named handler arguments. Deeply nested
++  sends can supply a missing wake channel for a single local message type.
++- Python message fields declared as `SoulRef` now encode the sending soul's
++  instance name when the value is `self`. Clones use their assigned names.
++- Hot reload checks generated Python for undefined names before replacing
++  live callbacks. Install `nous-lang[hot]` or `nous-lang[all]` to use
++  `nous run --hot`. See [hot reload](docs/HOT_RELOAD.md).
++
+ ## [14.0.0]  <!-- __s520_changelog_v14_0_0__ -->
+ 
+ ### Added  <!-- __s520_changelog_evidence_report_v1__ -->
+diff --git a/README.md b/README.md
+index c1b22617512dc2f5b765a134dbe00af2ceaed1ba..d8f0f3a719d19e5dd24d6caeff261c7c96765793 100644
+--- a/README.md
++++ b/README.md
+@@ -53,6 +53,9 @@ pip install 'nous-lang[smt]'
+ # With LSP server (VS Code / editor diagnostics)
+ pip install 'nous-lang[lsp]'
+ 
++# Hot reload (includes Pyflakes)
++pip install 'nous-lang[hot]'
++
+ # Everything
+ pip install 'nous-lang[all]'
+ ```
+diff --git a/cli.py b/cli.py
+index f6469b27b862ca6b53987e2de4cf6aa5da3e823b..62b139c48df8ed9e8a119a3fac0cd2ebfb48a4c0 100644
+--- a/cli.py
++++ b/cli.py
+@@ -139,9 +139,9 @@ def cmd_compile(args: argparse.Namespace) -> int:
+         print(f"\n\u2713 Compiled in {elapsed:.2f}s")
+         return 0
+     print("[4/4] Generating Python...")
+-    code = generate_python(program)
+     from codegen import assert_no_undefined_names, CodegenSemanticError  # __session85_undefined_gate_cli_v1__
+     try:
++        code = generate_python(program)
+         assert_no_undefined_names(code, str(source))
+     except CodegenSemanticError as _gate_err:
+         print(f"      semantic gate FAIL: CodegenSemanticError: {_gate_err}", file=sys.stderr)
+@@ -232,12 +232,12 @@ def _run_hot_reload(source: Path) -> int:
+         return 1
+ 
+     cg = NousCodeGen(program)
+-    code = cg.generate()
+ 
+     from codegen import assert_no_undefined_names as _gate_assert  # __session86_gate_hotreload_v1__
+     from codegen import CodegenSemanticError as _GateErr
+     try:
+-        _gate_assert(code, str(source))
++        code = cg.generate()
++        _gate_assert(code, str(source), required=True)
+     except _GateErr as _gate_exc:
+         print(f"  semantic gate FAIL: CodegenSemanticError: {_gate_exc}")
+         return 1
+diff --git a/codegen.py b/codegen.py
+index 34df31f385532588bdc154e840090df7d564cbe7..907863c330edf8f79e76057cfcaa0657f3cede72 100644
+--- a/codegen.py
++++ b/codegen.py
+@@ -8,6 +8,7 @@ Sense cache deduplicates API calls.
+ """
+ from __future__ import annotations
+ 
++import math
+ from typing import Any
+ 
+ from ast_nodes import (
+@@ -33,6 +34,12 @@ class NousCodeGen:
+         self.lines: list[str] = []
+         self._current_memory_fields: set[str] = set()
+         self._current_locals: set[str] = set()
++        self._sender_attr = "name"
++        self._needs_sender_ref = False
++        self._message_fields = {
++            message.name: {field.name: field.type_expr for field in message.fields}
++            for message in program.messages
++        }
+         self._routes: list[tuple[str, str]] = []
+         self._incoming: dict[str, list[str]] = {}
+         self._outgoing: dict[str, list[str]] = {}
+@@ -167,6 +174,16 @@ class NousCodeGen:
+             self._emit_build_distributed_runtime()
+         else:
+             self._emit_build_runtime()
++        if self._needs_sender_ref:
++            self._emit_blank()
++            self._emit("def _nous_sender_ref(value, sender, name, depth):")
++            self._indent()
++            self._emit("if depth and isinstance(value, (list, tuple)):")
++            self._indent()
++            self._emit("return [_nous_sender_ref(item, sender, name, depth - 1) for item in value]")
++            self._dedent()
++            self._emit("return name if depth == 0 and value is sender else value")
++            self._dedent()
+         self._emit_main()
+         return "\n".join(self.lines)
+ 
+@@ -363,7 +380,12 @@ class NousCodeGen:
+ 
+         self._emit("def __init__(self, runtime: NousRuntime) -> None:")
+         self._indent()
+-        self._emit(f'self.name = "{soul.name}"')
++        self._sender_attr = "name"
++        if "name" in self._current_memory_fields:
++            self._sender_attr = "_nous_sender_name"
++            while self._sender_attr in self._current_memory_fields:
++                self._sender_attr += "_"
++        self._emit(f'self.{self._sender_attr} = "{soul.name}"')
+         self._emit("self._runtime = runtime")
+         self._emit_mood_engine_init(soul.emotions)
+         if soul.mind:
+@@ -577,7 +599,7 @@ class NousCodeGen:
+         self._emit("def clone_factory(cls, clone_name: str, clone_tier: str | None, runtime: NousRuntime) -> 'Soul_" + soul.name + "':")
+         self._indent()
+         self._emit(f"clone = cls(runtime)")
+-        self._emit(f"clone.name = clone_name")
++        self._emit(f"clone.{self._sender_attr} = clone_name")
+         if soul.mind:
+             self._emit(f'clone.tier = clone_tier or "{soul.mind.tier.value}"')
+         self._emit(f"return clone")
+@@ -642,7 +664,7 @@ class NousCodeGen:
+                 channel = f"cross_{stmt.target_world}_{stmt.message_type}"
+             else:
+                 channel = f"{soul_name}_{stmt.message_type}"
+-            args_str = self._kv_to_python(stmt.args)
++            args_str = self._kv_to_python(stmt.args, stmt.message_type)
+             self._emit(f'await self._runtime.channels.send("{channel}", {stmt.message_type}({args_str}))')
+ 
+         elif isinstance(stmt, GuardNode):
+@@ -1121,7 +1143,19 @@ class NousCodeGen:
+                 for s in stmt.body:
+                     if isinstance(s, SpeakNode):
+                         return s.message_type
+-        return None
++        # Preserve existing routes. Infer a deeper route only for one local message type.
++        pending = list(soul.instinct.statements)
++        local_types: set[str] = set()
++        while pending:
++            node = pending.pop()
++            if isinstance(node, SpeakNode) and not node.target_world:
++                local_types.add(node.message_type)
++            elif isinstance(node, IfNode):
++                pending.extend(node.then_body)
++                pending.extend(node.else_body)
++            elif isinstance(node, ForNode):
++                pending.extend(node.body)
++        return next(iter(local_types)) if len(local_types) == 1 else None
+ 
+     def _emit_main(self) -> None:
+         self._emit_blank()
+@@ -1205,8 +1239,7 @@ class NousCodeGen:
+                 args = self._args_to_python(expr.get("args", {}))
+                 return f"{func}({args})"
+             elif kind == "world_ref":
+-                path = expr.get("path", "")
+-                return f"world_config.{path}"
++                return self._world_config_literal(expr.get("path", ""))
+             elif kind == "soul_field":
+                 return f'souls["{expr["soul"]}"].{expr["field"]}'
+             elif kind == "inline_if":
+@@ -1216,7 +1249,7 @@ class NousCodeGen:
+                 return f"({then} if {cond} else {else_})"
+             elif kind == "message_construct":
+                 msg_type = expr.get("type", "")
+-                args = self._kv_to_python(expr.get("args", {}))
++                args = self._kv_to_python(expr.get("args", {}), msg_type)
+                 return f"{msg_type}({args})"
+             elif kind == "listen":
+                 channel = f"{expr['soul']}_{expr['type']}"
+@@ -1229,6 +1262,20 @@ class NousCodeGen:
+                 return str(expr)
+         return str(expr)
+ 
++    def _world_config_literal(self, path: str) -> str:
++        prefix, _, key = path.partition(".")
++        if prefix != "config" or not key or "." in key:
++            raise CodegenSemanticError(f"Unsupported world_config reference: world.{path}")
++        config = self.program.world.config if self.program.world else {}
++        if key not in config:
++            raise CodegenSemanticError(f"Missing world_config key: {key}")
++        value = config[key]
++        if isinstance(value, str) and len(value) >= 2 and value[0] == value[-1] == '"':
++            return repr(value[1:-1])
++        if type(value) in (int, bool) or (type(value) is float and math.isfinite(value)):
++            return repr(value)
++        raise CodegenSemanticError(f"Expected a scalar literal for world_config key: {key}")
++
+     def _value_to_python(self, val: Any) -> str:
+         if val is None:
+             return "None"
+@@ -1275,19 +1322,37 @@ class NousCodeGen:
+             return ", ".join(parts)
+         return str(args)
+ 
+-    def _kv_to_python(self, kv: Any) -> str:
++    def _message_value(self, value: Any, expected: str) -> str:
++        expected = expected.removesuffix("?")
++        depth = 0
++        while expected.startswith("[") and expected.endswith("]"):
++            depth += 1
++            expected = expected[1:-1].removesuffix("?")
++        if expected != "SoulRef":
++            return self._expr_to_python(value)
++        if depth == 0 and value == "self":
++            return f"self.{self._sender_attr}"
++        self._needs_sender_ref = True
++        expr = self._expr_to_python(value)
++        return f"_nous_sender_ref({expr}, self, self.{self._sender_attr}, {depth})"
++
++    def _kv_to_python(self, kv: Any, message_type: str) -> str:
+         if not kv:
+             return ""
+         if isinstance(kv, dict):
++            fields = self._message_fields.get(message_type, {})
+             parts = []
+             for k, v in kv.items():
+-                parts.append(f"{k}={self._expr_to_python(v)}")
++                expr = self._message_value(v, fields.get(k, ""))
++                parts.append(f"{k}={expr}")
+             return ", ".join(parts)
+         return str(kv)
+ 
+     def _type_to_python(self, type_expr: str) -> str:
+         if type_expr.endswith("?"):
+             inner = self._type_to_python(type_expr[:-1])
++            if "SoulRef" in type_expr:
++                return f"{inner} | None"
+             return f"Optional[{inner}]"
+         if type_expr.startswith("[") and type_expr.endswith("]"):
+             inner = self._type_to_python(type_expr[1:-1])
+@@ -1433,11 +1498,17 @@ def undefined_name_gate_available() -> bool:  # __s497_w1_gate_skip_honest_v1__
+     return True
+ 
+ 
+-def check_undefined_names(code: str, filename: str = "<generated>") -> list[tuple[int, str, str]]:
++def check_undefined_names(
++    code: str, filename: str = "<generated>", *, required: bool = False
++) -> list[tuple[int, str, str]]:
+     try:  # __session85_gate_optional_pyflakes_v1__
+         import pyflakes.api as _pf_api
+         import pyflakes.messages as _pf_msg
+-    except ModuleNotFoundError:
++    except ModuleNotFoundError as exc:
++        if required:
++            raise CodegenSemanticError(
++                "Undefined-name check unavailable. Install Pyflakes with pip install 'nous-lang[hot]' before using hot reload."
++            ) from exc
+         import logging as _logging
+         _logging.getLogger("nous.codegen").info(
+             "undefined-name gate skipped: pyflakes not installed (dev/release-only dependency)"
+@@ -1448,9 +1519,13 @@ def check_undefined_names(code: str, filename: str = "<generated>") -> list[tupl
+ 
+     class _UndefReporter:
+         def unexpectedError(self, fn: str, msg: str) -> None:
++            if required:
++                raise CodegenSemanticError(f"Pyflakes could not check {fn}: {msg}")
+             return None
+ 
+         def syntaxError(self, fn: str, msg: str, lineno: int, offset: int, text: str) -> None:
++            if required:
++                raise CodegenSemanticError(f"Generated Python syntax error at line {lineno}: {msg}")
+             return None
+ 
+         def flake(self, message: Any) -> None:
+@@ -1463,8 +1538,10 @@ def check_undefined_names(code: str, filename: str = "<generated>") -> list[tupl
+     return findings
+ 
+ 
+-def assert_no_undefined_names(code: str, filename: str = "<generated>") -> None:
+-    findings = check_undefined_names(code, filename)
++def assert_no_undefined_names(
++    code: str, filename: str = "<generated>", *, required: bool = False
++) -> None:
++    findings = check_undefined_names(code, filename, required=required)
+     if findings:
+         first_line, first_name, _cls = findings[0]
+         detail = ", ".join(f"{n} (line {ln})" for (ln, n, _c) in findings)
+diff --git a/docs/HOT_RELOAD.md b/docs/HOT_RELOAD.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..959f093b303fe4eabbe4a656bf8d83aeccf53b62
+--- /dev/null
++++ b/docs/HOT_RELOAD.md
+@@ -0,0 +1,24 @@
++# Hot reload and sender references
++
++Install the hot reload extra in the environment running NOUS.
++
++```sh
++python -m pip install 'nous-lang[hot]'
++nous run program.nous --hot
++```
++
++The all and dev extras also include Pyflakes. Ordinary compilation still permits a missing checker. Hot mode requires it at startup and when applying edits. If an edit fails the undefined-name check, the existing callbacks stay active. Correct the source and save it again. The check cannot detect every runtime type error.
++
++A change in message declarations or live listener delivery mode requires a coordinated restart. Plan for queued messages before restarting. In-process queues do not provide durable delivery.
++
++## Python message fields
++
++For a field declared as `SoulRef`, sending `self` transmits the current instance name as a string. A clone sends its assigned clone name on the parent channel. A quoted `"self"` stays literal. Optional references and lists of references use the same representation. This conversion applies to the sending instance. It does not stringify arbitrary objects or turn a name into an authenticated identity. Names can be reused across runs or worlds.
++
++Regenerate Python output to pick up the compiler change. Existing generated modules retain their previous behavior.
++
++## Python world configuration
++
++Declare a public scalar in the world block, for example `telegram_chat = "demo"`, then refer to it as `world.config.telegram_chat`. The Python compiler embeds the referenced literal in the generated file. Do not put credentials or secrets there. Supported values are strings, booleans, integers and finite floats. A missing key, nested path or computed expression stops generation. An accepted reload uses the new generated value.
++
++GateAlpha is a demonstration. Its chat value is a placeholder. The scanner expects a result dictionary with a data list of rows. Each row must have volume_24h, pair and composite_score. The volume and RSI checks operate per row. The Kelly handler must return a dictionary with edge and fraction. The sample requires compatible pricing entries and registered handlers. The two consumers of Scout_Signal share one queue. There is no guaranteed delivery to both.
+diff --git a/gate_alpha.nous b/gate_alpha.nous
+index 10c940cab61659d104a2c559994f9a70cfda9fe2..b6b8c651d1cd659c8cd28abab3bdb82ae8baf0bc 100644
+--- a/gate_alpha.nous
++++ b/gate_alpha.nous
+@@ -5,6 +5,7 @@ world GateAlpha {
+     law RequireApproval = true
+     law MaxPositionSize = $500
+     law MaxDailyLoss = $100
++    telegram_chat = "demo"
+     heartbeat = 5m
+ }
+ 
+@@ -32,12 +33,14 @@ soul Scout {
+         scan_count: int = 0
+     }
+     instinct {
+-        let tokens = sense gate_alpha_scan()
+-        let filtered = tokens.where(volume_24h > 50000)
+-        for token in filtered {
+-            let rsi = sense fetch_rsi(token.pair)
+-            guard rsi < 70
+-            speak Signal(pair: token.pair, score: token.composite_score, rsi: rsi, source: self)
++        let scan = sense gate_alpha_scan()
++        for token in scan.get("data") {
++            if token.get("volume_24h") > 50000 {
++                let rsi = sense fetch_rsi(pair: token.get("pair"))
++                if rsi < 70 {
++                    speak Signal(pair: token.get("pair"), score: token.get("composite_score"), rsi: rsi, source: self)
++                }
++            }
+         }
+         remember scan_count += 1
+     }
+@@ -59,9 +62,9 @@ soul Quant {
+     memory { risk_score: float = 0 }
+     instinct {
+         let signal = listen Scout::Signal
+-        let kelly = sense calculate_kelly(signal)
+-        let risk = 1 - kelly.edge
+-        speak Decision(action: if kelly.edge > 0.15 { BUY } else { HOLD }, size: kelly.fraction * 0.5, risk: risk, sl_pct: 8, tp_pct: 25)
++        let kelly = sense calculate_kelly(signal: signal)
++        let risk = 1 - kelly.get("edge")
++        speak Decision(action: if kelly.get("edge") > 0.15 { "BUY" } else { "HOLD" }, size: kelly.get("fraction") * 0.5, risk: risk, sl_pct: 8, tp_pct: 25)
+     }
+     heal { on timeout => retry(3, exponential) }
+ }
+@@ -72,8 +75,8 @@ soul Hunter {
+     memory { last_trade: string = "" }
+     instinct {
+         let decision = listen Quant::Decision
+-        guard decision.action == BUY
+-        sense execute_paper_trade(decision)
++        guard decision.action == "BUY"
++        sense execute_paper_trade(decision: decision)
+     }
+     heal {
+         on timeout => retry(2, exponential)
+diff --git a/hot_reload_engine.py b/hot_reload_engine.py
+index a88ab323bbe060fe0eff9a46c2c3029227494afa..e602d3be96a07d150f05700e5e335f151b7d1bcb 100644
+--- a/hot_reload_engine.py
++++ b/hot_reload_engine.py
+@@ -146,9 +146,10 @@ class HotReloadEngine:
+ 
+     def _compile(self, program: Any) -> Optional[Path]:
+         try:
+-            from codegen import NousCodeGen
++            from codegen import NousCodeGen, assert_no_undefined_names
+             cg = NousCodeGen(program)
+             code = cg.generate()
++            assert_no_undefined_names(code, str(self._source_path), required=True)
+ 
+             tmp = tempfile.NamedTemporaryFile(
+                 suffix=".py", mode="w", delete=False,
+diff --git a/pyproject.toml b/pyproject.toml
+index a99f08b8d3dbce35871275663d02e3907f4fdf83..1492e7e95f2d90406bcc5846a4a9618ffec6c3a4 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -38,8 +38,9 @@ lsp = ["pygls>=1.3.0", "lsprotocol>=2024.0.0"]
+ server = ["fastapi>=0.104.0", "slowapi>=0.1.9", "uvicorn>=0.24.0"]
+ # __smt_extra_v1__
+ smt = ["z3-solver>=4.15.0,<4.17.0"]  # __cost_cap_phase4_smt_extra_v1__ + __session67_cryptography_demoted_v1__
++hot = ["pyflakes>=3.0.0"]
+ dev = ["pyflakes>=3.0.0"]  # __s163_p5_pyflakes_extra_v1__
+-all = ["nous-lang[lsp,server,smt]"]
++all = ["nous-lang[lsp,server,smt,hot]"]
+ 
+ [project.urls]
+ Homepage = "https://nous-lang.org"
+diff --git a/tests/listener_delivery/test_reload_names.py b/tests/listener_delivery/test_reload_names.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..894fa82f051c7fec6ce9a8fdcb57759f5e358f16
+--- /dev/null
++++ b/tests/listener_delivery/test_reload_names.py
+@@ -0,0 +1,111 @@
++import asyncio
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++from unittest.mock import patch
++
++from codegen import undefined_name_gate_available
++from .integration import HotReloadEngine, compile_pair, pair
++from .recovery import Trial, until
++
++
++valid = pair.replace("seen = item.serial", "seen = item.serial + 100")
++invalid = pair.replace("seen = item.serial", "seen = world.config.threshold")
++requires_checker = unittest.skipUnless(undefined_name_gate_available(), "requires Pyflakes")
++
++
++class ReloadNames(unittest.IsolatedAsyncioTestCase):
++    def setUp(self):
++        directory = tempfile.TemporaryDirectory()
++        self.addCleanup(directory.cleanup)
++        self.addCleanup(sys.path.__setitem__, slice(None), sys.path[:])
++        self.path = Path(directory.name) / "demo.nous"
++        self.rt = compile_pair(pair)[0].build_runtime()
++        self.engine = HotReloadEngine(self.rt, self.path)
++
++    async def refuse(self, source, reason):
++        engine = self.engine
++        before = [(r, r._instinct, r._delivery, r._heal) for r in engine._runtime._runners]
++        versions = dict(engine._soul_versions)
++        stamp = engine._last_reload_time
++        count = engine._reload_count
++        self.path.write_text(source)
++        with patch.object(engine, "_load_module", wraps=engine._load_module) as load:
++            await engine._reload()
++        load.assert_not_called()
++        self.assertIn(reason, str(engine._errors))
++        self.assertEqual(engine._reload_count, count)
++        self.assertEqual(engine._last_reload_time, stamp)
++        self.assertEqual(engine._soul_versions, versions)
++        self.assertFalse(engine._retry_busy)
++        self.assertEqual(list(self.path.parent.glob("_hot_reload_*")), [])
++        for runner, instinct, delivery, heal in before:
++            self.assertIs(runner._instinct, instinct)
++            self.assertIs(runner._delivery, delivery)
++            self.assertIs(runner._heal, heal)
++
++    async def deliver(self, expected):
++        sender, receiver = self.rt._runners
++        await sender._instinct()
++        await asyncio.wait_for(receiver._run_listener_cycle(self.rt.channels), 2)
++        self.assertEqual(receiver._instinct.__self__.seen, expected)
++
++    @requires_checker
++    async def test_invalid_then_compatible(self):
++        await self.refuse(invalid, "world_config")
++        await self.deliver(1)
++        self.path.write_text(valid)
++        await self.engine._reload()
++        self.assertEqual(self.engine._errors, [])
++        self.assertEqual(self.engine._reload_count, 1)
++        await self.deliver(101)
++
++    @requires_checker
++    async def test_unbound_name_preserves_last_good_reload(self):
++        self.path.write_text(valid)
++        await self.engine._reload()
++        self.assertEqual(self.engine._reload_count, 1)
++        await self.refuse(pair.replace("seen = item.serial", "seen = MISSING"), "MISSING")
++        await self.deliver(101)
++
++    @requires_checker
++    async def test_live_fault_retains_ticket_and_pending_parcel(self):
++        trial = Trial()
++        ticket = await trial.start()
++        self.addAsyncCleanup(trial.close)
++        self.engine = HotReloadEngine(trial.rt, self.path)
++        await self.refuse(invalid, "world_config")
++        self.assertIs(trial.status().ticket, ticket)
++        self.assertEqual((trial.ch.pending, trial.ch._total_received), (1, 0))
++        self.assertTrue(trial.request(ticket))
++        await until(lambda: trial.r._cycle_count == 1)
++        self.assertEqual(trial.old.seen, 1)
++        self.assertEqual((trial.ch.pending, trial.ch._total_received), (0, 1))
++
++    async def test_missing_checker_keeps_current_binding(self):
++        with patch.dict(sys.modules, {"pyflakes": None, "pyflakes.api": None}):
++            await self.refuse(valid, "Pyflakes")
++        await self.deliver(1)
++
++    @requires_checker
++    async def test_checker_exception_keeps_current_binding(self):
++        with patch("pyflakes.api.check", side_effect=RuntimeError("analysis failed")):
++            await self.refuse(valid, "analysis failed")
++        await self.deliver(1)
++
++    @requires_checker
++    async def test_reporter_failure_keeps_current_binding(self):
++        def fail(code, filename, reporter):
++            reporter.unexpectedError(filename, "source unavailable")
++            return 1
++
++        with patch("pyflakes.api.check", side_effect=fail):
++            await self.refuse(valid, "source unavailable")
++        await self.deliver(1)
++
++    @requires_checker
++    async def test_generated_syntax_error_keeps_current_binding(self):
++        with patch("codegen.NousCodeGen.generate", return_value="def broken("):
++            await self.refuse(valid, "syntax error")
++        await self.deliver(1)
+diff --git a/tests/listener_delivery/test_soulref.py b/tests/listener_delivery/test_soulref.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..2470f3f1244e52ff7ba7e515ee618e7029ba7949
+--- /dev/null
++++ b/tests/listener_delivery/test_soulref.py
+@@ -0,0 +1,122 @@
++import asyncio
++import contextlib
++import io
++import sys
++import tempfile
++import tomllib
++import unittest
++from pathlib import Path
++from unittest.mock import patch
++
++import cli
++from codegen import undefined_name_gate_available
++from .integration import HotReloadEngine, compile_pair
++
++
++source = """world Demo { heartbeat = 1s }
++message Notice { sender: SoulRef }
++soul Sender {
++    mind: local-ollama @ Tier1
++    instinct { speak Notice(sender: self) }
++    heal { on timeout => retry(1, exponential) }
++}
++"""
++mitosis = """mitosis {
++        trigger: queue_depth > 5
++        max_clones: 2
++        cooldown: 120s
++        verify: true
++    }
++    """
++
++
++class SoulReference(unittest.IsolatedAsyncioTestCase):
++    async def parcel(self, text, clone=False):
++        mod, _ = compile_pair(text)
++        rt = mod.build_runtime()
++        self.addAsyncCleanup(rt.sense_executor.close)
++        if clone:
++            child = rt._mitosis_engine._clone_factories["Sender"]("Sender_clone_2", None)
++            await child.instinct()
++        else:
++            await rt._runners[0]._instinct()
++        return await asyncio.wait_for(rt.channels.receive("Sender_Notice"), 1)
++
++    async def test_declared_field(self):
++        item = await self.parcel(source)
++        self.assertEqual(item.model_dump(), {"sender": "Sender"})
++
++    async def test_optional_field(self):
++        item = await self.parcel(source.replace("SoulRef", "SoulRef?"))
++        self.assertEqual(item.sender, "Sender")
++
++    async def test_clone_uses_own_name_on_parent_route(self):
++        text = source.replace("instinct", mitosis + "instinct")
++        self.assertEqual((await self.parcel(text, True)).sender, "Sender_clone_2")
++
++    async def test_memory_name_does_not_replace_identity(self):
++        text = source.replace("instinct", 'memory { name: string = "alias" }\n    instinct')
++        self.assertEqual((await self.parcel(text)).sender, "Sender")
++
++    async def test_quoted_self_is_literal(self):
++        text = source.replace("sender: self", 'sender: "self"')
++        self.assertEqual((await self.parcel(text)).sender, "self")
++
++    async def test_bound_reference(self):
++        text = source.replace("speak Notice(sender: self)", "let who = self\n        speak Notice(sender: who)")
++        self.assertEqual((await self.parcel(text)).sender, "Sender")
++
++    async def test_bound_list(self):
++        text = source.replace("SoulRef", "[SoulRef]").replace(
++            "speak Notice(sender: self)", "let who = [self]\n        speak Notice(sender: who)"
++        )
++        self.assertEqual((await self.parcel(text)).sender, ["Sender"])
++
++    async def test_unrelated_string_is_not_coerced(self):
++        from pydantic import ValidationError
++        with self.assertRaises(ValidationError):
++            await self.parcel(source.replace("SoulRef", "string"))
++
++    async def test_inline_choice(self):
++        text = source.replace("sender: self", 'sender: if 2 > 1 { self } else { "other" }')
++        self.assertEqual((await self.parcel(text)).sender, "Sender")
++
++    async def test_list_field(self):
++        text = source.replace("SoulRef", "[SoulRef]").replace("sender: self", "sender: [self]")
++        self.assertEqual((await self.parcel(text)).sender, ["Sender"])
++
++    @unittest.skipUnless(undefined_name_gate_available(), "requires Pyflakes")
++    async def test_reload_preserves_sender_identity(self):
++        mod, _ = compile_pair(source.replace("sender: self", "sender: self.name"))
++        rt = mod.build_runtime()
++        self.addAsyncCleanup(rt.sense_executor.close)
++        with tempfile.TemporaryDirectory() as td:
++            p = Path(td) / "demo.nous"
++            p.write_text(source)
++            engine = HotReloadEngine(rt, p)
++            await engine._reload()
++        self.assertEqual(engine._reload_count, 1)
++        await rt._runners[0]._instinct()
++        item = await asyncio.wait_for(rt.channels.receive("Sender_Notice"), 1)
++        self.assertEqual(item.sender, "Sender")
++
++
++class HotRequirements(unittest.TestCase):
++    def test_hot_start_requires_checker_before_writing(self):
++        with tempfile.TemporaryDirectory() as td:
++            path = Path(td) / "demo.nous"
++            path.write_text(source)
++            out = io.StringIO()
++            with patch.dict(sys.modules, {"pyflakes": None, "pyflakes.api": None}), \
++                    patch("tempfile.NamedTemporaryFile", side_effect=AssertionError("too late")), \
++                    contextlib.redirect_stdout(out):
++                self.assertEqual(cli._run_hot_reload(path), 1)
++            self.assertIn("nous-lang[hot]", out.getvalue())
++
++    def test_install_extras(self):
++        project = Path(__file__).resolve().parents[2] / "pyproject.toml"
++        table = tomllib.loads(project.read_text())["project"]
++        extras = table["optional-dependencies"]
++        self.assertIn("pyflakes>=3.0.0", extras["hot"])
++        self.assertTrue(any("hot" in dep for dep in extras["all"]))
++        self.assertFalse(any("pyflakes" in dep for dep in table["dependencies"]))
+diff --git a/tests/regression_baseline.json b/tests/regression_baseline.json
+index d15f7d98a946713921e3fe498d13668d97c4df64..a28ff005004c06a6b49ab9ff9e0a4951eb6d63cb 100644
+--- a/tests/regression_baseline.json
++++ b/tests/regression_baseline.json
+@@ -1,19 +1,19 @@
+ {
+   "aml_transaction_governance.nous": {
+     "error": null,
+-    "hash": "a8c8cdc56ce19328770f48d58e89040911883f51f2d8fdfb7f80795f88f93124",
++    "hash": "56a2f860f60ee1a363f7418af1896882fc46d7f42d555827fa902a88a257ca60",
+     "replay_block": false,
+     "skipped": false
+   },
+   "compiler.nous": {
+     "error": null,
+-    "hash": "5599dc70042d335f8e57ad498d99cdb6d5a910dfff135f48bc59abb4d6e0a55d",
++    "hash": "3df846c75511746f20ad1212ca444ef457df54f15285fe102d8f8b41293b1066",
+     "replay_block": false,
+     "skipped": false
+   },
+   "consciousness_test.nous": {
+     "error": null,
+-    "hash": "8fff312b989273aa1c7415dd70b8849561d13f5727787ba58e31570d00587037",
++    "hash": "ad05e94819575299268a092d83e7147e22b970555a42af9d8b8ec4b47aad2b19",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -25,7 +25,7 @@
+   },
+   "cross_world_test.nous": {
+     "error": null,
+-    "hash": "420cbbe53111e94935a883bde3bf40d1c8cab363b6e2b59181b61171048a9df6",
++    "hash": "b85ed7e95598595954b759c5bab1039b15d0d23e2c6048d9798b5d5afcbf21f4",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -37,19 +37,19 @@
+   },
+   "dream_lucid_test.nous": {
+     "error": null,
+-    "hash": "2fb5810d93d205686b424828335bbfcb5cec48ea4ea46a669a0c52506a281758",
++    "hash": "2143367f7b900a0bccf0772952aba3eb6e91982bb4f693ee96e998205f817567",
+     "replay_block": false,
+     "skipped": false
+   },
+   "dream_test.nous": {
+     "error": null,
+-    "hash": "859d3ed732d1152611cf6e90321c412b09b62742cb5599d2d1bd2dc9aca81995",
++    "hash": "590ad6f6e08c76632ac6f5dafe50949ea91125420960a29f8c7a1ebec07aa8a8",
+     "replay_block": false,
+     "skipped": false
+   },
+   "examples/demos/cert-4679350/source.nous": {
+     "error": null,
+-    "hash": "2b4fec29adbb851b166a3142673a9606ed1b54f172c1d1079cb4f21ad6bdb33c",
++    "hash": "c48abf43d99d8412388be208e80b5c99cfa7620d68ef723e946f2096ed5b7012",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -61,73 +61,73 @@
+   },
+   "gate_alpha.nous": {
+     "error": null,
+-    "hash": "7d8a8c4986d479ac8a4418fdd89779a25ff4d1af41df43d4c4667efe6b7226ac",
++    "hash": "840dcdd8298e4d87fe939d734ea94d0a2afa71dc05d674be5a190af49c59fa84",
+     "replay_block": false,
+     "skipped": false
+   },
+   "gate_alpha_test.nous": {
+     "error": null,
+-    "hash": "52f7b019a287a8d6424bd9d71157b061d3acd34c71a2ee54d21a1a97cf460abc",
++    "hash": "85af30b9a1ae42c0ad6d483b095a23d7152766a705fe3c2a87c1433d59859a0d",
+     "replay_block": false,
+     "skipped": false
+   },
+   "greek_tax_advisor.nous": {
+     "error": null,
+-    "hash": "2c70ccecb5a35c645512c3a08d6dba1d2775384d1d11810707717405050545c0",
++    "hash": "72967518bb2af38d768e824b2bb24bc0ea46198fd77eddb751a90bf09b61c726",
+     "replay_block": false,
+     "skipped": false
+   },
+   "immune_test.nous": {
+     "error": null,
+-    "hash": "0d940193dfd648c72f77c0dcf938a5efb01edbffffcb65f9d6a2884c0cf2817d",
++    "hash": "08de2c7c7dc946141d3ef7b99165e50bf7bfcdb525e36f236b4e216a7a90d3d0",
+     "replay_block": false,
+     "skipped": false
+   },
+   "import_test.nous": {
+     "error": null,
+-    "hash": "0b2289010b344692b421c5f7b513f0224b6a17f1d42ddb5cbb17946c2aa21fcd",
++    "hash": "5e284ee4846a3ef6a08c7a0376f2ae8fd4faf310c1bed509cabaccfcf2083ec6",
+     "replay_block": false,
+     "skipped": false
+   },
+   "infra_monitor.nous": {
+     "error": null,
+-    "hash": "3ad90e238d8bd6afa5cad7975df064f5f191b66f181164ec83d837285860d69d",
++    "hash": "4e754999adb6f1b0cd2feebbbfa2b6af63008366e21014bf9f5a61a4a6cf7710",
+     "replay_block": false,
+     "skipped": false
+   },
+   "kerberus.nous": {
+     "error": null,
+-    "hash": "f3eb3b103e3bf1573dd014d9add32a0af9f01b8a399ab972603694fc689fe119",
++    "hash": "6ec026fce374ae4960da197a44ef25232e1d59e9353411cd4d11fe023dcaac80",
+     "replay_block": false,
+     "skipped": false
+   },
+   "loan_approval.nous": {
+     "error": null,
+-    "hash": "99caf5d441b8a6bbbf33ebc9977e7c5175ecf4954f1d2cd29a16b7534111a49b",
++    "hash": "3706f13b3cf99a1d48c5988428e5b6d62fd7a33948f971b5d991906f6c5c5700",
+     "replay_block": false,
+     "skipped": false
+   },
+   "mcp_example.nous": {
+     "error": null,
+-    "hash": "343bd32a7139e56bc65aa6c2e4fed8a6b554fbf4473e09ddb8b1b573d6377bbb",
++    "hash": "09636ecb8f6970cfeb3457874d052aab59bfb0d2b7e6c3edd2471e1ded0bf9b9",
+     "replay_block": false,
+     "skipped": false
+   },
+   "metabolism_test.nous": {
+     "error": null,
+-    "hash": "a5d43dc4d6fa1dcdf74acc15ae55d03f3b70d36719d297d2f386c304c03aa896",
++    "hash": "e39f1c4ba95e7a2c0a7336db3a111b60ca3fad56542440bc51c52f2d89a457d8",
+     "replay_block": false,
+     "skipped": false
+   },
+   "mitosis_test.nous": {
+     "error": null,
+-    "hash": "283f884e89ec05750a4e9fdee0b86fe4a0c0205f044e1f0a6ced7390a2306a21",
++    "hash": "c8703e1d606421a5fd396371576921fd42be44dcb81fb47fd8aa25992f1ea1b8",
+     "replay_block": false,
+     "skipped": false
+   },
+   "mutation_test.nous": {
+     "error": null,
+-    "hash": "7c1fbec6973f2352c4ee79d31681c3dd986b1039f61356f4123fae2d037444cf",
++    "hash": "7dd3206edcee00be3eeed68b0ea73b0b650e57e3e786bea3de149fb61a2bf257",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -163,19 +163,19 @@
+   },
+   "retire_test.nous": {
+     "error": null,
+-    "hash": "6569996faf99e839d58cdb3defb9cc8a8bed8e54c36bdc41b2894fe42fdf1705",
++    "hash": "696fd8490990a6e17ca3ea57f255e74a89884032ebb203f1b99cd55d1b6d42e4",
+     "replay_block": false,
+     "skipped": false
+   },
+   "signals.nous": {
+     "error": null,
+-    "hash": "7bf75be10dae3ac2bc2190a86c64ced800a52ba5f72061ec7fc0818c0ca78469",
++    "hash": "ea9ffb88937054f20486616210195f30e68d9c72b341107a3ff382eff1037dd1",
+     "replay_block": false,
+     "skipped": false
+   },
+   "stdlib/aggregator/main.nous": {
+     "error": null,
+-    "hash": "9efb2a09010a1dd9eb7dd9e86b3c6d33da117dceebffd74ad143347f05c322ad",
++    "hash": "db0ec2d07ddd68cbfe43424a4fea546c6f085a6195707df31c00606cbf97ec65",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -187,13 +187,13 @@
+   },
+   "stdlib/router/main.nous": {
+     "error": null,
+-    "hash": "b41e3b205fa278d34a26ce0f38aa003511f18ec92e65b1d8d8a35c65bc4381f0",
++    "hash": "aa654a11f198522c5a9dd2c8e5788a3e8b7d4aaf8e6d17fa01e0dccb1be6ed74",
+     "replay_block": false,
+     "skipped": false
+   },
+   "stdlib/scheduler/main.nous": {
+     "error": null,
+-    "hash": "9b2d6b70cc67e98959a7f867262abdc6b646ea182eb139f017ffdd47a9d3038c",
++    "hash": "926c08e57f3e21bab557ce22d35cd00bb5dfd43e6027650a04a1323d88df8712",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -205,85 +205,85 @@
+   },
+   "symbiosis_test.nous": {
+     "error": null,
+-    "hash": "3288b4022ba37ac300824f79f0ac94ce951f7a396e9afeae486903c3e6ed9cef",
++    "hash": "ce023ff40f8578a65051409d81490a10b6294412a44f32f2756b118b504a41ec",
+     "replay_block": false,
+     "skipped": false
+   },
+   "telemetry_test.nous": {
+     "error": null,
+-    "hash": "3b4e1757061992c1a5e563aadff870f86ca02ab761a544d99b55b2948f6da3f2",
++    "hash": "f206dd69c78c7c49310be114b874561893de0f80016f9ca2aadef35124e9a662",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/content_pipeline.nous": {
+     "error": null,
+-    "hash": "fdc452c70a12937b82c328678037bd963af53aafc0c4f232b6fd507157d98b0a",
++    "hash": "b936ff3aed042f322f5cfcfc97ef6e9849cacc8f173610fa7425b338a789027e",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/cost_cap_basic.nous": {
+     "error": null,
+-    "hash": "e511f7341b4291fa3e7675464e564b1a1c479c4212c1eb94dc98e22e2e97d34f",
++    "hash": "d2cf647ca9c6379befcce86f4fcc5268cdc71ba9e4c3ebbdcf60cbc7111330dc",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/cost_cap_emit_demo.nous": {
+     "error": null,
+-    "hash": "f1013f4ea72b153b84e80b97eb537f5ee440af94d2c5d9b7d16709e72bd3c55d",
++    "hash": "31a5d378c009fea516771b9c0495658d0c93a567cb6db72830c6a29061d180cf",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/cost_cap_with_souls.nous": {
+     "error": null,
+-    "hash": "2b4fec29adbb851b166a3142673a9606ed1b54f172c1d1079cb4f21ad6bdb33c",
++    "hash": "c48abf43d99d8412388be208e80b5c99cfa7620d68ef723e946f2096ed5b7012",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/coverage_farkas_demo.nous": {
+     "error": null,
+-    "hash": "088f170705c61374f90f6734727411e2aac1baeea30aadc4ed5df729225b4262",
++    "hash": "3908759d19f2c4def0766b83287185f044028a5e939048280d923f27316a3be1",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/customer_service.nous": {
+     "error": null,
+-    "hash": "a48eaa9bbaa45fd8e4074701b57d32697c5301938b05b4dd29c969a1dd84441c",
++    "hash": "a831a6c32bdac484603d52c06686b2cd41389412fc8162bac3be4c42c5e4829f",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/governance_demo.nous": {
+     "error": null,
+-    "hash": "fdb89f766d09581d79d72c7d3c1420ac446e99349676845f72ed86936691fb0c",
++    "hash": "e2df807f53fdb8624d59f447993ad762d3345aa3574453229319678fba08b35e",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/market_monitor.nous": {
+     "error": null,
+-    "hash": "5cb00f0dbc174e15659993215c3beb2a3f7823f070e032c3c75263165ba2fdc3",
++    "hash": "8c7e641b8152d9fcc75226f92c7e8a8877f4cd314004eeb782ee83a3790c81b6",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/quorum_gated_demo.nous": {
+     "error": null,
+-    "hash": "b68f5703abd850f0b7539880d7408d69cc8987186e86fc842606e6a3625eaf85",
++    "hash": "bb0e7ff5194e252633c6a4c10215fe30f3fdd8626d588e90b9fe0c0a2736ef9c",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/sequence_law_demo.nous": {
+     "error": null,
+-    "hash": "c58f1918e34aad086af01009e320873818ad4a53f7c40897b730013ff62f734d",
++    "hash": "67a70a5cceeba90f400f56f0efe39456f767786a04a13fc1f4b1d70f2536ce86",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/sycophancy_guard.nous": {
+     "error": null,
+-    "hash": "6255fc774a6b8fcbcd6e1ff48d4b03e2ec59f6d508045860c037d79f1c19035c",
++    "hash": "be259a07c24ad66e3dcdeb3d2be5e8436b301bb12bb61d7d5224ffb274e53eae",
+     "replay_block": false,
+     "skipped": false
+   },
+   "templates/trading_floor.nous": {
+     "error": null,
+-    "hash": "e56b6967ada233ea53c7d1682b14a00612352338ae30837b3b422f7ede5f8cb1",
++    "hash": "708cac4788a4e5dbaf6f47e10128a08adad7de79a91bab5c5dd385f53bca5b05",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -301,19 +301,19 @@
+   },
+   "test_emotions.nous": {
+     "error": null,
+-    "hash": "d514210ae9e949cd804f5c14933c36bd3f9b82ee59db64ad0a570606adc765f8",
++    "hash": "e089e65845ac6bbbb24b7db962d20ef4ccf547411634c6a3385d51e287ee62f4",
+     "replay_block": false,
+     "skipped": false
+   },
+   "test_emotions_full.nous": {
+     "error": null,
+-    "hash": "bce3fbc6d339377b3a9fae7c739ae9e632addcfdd5145c1ecb7618e336075b31",
++    "hash": "ff1471cbcec36b5c46f7b904a4a0be8578b659695dd4c8cfcf529685b0886e4d",
+     "replay_block": false,
+     "skipped": false
+   },
+   "test_lsp_errors.nous": {
+     "error": null,
+-    "hash": "3ce23e94af163b87e48daca3fdc428ee3cd91cd97db81ff7f1315ca476e4d999",
++    "hash": "02df4385569fde6d00687b9e4a09a664e79fcd759a227d31faa1e38b932c3661",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -325,13 +325,13 @@
+   },
+   "test_senses_v2.nous": {
+     "error": null,
+-    "hash": "f41098ec33c593bcf836c310347014fa8010138835d64829fac052846281ad40",
++    "hash": "8223229540486795fc02f40a4a3d403d4714ca83a3cb233f32b90e3749ff1d08",
+     "replay_block": false,
+     "skipped": false
+   },
+   "test_senses_v2_valid.nous": {
+     "error": null,
+-    "hash": "c5d9d37a861737a5972b5d609aa46dd958bfcbd2ad67ed90e99b745bc2ce0fd2",
++    "hash": "e965af0cb6375bdd010491b319804827783d06023da5b9c61b6b6f06aa1a6188",
+     "replay_block": false,
+     "skipped": false
+   },
+@@ -349,7 +349,7 @@
+   },
+   "website/.well-known/nous/vsa-vectors/v1/vsa_conformance_vector_v1.nous": {
+     "error": null,
+-    "hash": "646aa027f8cbd7674c9bb2fddc8885669623f61435a499b1d8acea2c8fbd47da",
++    "hash": "7b03c621cf956c9e47c9efc1067d741c08f5e8732ebf15535271ec9bd2126f40",
+     "replay_block": false,
+     "skipped": false
+   }
+diff --git a/tests/test_gate_alpha_codegen.py b/tests/test_gate_alpha_codegen.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..0be6393ccfbc4f41eda3537f55ad03bc7eec5fd7
+--- /dev/null
++++ b/tests/test_gate_alpha_codegen.py
+@@ -0,0 +1,127 @@
++import asyncio
++import sys
++import types
++from pathlib import Path
++from unittest.mock import AsyncMock
++
++import pytest
++
++from codegen import CodegenSemanticError, assert_no_undefined_names, generate_python
++from parser import parse_nous
++from typechecker import typecheck_program
++from validator import validate_program
++
++ROOT = Path(__file__).resolve().parents[1]
++GATE = (ROOT / "gate_alpha.nous").read_text(encoding="utf-8")
++DEMO = """world Demo { heartbeat = 1s %s }
++message Notice { value: %s }
++soul Sender {
++    mind: local-ollama @ Tier1
++    instinct { speak Notice(value: world.%s) }
++    heal { on timeout => retry(1, exponential) }
++}
++"""
++
++
++def module(text):
++    p = parse_nous(text)
++    assert validate_program(p).ok and typecheck_program(p).ok
++    src = generate_python(p)
++    assert_no_undefined_names(src)
++    m = types.ModuleType("gate_fixture")
++    with pytest.MonkeyPatch.context() as mp:
++        mp.setitem(sys.modules, m.__name__, m)
++        exec(compile(src, "gate_fixture", "exec"), vars(m))
++    return m
++
++
++@pytest.mark.parametrize("literal,kind,value", [
++    ('"demo"', "string", "demo"), ("0", "int", 0), ("false", "bool", False),
++    ("0.25", "float", 0.25), ('"O\'Neil"', "string", "O'Neil"),
++])
++def test_config_scalar(literal, kind, value):
++    async def check():
++        m = module(DEMO % ("key = " + literal, kind, "config.key"))
++        rt = m.build_runtime()
++        await rt._runners[0]._instinct()
++        item = await asyncio.wait_for(rt.channels.receive("Sender_Notice"), 1)
++        assert item.value == value and type(item.value) is type(value)
++    asyncio.run(check())
++
++
++@pytest.mark.parametrize("decl,path", [
++    ("", "config.missing"), ("key = unknown", "config.key"),
++    ("key = 1 + 1", "config.key"), ("key = 1", "config.key.extra"),
++    ("key = 1", "other.key"),
++])
++def test_unsupported_reference_refused_during_generation(decl, path):
++    with pytest.raises(CodegenSemanticError, match="world_config"):
++        generate_python(parse_nous(DEMO % (decl, "string", path)))
++
++
++def test_scout_filters_each_row():
++    async def check():
++        m = module(GATE)
++        channels = types.SimpleNamespace(send=AsyncMock())
++        owner = m.Soul_Scout(types.SimpleNamespace(channels=channels))
++        rows = [dict(pair=k, composite_score=0.8, volume_24h=v) for k,v in (
++            ("below",49999), ("equal",50000), ("high",50001), ("ok",60000))]
++        async def sense(tool, **kw):
++            if tool == "gate_alpha_scan":
++                return {"success":True, "data":rows, "count":len(rows)}
++            assert tool == "fetch_rsi"
++            return {"high":70.0, "ok":69.9}[kw["pair"]]
++        owner._sense = sense
++        await owner.instinct()
++        channels.send.assert_awaited_once()
++        route,msg = channels.send.await_args.args
++        assert route == "Scout_Signal"
++        assert msg.pair == "ok" and msg.source == "Scout" and msg.rsi == 69.9
++        assert owner.scan_count == 1
++    asyncio.run(check())
++
++
++@pytest.mark.parametrize("edge,action", [(0.15,"HOLD"), (0.151,"BUY")])
++def test_typed_listener_bodies(edge, action):
++    async def check():
++        m = module(GATE)
++        send = AsyncMock()
++        rt = types.SimpleNamespace(channels=types.SimpleNamespace(send=send))
++        signal = m.Signal(pair="demo", score=0.9, rsi=35.0, source="Scout")
++        quant = m.Soul_Quant(rt)
++        quant._sense = AsyncMock(return_value={"success":True,"edge":edge,"fraction":0.4})
++        await quant._deliver(signal)
++        quant._sense.assert_awaited_once_with("calculate_kelly", signal=signal)
++        route,decision = send.await_args.args
++        assert route == "Quant_Decision" and decision.action == action
++        assert decision.size == 0.2 and decision.risk == 1-edge
++        hunter = m.Soul_Hunter(rt)
++        hunter._sense = AsyncMock()
++        await hunter._deliver(decision)
++        if action == "BUY":
++            hunter._sense.assert_awaited_once_with("execute_paper_trade", decision=decision)
++        else:
++            hunter._sense.assert_not_awaited()
++        monitor = m.Soul_Monitor(rt)
++        monitor._sense = AsyncMock()
++        await monitor._deliver(signal)
++        monitor._sense.assert_awaited_once_with("send_telegram", chat="demo", text="scout signal received")
++        assert monitor.alert_count == 1
++    asyncio.run(check())
++
++
++def test_deep_local_channel_is_unambiguous():
++    from codegen import NousCodeGen
++    program = parse_nous(GATE)
++    assert NousCodeGen(program)._find_speak_type(program.souls[0]) == "Signal"
++    mixed = GATE.replace('speak Signal(', 'speak Decision(action: "HOLD")\n                    speak Signal(')
++    program = parse_nous(mixed)
++    assert NousCodeGen(program)._find_speak_type(program.souls[0]) is None
++
++
++def test_generated_listener_wiring():
++    import re
++    local = re.sub(r"mind: [^ ]+ @", "mind: local-ollama @", GATE)
++    rt = module(local).build_runtime()
++    routes = {r.name:r._listen_channel for r in rt._runners if r._delivery is not None}
++    assert routes == {"Quant":"Scout_Signal","Monitor":"Scout_Signal","Hunter":"Quant_Decision"}
