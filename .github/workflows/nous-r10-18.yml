@@ -1,4 +1,4 @@
-name: NOUS R10.31 combined verification
+name: NOUS R10.34 combined verification
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -22,20 +22,20 @@ jobs:
           root="$RUNNER_TEMP/nous"
           gate="$GITHUB_WORKSPACE/.github/r10"
           base=04eb145c3c291f228dd3d1544928df6ab9cee8b1
-          candidate=073a211af5d9b5a87ebd41294a83783e28859044
+          candidate=81385dcdb9cd9d9035a35d235ac3aa68becd4467
           git cat-file -e "$candidate^{commit}" || git fetch --no-tags origin refs/heads/integration/r10-listener-delivery
-          test "$(git rev-parse "$candidate^1")" = "0fd8b08c1f86319d0a2382591da7d4e9ca4d4738"
-          test "$(git rev-parse "$candidate^2")" = "$base"
           test "$(git rev-parse "$base^{tree}")" = "221730446f86cbc8425c7a39bc55c0d24df83a09"
-          test "$(git rev-parse "$candidate^{tree}")" = "a0353854f4a49a6faa5e5f34306574f86df24aab"
+          test "$(git rev-parse "$candidate^{tree}")" = "b5bec534b54a11589dcfba39e99329c20608bd84"
           git diff --check "$base" "$candidate"
           git worktree add --detach "$root" "$candidate"
           cd "$root"
-          echo "30e43f9015a6521c2877a249a0bb940a393bd4ca2eeb8e3aff79445c2fabd066  $gate/combined.patch" | sha256sum -c -
-          git apply --index "$gate/combined.patch"
+          echo "3048525abbe337d842039dad56502689560a209280b811429574c45ea155460d  $gate/candidate.patch" | sha256sum -c -
+          git apply --index "$gate/candidate.patch"
           git diff --cached --check
-          test "$(git write-tree)" = b5bec534b54a11589dcfba39e99329c20608bd84
+          test "$(git write-tree)" = 719d62f85267df999402b407e9c7f54ddb8ebb97
           echo "Verified $candidate with patch $(git write-tree)"
+          git -c user.name=Verification -c user.email=ci@example.invalid commit -qm "Temporary candidate"
+          test "$(git rev-parse HEAD^{tree})" = 719d62f85267df999402b407e9c7f54ddb8ebb97
           command -v rsync
           python -m pip install -e '.[all]' pytest build pyflakes
           python -m pip freeze
@@ -48,17 +48,20 @@ jobs:
           python -m pytest tests/test_grammar_sync.py -q
           git diff --exit-code
           python regression_harness.py verify | tee "$RUNNER_TEMP/harness.log"
+          GITHUB_OUTPUT="" python .github/scripts/pr_comment_generator.py 04eb145c3c291f228dd3d1544928df6ab9cee8b1 HEAD | tee "$RUNNER_TEMP/preview.md"
+          cmp "$GITHUB_WORKSPACE/.github/r10/expected.md" "$RUNNER_TEMP/preview.md"
           status=0
           python -m pytest tests/ -q --tb=short -r fs --junitxml="$RUNNER_TEMP/suite.xml" || status=$?
-          python "$GITHUB_WORKSPACE/.github/r10/check31.py" "$RUNNER_TEMP/suite.xml"
+          python "$GITHUB_WORKSPACE/.github/r10/check34.py" "$RUNNER_TEMP/suite.xml"
           exit "$status"
       - name: Retain test report
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-31-candidate
+          name: r10-34-candidate
           path: |
             ${{ runner.temp }}/suite.xml
             ${{ runner.temp }}/harness.log
+            ${{ runner.temp }}/preview.md
           retention-days: 7
           if-no-files-found: error
