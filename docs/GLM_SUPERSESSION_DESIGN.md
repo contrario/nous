@@ -36743,3 +36743,244 @@ document itself.
             The failed unit on A is not NOUS; it is left as read. The
             next record: D519's own landing and the seal of the seat
             S516.
+
+  - S521 the number the operator gave the record of the release 14.0.0,
+    written by the seat S520: D519's landing; the prices read again and
+    the tests' clock; the release B1 to B10; NLC14 in nous-langchain;
+    the daily warning before core refuses a price; the guide's Section
+    5; the misses and the slips; what is owed
+
+    R24 GOVERNS EVERY VALUE BELOW. THIS RECORD WAS WRITTEN BY THE SEAT
+    S520, ON 12-23, from its own running log and evidence. A path that
+    starts s520/ names a file of S520's evidence, which its seal
+    carries; one that starts s516/ a file of S516's. A value ON A or ON
+    B was printed there by a command the operator ran and pasted back;
+    the pastes are kept in that evidence. Times are UTC; each section
+    names its day. Each run, control and readback below evidences;
+    nothing here is a Z3 or Farkas result. The checker that built this
+    record resolved every path and digest below and found every other
+    number in a cited file or in the running log.
+
+    D521-1  WHAT D519 DOES NOT HOLD. D519 landed as 1245e7ef on 12-17
+            and 12-18: ON A, G2 (s516/d519/ona/g2_paste.txt d97cf9cb);
+            G4 refused once by its own clock guard
+            (s516/d519/ona/g4_paste_1_refused.txt 249adc7f), then
+            FFLIVE_GREEN (s516/d519/ona/g4_paste.txt 45e4285e). S516's
+            seal, checked here on 12-18 (s520/sealv/sc_out.txt
+            2457357a): SEALCHECK_GREEN. S520's opening RULE 0
+            (s520/r0s/rec_r0s_out.txt 44256376): 20 rows of 20 at
+            1245e7ef. The number 520 counted free before use
+            (s520/numbers/rec520_out.txt 0ea25c54).
+
+    D521-2  THE OBJECT AND THE GATE, 12-18. The operator brought a
+            review of S516 (s520/op/review_101400.txt 4653cc71); its
+            first point was measured, not assumed: core refuses an
+            entry under --smt from the 91st day after its
+            verified_date, so 13.0.0 stops --smt for the paid models
+            re-read on 2026-10-26 on 2027-01-25. X1, the whole suite
+            under a fake clock at that day
+            (s520/turn/t1018/x1_fb_newfail_cause.txt 39ecfd2c): one
+            test moved, test_r6 of test_nt_v3_classes, which read the
+            shipped table on the wall clock. An issued dossier and a
+            conformance cert verified the same under the real clock and
+            two later ones (s520/turn/t1038/v2_out.txt d996bedd): what
+            expires is issuance, not what was issued. The Gate
+            (s520/obj1/GATE_OBJ1.md 2202bb4c); the ruling: A, the test;
+            B, the prices read again and a release before mid-January;
+            C, two readers that warn 21 days ahead and gate nothing; D,
+            no clock override for --smt, now R8 of REJECTED_IDEAS.md.
+
+    D521-3  A AND D, 12-19 TO 12-21. Predictions
+            s520/obj1/ad/AD_PREDICTIONS.txt cd3cf07a. L1
+            (s520/obj1/ad/l1_out.txt 9d7fcf48): commit 279ee8bc on
+            1245e7ef, a test and the ledger of rejected ideas. ON A, G2
+            (s520/ona/g2ad_paste.txt 3b9b97b4): 5718 passed, 13 skipped
+            at both, OUTCOME_DIFF 0. G4 first REFUSED
+            (s520/ona/g4ad_paste_1_refused.txt 2298746b): three
+            untracked files under docs/, the kit, uploaded there as
+            well as to /root (FG-S520-A). They were moved out by digest
+            at the operator's pame (s520/ona/mv_ad_paste.txt 4582d471);
+            G4 then FFLIVE_GREEN (s520/ona/g4ad_paste.txt ec6ac3f5).
+
+    D521-4  B, THE PRICES READ AGAIN, 12-21. Eight first-party pages
+            stored ON A (s520/obj1/b/ona/br1_paste.txt 14c33c33) and
+            read here by digest (s520/obj1/b/b_rows.txt daadb344): ROWS
+            30, EQUAL 14, DIFF 0. What moved, and why, is D520-1 to
+            D520-6 in docs/ONE_PRICE_SOURCE_DESIGN.md, on the
+            operator's rulings R1 to R5: seven entries dated
+            2026-12-21; gpt-4o-mini removed after 2027-01-14. The first
+            commit was refused at G1b (s520/obj1/b/g1b_refused_out.txt
+            67c1194f, rc 41): the operator had merged his PR #2
+            meanwhile. B was made again on f1e277b8
+            (s520/obj1/b/l1b2_out.txt c8346a83): commit 52f45276. ON A,
+            G2 (s520/obj1/b/ona/g2b_paste.txt c2181b97): 5726 passed,
+            13 skipped at both, 25 cases out, 25 in. G4
+            (s520/obj1/b/ona/g4b_paste.txt 3bc62f01): FFLIVE_GREEN,
+            with PR #2.
+
+    D521-5  THE RELEASE AND B1, 12-21. The version 14.0.0, the
+            operator's ruling, major because 14.0.0 refuses gpt-4o-mini
+            under --smt on ten days 13.0.0 accepts; the notes
+            (s520/obj1/rel/b1/NOTES_14_0_0_v1.md c3adcbeb) approved.
+            Predictions s520/obj1/rel/b1/B1_PREDICTIONS.txt 038f6dd9
+            with three amendments. L1 (s520/obj1/rel/b1/l1_out.txt
+            f38f479a): commit 1d7daffc on 52f45276, six files. ON A, G2
+            (s520/obj1/rel/b1/ona/g2_paste.txt a59b9205): 5726 passed,
+            13 skipped at both, OUTCOME_DIFF 0. The sitting: D3
+            (s520/obj1/rel/b1/ona/d3_paste.txt e265c97b) served
+            index.html and docs/index.html; R6
+            (s520/obj1/rel/b1/ona/r6_paste.txt fd5cf483) renewed the
+            editable install, META 14.0.0; G5
+            (s520/obj1/rel/b1/ona/g5_paste.txt 1e87dcea) restarted
+            nous-api, MainPID 3729924 to 892118, health 14.0.0.
+
+    D521-6  B2 TO B4, 12-21 TO 12-22. B2
+            (s520/obj1/rel/b1/b2/ona/b2_paste.txt 25653851): release.py
+            --check stopped at 5c, 7 registry digests MISSING, CHECK_RC
+            2, as predicted. B3: the registry 14.0.0, 196 entries,
+            built and signed ON A
+            (s520/obj1/rel/b1/b3/ona/b3a_paste.txt 0a73c28b) and
+            anchored (s520/obj1/rel/b1/b3/ona/b3b_paste.txt 9ff294b2):
+            log_index 362846836; checked here offline
+            (s520/obj1/rel/b1/b3/sv/verify_v14_out.txt 4119844f). B3c
+            (s520/obj1/rel/b1/b3c/l1_out.txt 51be4593): commit 04eb145c
+            carries the registry 61bbc22d and its sidecar; ON A, G2
+            (s520/obj1/rel/b1/b3c/ona/g2_paste.txt 1ca0ea23), G4
+            (s520/obj1/rel/b1/b3c/ona/g4_paste.txt 01d32e95) and D3
+            (s520/obj1/rel/b1/b3c/ona/d3_paste.txt 0c9c57be). IR1
+            (s520/obj1/rel/b1/b4/ona/ir1_out.txt a4dcb5b3): the
+            14:00:14Z integrity run, after D3, CLEAN, 629 of 629. B4
+            (s520/obj1/rel/b1/b4/ona/b4_paste.txt ce221c24): 15 of 15,
+            all gates green for v14.0.0.
+
+    D521-7  THE DRY RUN, THE TAG, PYPI AND B, 12-22. DR, run
+            51076981442 (s520/numbers/n525_log.txt a69335a2): 17 of 17.
+            The tag v14.0.0, object 0451adfa to 04eb145c, made and
+            pushed from the operator's computer
+            (s520/obj1/rel/b1/tag/ona/tag_v14_runA.txt 9b078767,
+            s520/obj1/rel/b1/tag/ona/tag_v14_runB.txt f1c6c7b1). The
+            release run 51081042948 built
+            (s520/numbers/n530_log_build.txt 608efbd9); the operator
+            approved the publish in the browser. PyPI: nous-lang
+            14.0.0, the wheel 6ceeea5b and the sdist 8c7b96b9, the
+            release build's and DR's, with their PEP 740 provenance;
+            the wheel against the tree, 162 equal, 0 differ (the
+            running log at 14:38:34Z); in a clean venv
+            (s520/obj1/rel/b1/b7/p5_out.txt b6f97cc7) the six models
+            read again are priced on 2027-01-25. B8 ON B
+            (s520/obj1/rel/b1/b8/ona/r8a_paste.txt 8199c555,
+            s520/obj1/rel/b1/b8/ona/r8b_paste.txt ccebad05): the tree
+            at 04eb145c, guard 59, nous-api as nousapi, PID 1484612 to
+            2820216, health 14.0.0.
+
+    D521-8  B9 AND B9L, THE RELEASE VSA, 12-22 TO 12-23. Rehearsed here
+            on the release's own tree (s520/obj1/rel/b1/b9/reh_out.txt
+            f5d12fa1). ON A, B9a (s520/obj1/rel/b1/b9/ona/b9a_paste.txt
+            1287482d): FACTS 18/18, vsaPayloadSha256 0b291c7c. B9b
+            (s520/obj1/rel/b1/b9/ona/b9b_paste.txt 21a57c44): anchored,
+            log_index 365032745, tree_size 365033091, FACTS 21/21,
+            TAR_SHA beb9c5a5. The pack checked offline here
+            (s520/obj1/rel/b1/b9/vo14/rows_out.txt 33a7b5bb): 13 of 13.
+            B9L (s520/obj1/rel/b1/b9/l/l1_out.txt f4945f9d): commit
+            cad16c25, 12 A and 1 M, the census of test_s502 with them
+            (FG-S510-A). ON A, G2
+            (s520/obj1/rel/b1/b9/l/ona/g2_paste.txt e065f4da): 5726
+            passed at the parent, 5728 at the branch, the four census
+            lines; D3 (s520/obj1/rel/b1/b9/l/ona/d3_paste.txt
+            e082edb2): COPIED 12 EQUAL 12, index.json dcd61742. IR2 on
+            12-23 (s520/obj1/rel/b1/b9/l/ir2/ir2_paste.txt 3118a616):
+            the 11:02:01Z run CLEAN, 641 of 641; the public index.json
+            dcd61742.
+
+    D521-9  B10, THE COLD AUDIT, 12-23. ON B, as nobody, in an empty
+            environment (s520/obj1/rel/b1/b10/ona/b10_paste.txt
+            3d678656): RESULT 5/5, both tampered copies FAIL at the
+            inclusion leg, AUDIT_RC 0; checked here
+            (s520/obj1/rel/b1/b10/ona/rec_b10_out.txt 2dbdcc5d): 19 of
+            19.
+
+    D521-10 NLC14, NOUS-LANGCHAIN'S CORE PIN, 12-23. Predictions
+            s520/obj1/rel/b1/nlc14/NLC14_PREDICTIONS.txt bcf7746d. Its
+            main had moved since NLC13: 70f69483, release 0.1.1, where
+            the seal flow's tests run on a given date. release.yml now
+            pins core 14.0.0. FINDING: the pin alone fails test_c02,
+            which expected "too old" where 14.0.0 says removed first;
+            the test now takes its day from core's own table. 414
+            passed with core 14.0.0 and with 13.0.0
+            (s520/obj1/rel/b1/nlc14/x1_pt14.txt 3e2ca2a4,
+            s520/obj1/rel/b1/nlc14/x1_pt13.txt 714bcc7a). Commit
+            fec21548; G3 (s520/obj1/rel/b1/nlc14/g3_out.txt cd4980b6).
+
+    D521-11 C, THE WARNING BEFORE A PRICE IS REFUSED, 12-23. The design
+            is D520-7 to D520-11 in docs/ONE_PRICE_SOURCE_DESIGN.md.
+            Predictions s520/obj1/c/PC_PREDICTIONS.txt 87ba668c. L1
+            (s520/obj1/c/l1_out.txt 0c4467d1): commit 599b0cf6 on
+            cad16c25, scripts/price_cliffs.py, its nine tests, two
+            units and Asklepios's block. ON A, G2
+            (s520/obj1/c/ona/g2_paste.txt 85cf641f): 5728 passed at the
+            parent, 5737 at the branch, the nine new lines; G4
+            (s520/obj1/c/ona/g4_paste.txt 36ae22cc): FFLIVE_GREEN. The
+            installer (s520/obj1/c/inst/s520_pc_install.py aeade5db),
+            applied as root (s520/obj1/c/ona/pi_apply_paste.txt
+            a58c3191): two units, /etc/nous-price-cliffs.ack with the
+            four entries refused already, one block at the end of
+            Asklepios's watchlist, its old bytes kept in
+            /root/watchlist.toml.s520_pc.bak; the first run CLEAR.
+            asklepios-probe restarted (s520/obj1/c/ona/rs_go_paste.txt
+            72fff562): 45 services healthy, nous-price-cliffs among
+            them. The other reader is a CLIFFS leg in the seats'
+            opening RULE 0 (s520/obj1/c/c1/rule0_owner3.sh a9919125);
+            its block run ON A at 12:20:45Z: A CLEAR, B's table
+            b90b45a8 the same. WHAT COMES: on 2026-12-25 the daily
+            check turns RED for gpt-4o-mini, 21 days before 2027-01-15;
+            on 2027-03-01 for the six entries dated 2026-12-21.
+
+    D521-12 THE GUIDE'S SECTION 5, IN THIS RECORD'S COMMIT.
+            docs/VERIFYING_A_RELEASE.md named 13.0.0; it names 14.0.0
+            and the B10 run of 12-23. No deploy: docs/ is not served.
+
+    D521-13 THE MISSES, each logged and read before the next act. A and
+            D: 5 tests of the container fail under its commit signing,
+            9 once rsync is installed, at both trees of every compare.
+            B: PR #2 has 8 test ids, 4 were counted; a run at
+            2027-03-22 was predicted to show the next cliff and shows
+            none, since after A no suite test reads the shipped table
+            on the wall clock. B1's rehearsal served 664, predicted
+            644, as in D519-12. B3R1: A's python3 was rebuilt by its
+            distribution. The Gemini pricing page answered at another
+            first-party address. RUN A's block, meant for the
+            operator's computer, was pasted twice into root's shell ON
+            A (s520/obj1/rel/b1/tag/ona/slip_read_out.txt 43b85d6a): no
+            tag, no push, one empty repository, /root/1095, beside an
+            older one, /root/.git (FG-S520-B: a harmless line that
+            names the computer goes first).
+
+    D521-14 THE SLIPS, MINE. None changed what reached A, B, GitHub or
+            PyPI. A command sent on 12-21 was typed, not copied: its
+            digest was invented after 16 digits; the check failed
+            closed (s520/obj1/rel/b1/ona/b1_c_paste_void1.txt
+            d2c1fd87); since then a command is sent only from its file,
+            printed in the same turn. A fixture reached the public
+            GitHub repository, read only, before it was named
+            (09:37:26Z on 12-19). V2 ran in the call whose log line was
+            refused (10:41:48Z on 12-18). Two reads of nous-langchain,
+            N555 and N557, ran before they were named, and I had told
+            the operator that its tests would fail from 2027-01-15,
+            which 0.1.1 had already mended. The first X1 of B1 ran on
+            trees owned by root and was void. B8's predictions were
+            written after its rehearsal. N566 was named as one call and
+            was two, a fetch and an ls-remote.
+
+    D521-15 WHAT IS OWED. The operator's: an acknowledgement of
+            gpt-4o-mini 2027-01-15 in /etc/nous-price-cliffs.ack once
+            he has read the warning; the branches s520-ad, s520-b,
+            s520-b1, s520-b3, s520-b9l, s520-pc and this record's in
+            contrario/nous, and s520-nlc14 in nous-langchain, with
+            those D519-14 names, where they remain. Rulings left open:
+            gpt-5.6-terra as an entry; the manifest's signing date as
+            today, S369 22.2 D4; dated prices as the suite's default;
+            points 2 and 3 of the review. On A and B, the kits of this
+            seat in /root and the temporary directories of its runs.
+            The six entries dated 2026-12-21 need a new read before
+            2027-03-22. The next record: D521's own landing, the
+            closing RULE 0 and the seal of the seat S520.

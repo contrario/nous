@@ -308,10 +308,10 @@ anchor verification path.
 `scripts/cold_audit.py` runs the whole of Sections 1 through 4 exactly as
 written, from a fresh temporary directory, against the public URLs:
 
-    python3 scripts/cold_audit.py 13.0.0
+    python3 scripts/cold_audit.py 14.0.0
 
-It ran as written at 13.0.0 on 2026-12-16 (Server B, as nobody, in an
-empty environment): RESULT 5/5. <!-- __s516_doc13_v1__ -->
+It ran as written at 14.0.0 on 2026-12-23 (Server B, as nobody, in an
+empty environment): RESULT 5/5. <!-- __s520_doc14_v1__ -->
 
 It is a POST-PUBLISH command, and it is deliberately NOT a release phase: at
 release time the release VSA is not yet minted and the wheel is not yet on
