@@ -312,6 +312,30 @@ class Channel:
         return self._queue.qsize()
 
 
+class _WakeMessage:
+    """The message a runner took to wake a listener, kept for the first
+    listen of that cycle on the channel it came from. One holder a cycle,
+    shared by the tasks the instinct starts, so it is taken once.
+    # __s522_wake_message_v1__"""
+
+    __slots__ = ("channels", "name", "message", "waiting")
+
+    def __init__(self, channels: Any, name: str, message: Any) -> None:
+        self.channels = channels
+        self.name = name
+        self.message = message
+        self.waiting = True
+
+    def take(self) -> Any:
+        self.waiting = False
+        message, self.message = self.message, None
+        return message
+
+
+_WAKE_MESSAGE: contextvars.ContextVar[Optional[_WakeMessage]] = (
+    contextvars.ContextVar("nous_wake_message", default=None))
+
+
 class ChannelRegistry:
     """Thread-safe registry of named channels."""
 
@@ -339,6 +363,10 @@ class ChannelRegistry:
         await ch.send(message)
 
     async def receive(self, name: str, timeout: Optional[float] = None) -> Any:
+        woke = _WAKE_MESSAGE.get()  # __s522_wake_message_v1__
+        if (woke is not None and woke.waiting
+                and woke.channels is self and woke.name == name):
+            return woke.take()
         task = asyncio.current_task()
         owner = self._delivery_owners.get(task) if task is not None else None
         if owner is None:
@@ -607,7 +635,7 @@ class SoulRunner:
                 self._claims += 1
                 task = asyncio.current_task() if deferred else None
                 if task is None:
-                    await self._process_listener_message(msg)
+                    await self._process_woken(channels, msg)
                 else:
                     previous = channels._delivery_owners.get(task)
                     channels._delivery_owners[task] = self
@@ -638,6 +666,20 @@ class SoulRunner:
         if self._cost_tracker is None:
             return True
         return await self._cost_tracker.pre_check(self.name, 500, 200, self._tier, self._model)  # __s365_p3_pre_check_call_v1__
+
+    async def _process_woken(self, channels: Any, msg: Any) -> None:
+        """Run a cycle whose instinct listens for itself: its first listen on
+        the wake channel gets the message that woke it."""
+        woke = _WakeMessage(channels, self._listen_channel or "", msg)
+        token = _WAKE_MESSAGE.set(woke)
+        try:
+            await self._process_listener_message(msg)
+        finally:
+            _WAKE_MESSAGE.reset(token)
+            if woke.waiting:
+                woke.take()
+                log.warning("Soul [%s]: the cycle did not read the message on "
+                            "[%s] that woke it", self.name, woke.name)
 
     async def _process_listener_message(self, msg: Any) -> None:
         _t0 = time.time()

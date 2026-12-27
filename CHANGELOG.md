@@ -7,6 +7,13 @@
 
 ### Fixed
 
+- A listener acts on the message that woke it. The runner took one message
+  to wake the soul and dropped it, and the instinct's `listen` took the
+  next, so a listener acted on every second message. The first `listen` of
+  a cycle on the wake channel now gets the message that woke it. This
+  holds for Python programs whose channels are local, also when generated
+  by an earlier release. A cycle that never reads its message says so in
+  the log. <!-- __s522_changelog_wake_message_v1__ -->
 - `nous diff --json` emits machine-readable results with or without
   `--verdict`. The pull request report reads the same findings and
   per-cycle estimates. Missing or invalid comparisons fail the check.
