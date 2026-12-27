@@ -72,23 +72,38 @@ _GATES_THAT_DO_NOT_STOP: dict[str, str] = {
 }
 
 
-def _signal_names(expr: Any) -> set[str]:
+def _config_reads_as_literal(path: str, config: Any) -> bool:
+    """Whether codegen puts this world.config value in the signal as a
+    literal; any other world reference stops the generation. A test holds
+    it to NousCodeGen._world_config_literal.  # __s522_world_config_v1__"""
+    prefix, _, key = path.partition(".")
+    if prefix != "config" or not isinstance(config, dict) or key not in config:
+        return False
+    value = config[key]
+    if isinstance(value, str):
+        return len(value) >= 2 and value[0] == value[-1] == '"'
+    return type(value) in (int, bool, float)
+
+
+def _signal_names(expr: Any, config: Any = None) -> set[str]:
     """Free names of a parsed policy signal."""
     if isinstance(expr, str):
         root = expr.split(".", 1)[0]
         return {root} if root.isidentifier() else set()
     if isinstance(expr, (list, tuple)):
-        return set().union(*(_signal_names(x) for x in expr))
+        return set().union(*(_signal_names(x, config) for x in expr))
     if isinstance(expr, dict):
         # names the generated predicate reads without the source naming them
         if expr.get("kind") == "world_ref":
-            return {"world_config"}
+            path = str(expr.get("path", ""))
+            return (set() if _config_reads_as_literal(path, config)
+                    else {f"world.{path}"})
         if expr.get("kind") == "message_construct":
             return {str(expr.get("type", ""))}
         skip = {"kind", "op", "attr", "method", "path", "type"}
         parts = (expr.values() if "kind" not in expr else
                  (v for k, v in expr.items() if k not in skip))
-        return set().union(*(_signal_names(v) for v in parts))
+        return set().union(*(_signal_names(v, config) for v in parts))
     return set()
 
 
@@ -109,7 +124,9 @@ def policy_enforcement(policy: Any, world: Any) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     probes = ([GATE_PROBES[kind]] if kind else list(GATE_PROBES.values()))
     known = frozenset.intersection(*probes) | SIGNAL_BASE_NAMES
-    unknown = sorted(_signal_names(getattr(policy, "signal", None)) - known)
+    names = _signal_names(getattr(policy, "signal", None),
+                          getattr(world, "config", None))
+    unknown = sorted(names - known)
     if unknown:
         where = f"at {kind}" if kind else "at every gate, and it has no kind"
         out.append((

@@ -353,8 +353,61 @@ def test_the_validator_warns_and_never_errors(kw, want) -> None:
     assert _codes(_program(**kw)) == want
 
 
+def _config_program(value: str, signal: str) -> Any:
+    return parse_nous((PROGRAM % (REC, "sense.invoke", signal, "block")).replace(
+        "    heartbeat = 5m\n", f"    heartbeat = 5m\n    limit = {value}\n"))
+
+
+@pytest.mark.parametrize("value", ["5", "2.5", "true", '"abc"'])
+def test_a_config_literal_inside_a_call_is_read_too(value) -> None:
+    prog = _config_program(value, "len([world.config.limit]) > cycle")
+    assert _codes(prog) == []
+    prog = _config_program(value, "min(cycle, world.config.limit) == cycle")
+    assert _codes(prog) == []
+
+
+@pytest.mark.parametrize("value", ["5", "2.5", "true", '"abc"'])
+def test_a_scalar_of_the_world_config_is_a_literal_in_the_signal(value) -> None:
+    prog = _config_program(value, "cycle == world.config.limit")
+    assert _codes(prog) == []
+    assert "world_config" not in generate_python(prog)
+
+
+@pytest.mark.parametrize("value,signal,said", [
+    ("5", "cycle > world.config.absent", "world.config.absent"),
+    ("5 + 1", "cycle > world.config.limit", "world.config.limit"),
+])
+def test_a_config_reference_that_does_not_generate_is_named(
+        value, signal, said) -> None:
+    from codegen import CodegenSemanticError
+    prog = _config_program(value, signal)
+    found = [w for w in validate_program(prog).warnings if w.code == "PL009"]
+    assert len(found) == 1 and said in found[0].message
+    with pytest.raises(CodegenSemanticError):
+        generate_python(prog)
+
+
+@pytest.mark.parametrize("path,config", [
+    ("config.a", {"a": 5}), ("config.a", {"a": '"x"'}), ("config.a", {"a": "x"}),
+    ("config.a", {"a": '"'}), ("config.a", {"a": [1]}), ("config.a", {}),
+    ("law.a", {"a": 5}), ("a", {"a": 5}), ("config.a.b", {"a": 5}),
+])
+def test_the_validator_and_codegen_agree_on_a_config_literal(
+        path, config) -> None:
+    from codegen import CodegenSemanticError, NousCodeGen
+    from intervention import _config_reads_as_literal
+    prog = _program()
+    prog.world.config = config
+    try:
+        NousCodeGen(prog)._world_config_literal(path)
+        literal = True
+    except CodegenSemanticError:
+        literal = False
+    assert _config_reads_as_literal(path, config) is literal
+
+
 @pytest.mark.parametrize("signal,name", [
-    ({"kind": "world_ref", "path": "cap"}, "world_config"),
+    ({"kind": "world_ref", "path": "cap"}, "world.cap"),
     ({"kind": "message_construct", "type": "Ping", "args": {}}, "Ping"),
 ])
 def test_names_only_the_generated_predicate_reads_are_found(signal, name) -> None:
