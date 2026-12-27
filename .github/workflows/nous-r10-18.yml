@@ -75,6 +75,10 @@ jobs:
           git apply --index "$gate/R10_68.patch"
           git diff --cached --check
           test "$(git write-tree)" = 985c91e9bac98401f8cbae47f82c1df8f6c23d74
+          echo "c2e8b5d9976aa59e025dfd4423f9285c71805f2e3a8827f86073d1d7260db9af  $gate/NOUS_R10_69.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_69.patch"
+          git diff --cached --check
+          test "$(git write-tree)" = f711497816f83adb6b6842945a18174c800f5276
           git write-tree | tee "$RUNNER_TEMP/tree.txt"
           command -v rsync
           python -m venv "$RUNNER_TEMP/checkenv"
@@ -96,6 +100,7 @@ jobs:
           status=0
           "$py" -B -m pytest -q -Werror --tb=short -r fs --junitxml="$RUNNER_TEMP/uds.xml" "${signer[@]}" || status=1
           "$py" -B -m pytest -q -Werror --tb=short -r fs --junitxml="$RUNNER_TEMP/rsync.xml" "${sync_cases[@]}" || status=1
+          "$py" -B -m pytest -q -Werror --tb=short -r fs --junitxml="$RUNNER_TEMP/cleanup.xml" tests/test_signer_cleanup.py || status=1
           "$py" -B "$gate/check69.py" "$RUNNER_TEMP"
           exit "$status"
       - name: Retain reports
@@ -104,6 +109,7 @@ jobs:
         with:
           name: r10-69-ubuntu
           path: |
+            ${{ runner.temp }}/cleanup.xml
             ${{ runner.temp }}/uds.xml
             ${{ runner.temp }}/rsync.xml
             ${{ runner.temp }}/verified.json
