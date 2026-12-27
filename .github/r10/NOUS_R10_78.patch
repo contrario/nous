@@ -1,0 +1,40 @@
+diff --git a/README.md b/README.md
+index d8f0f3a719d19e5dd24d6caeff261c7c96765793..78c835d8ddb4b4b523d3e17a41b777e264e0aac8 100644
+--- a/README.md
++++ b/README.md
+@@ -60,7 +60,7 @@ pip install 'nous-lang[hot]'
+ pip install 'nous-lang[all]'
+ ```
+ 
+-Requirements: Python 3.11+. The `[smt]` extra pulls `z3-solver`. `cryptography` (used for Ed25519 signing) is a base dependency since v4.17.0.
++Requirements: Python 3.11+. The `[smt]` extra pulls `z3-solver`. NOUS requires `cryptography==51.0.1` for this build. Install in a separate environment if another package needs a different version.
+ 
+ ## 60-second quick start
+ 
+diff --git a/docs/CONTINUITY_LEDGER.md b/docs/CONTINUITY_LEDGER.md
+index f15810fc084b2ca7ab22cdb5845e6fb0b5c34629..56907733f1957a3f3b348aed877aec60f1537b90 100644
+--- a/docs/CONTINUITY_LEDGER.md
++++ b/docs/CONTINUITY_LEDGER.md
+@@ -303,8 +303,7 @@ An Ed25519 verification result says nothing about whether an ML-DSA-44
+ cosignature was present or valid. Integrating both checks and reporting their
+ results separately remains future work.
+ 
+-The project's current `cryptography>=42,<47` dependency excludes the
+-`mldsa` module. The [cryptography changelog](https://cryptography.io/en/51.0.1/changelog/)
++NOUS pins `cryptography==51.0.1`, which includes the `mldsa` module. The [cryptography changelog](https://cryptography.io/en/51.0.1/changelog/)
+ documents the module in 47 with AWS-LC and BoringSSL support, followed by
+ OpenSSL 3.5+ support in 48. A successful import alone does not establish that
+ a given backend can generate ML-DSA-44 keys.
+diff --git a/pyproject.toml b/pyproject.toml
+index 6e607b0a9722689930ef2a7e82540a28a6a888ef..882343bdd0761e41d09e86b00501fee8f2c4f2c5 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -30,7 +30,7 @@ dependencies = [
+     "httpx>=0.25.0",
+     "pyyaml>=6.0",
+     "python-dotenv>=1.0.0",
+-    "cryptography>=42,<47",  # __session67_cryptography_base_v1__
++    "cryptography==51.0.1",  # __session67_cryptography_base_v1__
+ ]
+ 
+ [project.optional-dependencies]

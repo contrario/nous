@@ -1,4 +1,4 @@
-name: NOUS R10.75 Ubuntu compatibility
+name: NOUS R10.78 dependency migration
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -12,10 +12,9 @@ jobs:
       fail-fast: false
       matrix:
         python: ['3.11', '3.12', '3.13']
-        crypto: ['49.0.0', '51.0.1']
     env:
       PY_MINOR: ${{ matrix.python }}
-      CRYPTO: ${{ matrix.crypto }}
+      CRYPTO: '51.0.1'
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -93,6 +92,12 @@ jobs:
           echo "30a84a885aa14248e481ad9f68fb534b787e165ad42dabf470c2edb2eaba3365  $gate/NOUS_R10_73.patch" | sha256sum -c -
           git apply --index "$gate/NOUS_R10_73.patch"
           test "$(git write-tree)" = 777d775e920ec15fa2430a2281d1471d9c6cce13
+          echo "383837a46b73d18a52bb3a0d203b0e9d8f77d58f7c7e7e978383d28533e7a0e4  $gate/NOUS_R10_76.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_76.patch"
+          test "$(git write-tree)" = cd4dc5bdb32f4d6caaec8eadfb0b7a90fd44fd41
+          echo "3086d8609357d7b962ff711625d50f7202a0cae6151fbabdad4ba5da55250c99  $gate/NOUS_R10_78.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_78.patch"
+          test "$(git write-tree)" = f9e518e9c1a9f9f3f4f3e0a3de569479272df843
           git diff --cached --check
           git write-tree | tee "$RUNNER_TEMP/tree.txt"
           command -v rsync
@@ -100,12 +105,12 @@ jobs:
           py="$RUNNER_TEMP/checkenv/bin/python"
           "$py" -m pip install --only-binary=:all: --require-hashes -r "$gate/lock75-${PY_MINOR/./}.txt" -r "$gate/lock75-${CRYPTO%%.*}.txt"
           echo "$RUNNER_TEMP/checkenv/bin" >> "$GITHUB_PATH"
-      - name: Install isolated trial wheel
+      - name: Build and install migration wheel
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/nous"
           gate="$GITHUB_WORKSPACE/.github/r10"
-          bash "$gate/trial75.sh"
+          bash "$gate/install78.sh"
       - name: Verify all 6125 identities and require ML-DSA
         run: |
           set -euo pipefail
@@ -114,12 +119,12 @@ jobs:
           python -B -m pytest -q -Werror tests/ --tb=short -r fs --junitxml="$RUNNER_TEMP/full.xml"
           python -B "$gate/check75.py" "$RUNNER_TEMP"
           git diff --exit-code --quiet
-          test "$(git write-tree)" = 777d775e920ec15fa2430a2281d1471d9c6cce13
+          test "$(git write-tree)" = f9e518e9c1a9f9f3f4f3e0a3de569479272df843
       - name: Retain reports
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-75-${{ matrix.python }}-${{ matrix.crypto }}
+          name: r10-78-${{ matrix.python }}
           path: |
             ${{ runner.temp }}/full.xml
             ${{ runner.temp }}/verified.json

@@ -1,0 +1,144 @@
+diff --git a/continuity_cosign.py b/continuity_cosign.py
+index 652be1fe90abde179e4b94f128fd8ba86cc135d6..cf2e5cf3bba72b7310e2e73e083ae0e3944dca01 100644
+--- a/continuity_cosign.py
++++ b/continuity_cosign.py
+@@ -285,10 +285,10 @@ def append_cosignature(
+ 
+ # --- ML-DSA-44 (C2SP 0x06) cosignature -----------------------------------
+ # __s189_mldsa_cosign_v1__
+-# Additive and availability-gated. ML-DSA requires cryptography >= 49 built
+-# against a PQC-enabled OpenSSL; Server A on 46.x does not have it, so these
+-# functions raise CosignatureError there and the Ed25519 leg above is
+-# unaffected. An 0x06 line is ignored (not fatal) by the Ed25519 verifier
++# ML-DSA-44 needs the mldsa module and a supporting backend. The module
++# arrived in cryptography 47. OpenSSL support followed in 48 (OpenSSL 3.5+).
++# Message encoding remains available independently of key generation.
++# The Ed25519 verifier ignores an 0x06 line
+ # because its key id will not match cosig_key_id (0x04). The ML-DSA-44 signed
+ # message is a structured cosigned_message (NOT the Ed25519 text message); it
+ # binds the cosigner name, the log origin, the tree size, and the root hash.
+@@ -309,9 +309,9 @@ def _load_mldsa():
+         from cryptography.hazmat.primitives.asymmetric import mldsa
+     except ImportError as exc:
+         raise CosignatureError(
+-            "ML-DSA-44 cosignatures require cryptography >= 49 built against a "
+-            "PQC-enabled OpenSSL; the mldsa module is unavailable: " + str(exc)
+-        )
++            "ML-DSA-44 cosignatures require the cryptography mldsa module "
++            "and a supporting backend. Module import failed: " + str(exc)
++        ) from exc
+     return mldsa
+ 
+ 
+diff --git a/docs/CONTINUITY_LEDGER.md b/docs/CONTINUITY_LEDGER.md
+index a8442f4e24c85c9f5a53fe1dc114daf15264f8d2..f15810fc084b2ca7ab22cdb5845e6fb0b5c34629 100644
+--- a/docs/CONTINUITY_LEDGER.md
++++ b/docs/CONTINUITY_LEDGER.md
+@@ -80,8 +80,8 @@ proves-leg in the ledger.
+ 
+ Before S180 the budget commitment lived only on the extension line. Two problems
+ follow on the post-quantum horizon: the C2SP ML-DSA-44 cosignature (signed-note
+-type 0x06) signs only the checkpoint root (it commits a structured message whose
+-sole digest is the root hash, not the note body and not extension lines), and
++type 0x06) covers a structured message containing the checkpoint root but
++excludes the extension lines. In addition,
+ extension lines are not auditable by log monitors. A naive PQ upgrade would
+ leave the strongest mathematical evidence in the system -- the Farkas cost-cap --
+ outside post-quantum protection.
+@@ -154,7 +154,7 @@ banked tree-reshape sub-arc.
+ Root-anchoring invariant. PQ-witnessable evidence lives under the Merkle root,
+ never on an extension line. A 0x04 Ed25519 cosignature signs the whole
+ checkpoint note body, including extension lines; a 0x06 ML-DSA-44 cosignature
+-signs only the root and excludes extension lines. So any evidence that must
++covers the root within a structured message and excludes extension lines. So any evidence that must
+ survive post-quantum witnessing -- the budget cost-cap proof above all -- is a
+ committed in-tree leaf under the signed root (S180), not an extension line. The
+ consistency proof runs over rail roots, which are exactly the link-only roots a
+@@ -291,20 +291,20 @@ directory plus `--key` (counterparty public key), `--iss`, `--aud`, `--log-key`
+ 0 on PASS, 1 on FAIL (with a JSON `verdict`/`error` on stdout under `--json`),
+ and 2 on an environment or usage error.
+ 
+-## Forthcoming: gamma (post-quantum dual-sign)
+-
+-The next step is a dual Ed25519 + ML-DSA-44 (FIPS 204; signed-note type 0x06)
+-signature over the checkpoint, backward-compatible because clients ignore unknown
+-signatures. Because 0x06 signs the root, S180's in-tree budget leaf places the
+-cost-cap proof under that future signature. The library-surface question is now resolved: `cryptography` exposes ML-DSA
+-(FIPS 204) through `hazmat.primitives.asymmetric.mldsa` when built against
+-OpenSSL 3.5+ (shipped March 2026), AWS-LC, or BoringSSL, so ML-DSA-44
+-verification is available under the stdlib + `cryptography` invariant with no new
+-dependency. Because a third-party auditor's `cryptography` build is not under
+-NOUS control, the offline verifier capability-gates the 0x06 leg: it verifies the
+-ML-DSA-44 cosignature when the local `cryptography` exposes `mldsa`, and otherwise
+-reports that leg un-checked rather than failing -- the Ed25519 legs (0x01
+-operator, 0x04 witness) always verify. ML-DSA-44 is NIST Level 2 (1312-byte
+-public key, 2420-byte signature); its cosignature key id is
+-`SHA-256(name || 0x0A || 0x06 || 1312-byte pub)[:4]`, and the note line is
+-drop-when-absent on size.
++## ML-DSA-44 cosignatures and planned dual signing
++
++The library in `continuity_cosign.py` provides helpers to build a type 0x06
++cosignature and verify it against a supplied witness key. The signed message
++binds the witness name, timestamp, log origin, tree range and root hash.
++The in-tree budget leaf therefore falls under the same root commitment.
++
++The offline ledger verifier does not currently invoke these helpers.
++An Ed25519 verification result says nothing about whether an ML-DSA-44
++cosignature was present or valid. Integrating both checks and reporting their
++results separately remains future work.
++
++The project's current `cryptography>=42,<47` dependency excludes the
++`mldsa` module. The [cryptography changelog](https://cryptography.io/en/51.0.1/changelog/)
++documents the module in 47 with AWS-LC and BoringSSL support, followed by
++OpenSSL 3.5+ support in 48. A successful import alone does not establish that
++a given backend can generate ML-DSA-44 keys.
+diff --git a/tests/test_s189_mldsa_cosign.py b/tests/test_s189_mldsa_cosign.py
+index 35ff236206561831c19c27bcfff4410b19119d3b..057c4d82f1740e811866cbbffe423f6e6abb7361 100644
+--- a/tests/test_s189_mldsa_cosign.py
++++ b/tests/test_s189_mldsa_cosign.py
+@@ -1,12 +1,8 @@
+ """
+ NOUS S189 -- ML-DSA-44 (C2SP 0x06) cosignature core primitives.
+ 
+-Gamma Increment 1. Additive and availability-gated: ML-DSA support requires
+-cryptography >= 49 built against a PQC-enabled OpenSSL. On a runtime without
+-it (e.g. Server A on cryptography 46) only the message layout test runs;
+-the Ed25519 leg is unaffected and an 0x06 line is ignored (not fatal) by the
+-Ed25519 verifier.
+-
++The message layout test runs on every supported installation. The remaining
++tests require a backend capable of generating ML-DSA-44 keys.
+ The ML-DSA-44 signed message is a structured cosigned_message (NOT the Ed25519
+ text message). No external known-answer vector is published, so the byte layout
+ is pinned here against a hand-computed vector derived field-by-field from the
+@@ -33,24 +29,21 @@ from continuity_cosign import (
+ from rekor_checkpoint import Checkpoint
+ 
+ 
+-def _probe_mldsa() -> bool:
++def _mldsa_skip_reason() -> str:
+     if importlib.util.find_spec(
+         "cryptography.hazmat.primitives.asymmetric.mldsa"
+     ) is None:
+-        return False
++        return "cryptography mldsa module unavailable"
+     try:
+         from cryptography.hazmat.primitives.asymmetric import mldsa
+         mldsa.MLDSA44PrivateKey.generate()
+-        return True
+     except UnsupportedAlgorithm:
+-        return False
++        return "backend does not support ML-DSA-44 key generation"
++    return ""
+ 
+ 
+-mldsa_available = _probe_mldsa()
+-needs_mldsa = pytest.mark.skipif(
+-    not mldsa_available,
+-    reason="ML-DSA-44 unavailable (needs cryptography>=49 + PQC OpenSSL)",
+-)
++_skip_reason = _mldsa_skip_reason()
++needs_mldsa = pytest.mark.skipif(bool(_skip_reason), reason=_skip_reason)
+ 
+ 
+ # c2sp.org/tlog-cosignature example checkpoint values.
