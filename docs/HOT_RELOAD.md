@@ -9,7 +9,7 @@ nous run program.nous --hot
 
 The all and dev extras also include Pyflakes. Ordinary compilation still permits a missing checker. Hot mode requires it at startup and when applying edits. If an edit fails the undefined-name check, the existing callbacks stay active. Correct the source and save it again. The check cannot detect every runtime type error.
 
-A change in message declarations or live listener delivery mode requires a coordinated restart. Plan for queued messages before restarting. In-process queues do not provide durable delivery.
+A change in message declarations, policies or live listener delivery mode requires a coordinated restart. With a policy declared, so does turning recording on or off. Such an edit is refused and the running program keeps its souls and its policies. Plan for queued messages before restarting. In-process queues do not provide durable delivery.
 
 ## Python message fields
 

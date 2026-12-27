@@ -22,6 +22,15 @@ from typing import Any, Optional
 log = logging.getLogger("nous.hot_reload")
 
 
+def _policies_in_force(runtime: Any) -> Any:
+    """The policies a runtime asks and whether it records; None without any."""
+    ctx = getattr(runtime, "replay_ctx", None)
+    engine = getattr(ctx, "_intervention_engine", None)
+    if engine is None:
+        return None
+    return getattr(ctx, "mode", None), engine.declaration()
+
+
 class HotReloadEngine:
 
     def __init__(
@@ -252,6 +261,10 @@ class HotReloadEngine:
             return refuse("message contracts unavailable, restart required")
         if active_contracts != next_contracts:
             return refuse("message contracts changed, restart required")
+        # The engine that asks the policies stays with the running runtime.
+        # __s522_hot_reload_policies_v1__
+        if _policies_in_force(self._runtime) != _policies_in_force(new_rt):
+            return refuse("policies changed, restart required")
 
         for owner in owners:
             owner._runtime = self._runtime

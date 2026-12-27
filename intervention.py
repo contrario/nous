@@ -241,6 +241,12 @@ class InterventionEngine:
             return "log_only"
         return a
 
+    def declaration(self) -> tuple[Any, ...]:
+        """What was declared, for a comparison of two engines. A rule holds
+        its action; an injected message is kept beside it."""
+        return tuple((r, self._inject_configs.get(r.name))
+                     for r in self._rules)
+
     def blocking_policies_at(self, kind: str) -> tuple[str, ...]:
         """Names of the block and abort_cycle policies asked at a gate."""
         return tuple(
