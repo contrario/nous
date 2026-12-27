@@ -1,0 +1,490 @@
+diff --git a/tests/test_build_vsa.py b/tests/test_build_vsa.py
+index c61164dd0c92125461ed78509880b1177789fd2f..84c5a418bd64d0b626899de07995560d68686ff6 100644
+--- a/tests/test_build_vsa.py
++++ b/tests/test_build_vsa.py
+@@ -183,7 +183,8 @@ def test_end_to_end_emitted_verifier_pass():
+         assert r.returncode == 0, r.stderr
+         assert "VERDICT: PASS" in r.stdout
+         # the emitted verifier left no sentinel
+-        emitted = open(os.path.join(d, "verify_build_vsa_offline.py")).read()
++        with open(os.path.join(d, "verify_build_vsa_offline.py")) as stream:
++            emitted = stream.read()
+         assert "__NOUS_RELEASE_PINNED_PUBKEY_B64__" not in emitted
+ 
+ 
+@@ -208,7 +209,8 @@ def test_emitted_verifier_policy_matches_module():
+     ).decode()
+     with tempfile.TemporaryDirectory() as d:
+         bv.emit_build_vsa_verifier(d, pub)
+-        src = open(os.path.join(d, "verify_build_vsa_offline.py")).read()
++        with open(os.path.join(d, "verify_build_vsa_offline.py")) as stream:
++            src = stream.read()
+         import importlib.util
+ 
+         p = os.path.join(d, "verify_build_vsa_offline.py")
+diff --git a/tests/test_nt_v1b_certify_canon.py b/tests/test_nt_v1b_certify_canon.py
+index 4d1c577498973acbf99efc98b75d86f1bb143cad..96e0eb71ae0d8381eebf529de6ce9436ac15ed9f 100644
+--- a/tests/test_nt_v1b_certify_canon.py
++++ b/tests/test_nt_v1b_certify_canon.py
+@@ -124,7 +124,8 @@ def test_c4_rule_in_one_place(pricing, tmp_path):
+ 
+ 
+ def test_c5_flag_help_states_the_rule():
+-    text = open(cli_conformance.__file__, encoding="utf-8").read()
++    with open(cli_conformance.__file__, encoding="utf-8") as stream:
++        text = stream.read()
+     assert "off by default to keep certificates byte-identical" not in text
+     assert "cost proof" in text
+ 
+diff --git a/tests/test_signer_cleanup.py b/tests/test_signer_cleanup.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..aa53ee682058ffa5d60d6bc68d2d0e1cf8185723
+--- /dev/null
++++ b/tests/test_signer_cleanup.py
+@@ -0,0 +1,94 @@
++from unittest.mock import Mock
++
++import pytest
++
++import uds_signer_client as client
++from trace_bridge import TraceBridge, TraceBridgeError, _Key, InProcessSigner, TAG_CKPT
++
++
++@pytest.mark.parametrize("failure", ["connect", "refused", "eof", "malformed"])
++def test_failed_client_releases_socket(monkeypatch, failure):
++    conn = Mock()
++    monkeypatch.setattr(client.socket, "socket", Mock(return_value=conn))
++    if failure == "connect":
++        conn.connect.side_effect = ConnectionRefusedError()
++    reply = {"refused": {"err": "refused"}, "malformed": {}, "eof": None}
++    monkeypatch.setattr(client, "_recv", lambda sock: reply.get(failure))
++    with pytest.raises(ConnectionRefusedError if failure == "connect" else TraceBridgeError):
++        client.UdsSignerClient("unused")
++    conn.close.assert_called_once_with()
++
++
++@pytest.fixture
++def signer(monkeypatch):
++    key = _Key.generate()
++    proxy = Mock(key_id=key.kid, public_key_hex=key.pub.hex())
++    proxy.sign_event.side_effect = InProcessSigner(key).sign_event
++    proxy.sign_checkpoint.side_effect = lambda value: key.sign(TAG_CKPT, value)
++    monkeypatch.setattr(client, "UdsSignerClient", lambda path: proxy)
++    return proxy
++
++
++def bridge(tmp_path):
++    return TraceBridge(str(tmp_path / "pack"), "actor", [], str(tmp_path / "keys"),
++                       signer_socket="unused")
++
++
++def test_failed_bridge_creation_closes_signer(tmp_path, signer):
++    signer.public_key_hex = "bad hex"
++    with pytest.raises(ValueError):
++        bridge(tmp_path)
++    signer.close.assert_called_once_with()
++
++
++def test_explicit_finalize_closes_once(tmp_path, signer):
++    with bridge(tmp_path) as br:
++        br.finalize()
++        br.finalize()
++        assert br._trace_f.closed
++        signer.close.assert_called_once_with()
++    signer.close.assert_called_once_with()
++
++
++def test_checkpoint_error_closes_resources(tmp_path, signer):
++    signer.sign_checkpoint.side_effect = RuntimeError("checkpoint failed")
++    with pytest.raises(RuntimeError, match="checkpoint failed"):
++        with bridge(tmp_path) as br:
++            pass
++    assert br._trace_f.closed
++    signer.close.assert_called_once_with()
++
++
++def test_body_error_preserved_on_signer_failure(tmp_path, signer):
++    with pytest.raises(ValueError, match="body"):
++        with bridge(tmp_path) as br:
++            signer.sign_event.side_effect = RuntimeError("signer failed")
++            raise ValueError("body")
++    assert br._trace_f.closed
++    signer.close.assert_called_once_with()
++
++
++def test_direct_finalize_failure_closes_without_claiming_success(tmp_path, signer):
++    br = bridge(tmp_path)
++    signer.sign_checkpoint.side_effect = RuntimeError("checkpoint failed")
++    with pytest.raises(RuntimeError, match="checkpoint failed"):
++        br.finalize()
++    assert br._trace_f.closed
++    assert not br._finalized
++    with pytest.raises(TraceBridgeError, match="closed"):
++        br.finalize()
++    signer.close.assert_called_once_with()
++
++
++def test_run_start_failure_releases_resources(tmp_path, signer, monkeypatch):
++    opened = []
++
++    def fail_start(self, *args, **kwargs):
++        opened.append(self._trace_f)
++        raise RuntimeError("run_start failed")
++
++    monkeypatch.setattr(TraceBridge, "_emit", fail_start)
++    with pytest.raises(RuntimeError, match="run_start failed"):
++        bridge(tmp_path)
++    assert opened[0].closed
++    signer.close.assert_called_once_with()
+diff --git a/tests/test_signer_persistence.py b/tests/test_signer_persistence.py
+index 73b312672a082312125c0cad834d0a87bb218b22..ac902bf29b29e4d0f0013c3e1c105ea7f8589dd4 100644
+--- a/tests/test_signer_persistence.py
++++ b/tests/test_signer_persistence.py
+@@ -10,6 +10,7 @@ import json
+ import subprocess
+ import sys
+ import time
++from contextlib import closing
+ from pathlib import Path
+ 
+ import pytest
+@@ -139,16 +140,16 @@ def test_audit_log_records_rejects(tmp_path):
+ def test_single_session_second_hello_refused(tmp_path):
+     proc, sock = _spawn(tmp_path, tmp_path / "rt.pem", tmp_path / "s.state")
+     try:
+-        c = UdsSignerClient(sock)  # first HELLO in __init__
+-        # manually send a second HELLO on the same connection
+-        import struct as _st, json as _js
+-        b = _js.dumps({"_hello": True}).encode()
+-        c._conn.sendall(_st.pack(">I", len(b)) + b)
+-        # read the refusal
+-        hdr = c._conn.recv(4)
+-        (n,) = _st.unpack(">I", hdr)
+-        resp = _js.loads(c._conn.recv(n).decode())
+-        assert "err" in resp and "one session per connection" in resp["err"]
++        with closing(UdsSignerClient(sock)) as c:
++            # manually send a second HELLO on the same connection
++            import struct as _st, json as _js
++            b = _js.dumps({"_hello": True}).encode()
++            c._conn.sendall(_st.pack(">I", len(b)) + b)
++            # read the refusal
++            hdr = c._conn.recv(4)
++            (n,) = _st.unpack(">I", hdr)
++            resp = _js.loads(c._conn.recv(n).decode())
++            assert "err" in resp and "one session per connection" in resp["err"]
+     finally:
+         proc.terminate(); proc.wait()
+ 
+diff --git a/tests/test_trace_bridge.py b/tests/test_trace_bridge.py
+index f040b961cee76ad84cd2ee65a26ca367daa54316..d2d14de741ea36ecdb31115e9aa214e997aabff8 100644
+--- a/tests/test_trace_bridge.py
++++ b/tests/test_trace_bridge.py
+@@ -1,12 +1,12 @@
+ #!/usr/bin/env python3
+-import json, os, shutil, subprocess, sys
++import json, os, shutil, subprocess, sys, tempfile
+ 
+ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ sys.path.insert(0, REPO)
+-from trace_bridge import TraceBridge, jcs, jcs_hash
++from trace_bridge import TraceBridge, TraceBridgeError, jcs, jcs_hash
+ 
+ VER = os.path.join(REPO, "trace", "reference", "verifier.py")
+-ROOT = "/tmp/trace_bridge_test"
++
+ 
+ PRED_LIMIT = {"op": "or", "args": [
+     {"op": "<=", "left": {"var": "amount_eur_cents"}, "right": {"int": 50000}},
+@@ -57,17 +57,21 @@ def build_pack(pack, keys):
+ 
+ 
+ def main():
+-    shutil.rmtree(ROOT, ignore_errors=True)
+-    keys = os.path.join(ROOT, "keys")
++    with tempfile.TemporaryDirectory(prefix="trace_bridge_") as root:
++        run_cases(root)
++
++
++def run_cases(root):
++    keys = os.path.join(root, "keys")
+ 
+-    pack = os.path.join(ROOT, "p_valid")
++    pack = os.path.join(root, "p_valid")
+     v1, v2 = build_pack(pack, keys)
+     code, rep = run_verifier(pack)
+     print("T1 valid:", code, rep["verdict"], "verdicts:", v1, v2,
+           "recomputed:", rep.get("recomputed"))
+     assert code == 0 and rep["verdict"] == "VALID" and v1 == v2 == "pass"
+ 
+-    pack = os.path.join(ROOT, "p_fail_verdict")
++    pack = os.path.join(root, "p_fail_verdict")
+     with TraceBridge(pack, "a", OBLS, keys) as tb:
+         v = tb.policy_check("max_refund_without_human",
+                             {"amount_eur_cents": 99000, "human_approved": False})
+@@ -75,7 +79,7 @@ def main():
+     print("T2 honest-fail:", code, rep["verdict"], "verdict:", v)
+     assert code == 0 and v == "fail"
+ 
+-    pack = os.path.join(ROOT, "p_crash")
++    pack = os.path.join(root, "p_crash")
+     child = (
+         "import os, sys, time\n"
+         "sys.path.insert(0, %r)\n"
+@@ -84,19 +88,21 @@ def main():
+         "tb.tool_call('t', 'ad', input_bytes=b'{}')\n"
+         "print('READY', flush=True)\n"
+         "time.sleep(30)\n" % (REPO, pack, keys))
+-    p = subprocess.Popen([sys.executable, "-c", child],
+-                         stdout=subprocess.PIPE, text=True)
+-    line = p.stdout.readline()
+-    assert "READY" in line
+-    p.kill(); p.wait()
++    with subprocess.Popen([sys.executable, "-c", child],
++                          stdout=subprocess.PIPE, text=True) as p:
++        try:
++            assert "READY" in p.stdout.readline()
++        finally:
++            p.kill()
+     code, rep = run_verifier(pack)
+     print("T3 crash:", code, rep["verdict"], rep.get("flags"))
+     assert code == 10 and rep["verdict"] == "INTEGRITY-OK/INCOMPLETE"
+ 
+-    pack_t = os.path.join(ROOT, "p_tamper")
+-    shutil.copytree(os.path.join(ROOT, "p_valid"), pack_t)
++    pack_t = os.path.join(root, "p_tamper")
++    shutil.copytree(os.path.join(root, "p_valid"), pack_t)
+     tf = os.path.join(pack_t, "trace.ndjson")
+-    ev = [json.loads(l) for l in open(tf) if l.strip()]
++    with open(tf) as stream:
++        ev = [json.loads(line) for line in stream if line.strip()]
+     ev[1]["body"]["model"] = "gpt-99"
+     with open(tf, 'w') as f:
+         for e in ev:
+@@ -105,7 +111,7 @@ def main():
+     print("T4 tamper:", code, rep["verdict"])
+     assert code == 20 and "SIG_INVALID" in rep["verdict"]
+ 
+-    pack_e = os.path.join(ROOT, "p_erase")
++    pack_e = os.path.join(root, "p_erase")
+     build_pack(pack_e, keys)
+     cdir = os.path.join(pack_e, "payloads", "content")
+     victim = sorted(os.listdir(cdir))[0]
+@@ -114,12 +120,14 @@ def main():
+     print("T5 erase:", code, rep["verdict"], "erased:", len(rep.get("erased", [])))
+     assert code == 0 and rep["verdict"] == "VALID" and len(rep["erased"]) == 1
+ 
+-    try:
+-        tb = TraceBridge(os.path.join(ROOT, "p_float"), "a", [], keys)
+-        tb._emit("tool_call", {"temperature": 0.7})
+-        print("T6 float: NOT refused"); sys.exit(1)
+-    except Exception as e:
+-        print("T6 float refused at producer:", type(e).__name__)
++    with TraceBridge(os.path.join(root, "p_float"), "a", [], keys) as tb:
++        try:
++            tb._emit("tool_call", {"temperature": 0.7})
++        except TraceBridgeError as e:
++            assert "FLOAT_IN_SIGNED" in str(e)
++            print("T6 float refused at producer:", type(e).__name__)
++        else:
++            raise AssertionError("float accepted")
+ 
+     print("ALL BRIDGE TESTS PASS")
+ 
+diff --git a/tests/test_trace_bundle_dossier.py b/tests/test_trace_bundle_dossier.py
+index ff4cf2b98c5a275180cdd547fec60754b5c8e59a..e592a82e21880c3db7e5e80bd702f1758480a1d5 100644
+--- a/tests/test_trace_bundle_dossier.py
++++ b/tests/test_trace_bundle_dossier.py
+@@ -96,11 +96,12 @@ def _build_incomplete_pack(root: Path) -> Path:
+         "print('R', flush=True); time.sleep(30)\n"
+         % (str(_REPO), str(pack), str(root / "keys"))
+     )
+-    p = subprocess.Popen([sys.executable, "-c", child],
+-                         stdout=subprocess.PIPE, text=True)
+-    assert "R" in p.stdout.readline()
+-    p.kill()
+-    p.wait()
++    with subprocess.Popen([sys.executable, "-c", child],
++                          stdout=subprocess.PIPE, text=True) as p:
++        try:
++            assert "R" in p.stdout.readline()
++        finally:
++            p.kill()
+     return pack
+ 
+ 
+diff --git a/trace_bridge.py b/trace_bridge.py
+index 1558cf81bca705d70036bd1c908b9a1e82a4afa9..210760c1b1135557cdf4a8c22f20f458d5c65f3b 100644
+--- a/trace_bridge.py
++++ b/trace_bridge.py
+@@ -64,6 +64,7 @@ import os
+ import secrets
+ import time
+ import uuid
++from contextlib import ExitStack
+ from datetime import datetime, timedelta, timezone
+ 
+ from cryptography.hazmat.primitives import serialization
+@@ -371,47 +372,51 @@ class TraceBridge:
+                     "deployment-approved runtime identity is verified "
+                     "against the live signer, which must own a persistent key")
+         self.anch = _Key.load_or_create(os.path.join(keys_dir, "anchor_sim.pem"))
+-        if signer_socket is None:
+-            self.rt = _Key.generate()
+-            self._signer_client = None
+-        else:
+-            from uds_signer_client import UdsSignerClient
+-            self._signer_client = UdsSignerClient(signer_socket)
+-            self.rt = _RuntimeKeyProxy(
+-                self._signer_client.key_id,
+-                bytes.fromhex(self._signer_client.public_key_hex),
+-                self._signer_client)
+-
+-        self._salts = set()
+-        self._events = []
+-        self._ehashes = []
+-        self._prev = "0" * 64
+-        self._last_ckpt_seq = 0
+-        # __s257_f4_cadence_state_v1__ SPEC 9 cadence
+-        self._ckpt_every = checkpoint_every_events
+-        self._ckpt_deadline = time.monotonic() + _CKPT_MAX_ELAPSED_S
+-        self._in_checkpoint = False
+-        self._obligations_by_label = {}
+-        self._finalized = False
+-
+-        if policy_pack is not None:
+-            self._load_signed_policy_pack(policy_pack)
+-        else:
+-            self._build_and_sign_manifests(obligations, runtime_key_validity_s)
+-
+-        if self._signer_client is None:
+-            self.signer = InProcessSigner(self.rt)
+-        else:
+-            self.signer = self._signer_client
+-        self._trace_f = open(os.path.join(self.pack, "trace.ndjson"), 'a')
+-
+-        self._emit("run_start", {
+-            "obligation_manifest_hash": self._obl_hash.hex(),
+-            "keys_manifest_hash": self._keys_hash.hex(),
+-            "dossier_ref": dossier_ref,
+-            "producer": producer,
+-            "anchoring": self._anchoring,
+-            "tolerance_s": tolerance_s})
++        with ExitStack() as resources:
++            if signer_socket is None:
++                self.rt = _Key.generate()
++                self._signer_client = None
++            else:
++                from uds_signer_client import UdsSignerClient
++                self._signer_client = UdsSignerClient(signer_socket)
++                resources.callback(self._signer_client.close)
++                self.rt = _RuntimeKeyProxy(
++                    self._signer_client.key_id,
++                    bytes.fromhex(self._signer_client.public_key_hex),
++                    self._signer_client)
++
++            self._salts = set()
++            self._events = []
++            self._ehashes = []
++            self._prev = "0" * 64
++            self._last_ckpt_seq = 0
++            # __s257_f4_cadence_state_v1__ SPEC 9 cadence
++            self._ckpt_every = checkpoint_every_events
++            self._ckpt_deadline = time.monotonic() + _CKPT_MAX_ELAPSED_S
++            self._in_checkpoint = False
++            self._obligations_by_label = {}
++            self._finalized = False
++
++            if policy_pack is not None:
++                self._load_signed_policy_pack(policy_pack)
++            else:
++                self._build_and_sign_manifests(obligations, runtime_key_validity_s)
++
++            if self._signer_client is None:
++                self.signer = InProcessSigner(self.rt)
++            else:
++                self.signer = self._signer_client
++            self._trace_f = resources.enter_context(
++                open(os.path.join(self.pack, "trace.ndjson"), "a"))
++
++            self._emit("run_start", {
++                "obligation_manifest_hash": self._obl_hash.hex(),
++                "keys_manifest_hash": self._keys_hash.hex(),
++                "dossier_ref": dossier_ref,
++                "producer": producer,
++                "anchoring": self._anchoring,
++                "tolerance_s": tolerance_s})
++            self._resources = resources.pop_all()
+ 
+     def _build_and_sign_manifests(self, obligations,
+                                   runtime_key_validity_s):
+@@ -546,17 +551,20 @@ class TraceBridge:
+         return self
+ 
+     def __exit__(self, exc_type, exc, tb):
+-        if self._finalized:
++        if self._finalized or self._trace_f.closed:
+             return False
+-        if exc_type is not None:
+-            try:
+-                self.error(kind=exc_type.__name__, message=str(exc)[:500])
+-                self.finalize(outcome="error")
+-            except Exception:
+-                pass
++        try:
++            if exc_type is not None:
++                try:
++                    self.error(kind=exc_type.__name__, message=str(exc)[:500])
++                    self.finalize(outcome="error")
++                except Exception:
++                    pass
++                return False
++            self.finalize(outcome="completed")
+             return False
+-        self.finalize(outcome="completed")
+-        return False
++        finally:
++            self._resources.close()
+ 
+     def _emit(self, etype, body, payload_refs=None, obligation_ref=None):
+         if self._finalized:
+@@ -818,12 +826,16 @@ class TraceBridge:
+     def finalize(self, outcome="completed"):
+         if self._finalized:
+             return self.pack
+-        self._emit("run_end", {"outcome": outcome,
+-                               "events_total": len(self._events)})
+-        self.checkpoint()
+-        self._finalized = True
+-        self._trace_f.close()
+-        return self.pack
++        if self._trace_f.closed:
++            raise TraceBridgeError("bridge closed without successful finalization")
++        try:
++            self._emit("run_end", {"outcome": outcome,
++                                   "events_total": len(self._events)})
++            self.checkpoint()
++            self._finalized = True
++            return self.pack
++        finally:
++            self._resources.close()
+ 
+     def erase_content(self, payload_hash):
+         """GDPR erasure: content payloads only. Evidence is non-erasable
+diff --git a/uds_signer_client.py b/uds_signer_client.py
+index f5ad33958177e5e60cb35a7ed1923e7af9f06dc5..4929892996b7003968df01eb70ae8e085518c89f 100644
+--- a/uds_signer_client.py
++++ b/uds_signer_client.py
+@@ -62,6 +62,13 @@ class UdsSignerClient:
+     def __init__(self, socket_path: str, connect_timeout_s: float = 5.0):
+         self._sock_path = socket_path
+         self._conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
++        try:
++            self._handshake(socket_path, connect_timeout_s)
++        except BaseException:
++            self.close()
++            raise
++
++    def _handshake(self, socket_path, connect_timeout_s):
+         self._conn.settimeout(connect_timeout_s)
+         self._conn.connect(socket_path)
+         self._conn.settimeout(None)
