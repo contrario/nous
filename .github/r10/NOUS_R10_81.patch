@@ -1,0 +1,1225 @@
+diff --git a/README.md b/README.md
+index 8295bfb17ee5279cc1a8bc0e534b13eafc60df75..63affa0933736f30cd5143bd78c06b65fd3064c3 100644
+--- a/README.md
++++ b/README.md
+@@ -33,11 +33,11 @@ NOUS transpiles to Python 3.11+ asyncio. The toolchain is a single PyPI package
+ 
+ ## The honest boundary
+ 
+-Evidence collection and conformance verification are **observational**: they record and attest, they do not enforce. Runtime intervention is performed by a distinct runtime policy engine, which gates when a policy declares a blocking action (ADR-0010). The word **proves** is reserved strictly for the Z3/Farkas legs -- the cost-cap bound, policy-coverage, and sequence-ordering. Everything else -- Ed25519/ML-DSA signatures, Rekor v2 inclusion, RFC 3161 timestamps, continuity/envelope/witness cosignatures, closure attestations, and every interop adapter -- **evidences**, it does not prove. Name-to-key binding is operator-asserted; NOUS runs no CA and certifies no identity. Independent witnessing is **staging**, genesis-only. The interop adapters (Santander mech-gov, Guardrails AI, LLM Guard) are consume-only over **synthetic/benchmark** inputs, not production usage. Each artifact's exact claim class and boundary is stated in the Documentation section. <!-- __s224_readme_honest_boundary_v1__ -->
++Evidence collection and conformance verification are **observational**: they record and attest, they do not enforce. Runtime intervention is performed by a distinct runtime policy engine, which gates a sense call when a policy declares a blocking action and the run is recorded (ADR-0010). The word **proves** is reserved strictly for the Z3/Farkas legs -- the cost-cap bound, policy-coverage, and sequence-ordering. Everything else -- Ed25519/ML-DSA signatures, Rekor v2 inclusion, RFC 3161 timestamps, continuity/envelope/witness cosignatures, closure attestations, and every interop adapter -- **evidences**, it does not prove. Name-to-key binding is operator-asserted; NOUS runs no CA and certifies no identity. Independent witnessing is **staging**, genesis-only. The interop adapters (Santander mech-gov, Guardrails AI, LLM Guard) are consume-only over **synthetic/benchmark** inputs, not production usage. Each artifact's exact claim class and boundary is stated in the Documentation section. <!-- __s224_readme_honest_boundary_v1__ -->
+ 
+ ## Why this matters
+ 
+-Runtime budget caps abort only after the spend has already happened. NOUS instead **proves before execution** that the declared cost envelope (declared tokens at pinned prices, over `max_ticks`) cannot exceed the declared cap -- a Z3/Farkas result, not a runtime check. The proof is over the declarations; it does not meter or cap what a run actually spends. The cost model is auditable (signed pricing TOML with SHA-256), and the artefact (signed manifest) is verifiable by anyone holding your public key -- making it directly useful for EU AI Act Annex IV / Article 11(1) technical documentation. <!-- __s224_whymatters_v2__ --> <!-- __s362_c2_v1__ -->
++A runtime budget cap acts while the agent runs: one that counts spend stops after it, one that reserves a call's worst case stops before it. NOUS works earlier and claims something else: it **proves before execution** <!-- __s522_readme_budget_caps_v1__ --> that the declared cost envelope (declared tokens at pinned prices, over `max_ticks`) cannot exceed the declared cap -- a Z3/Farkas result, not a runtime check. The proof is over the declarations; it does not meter or cap what a run actually spends. The cost model is auditable (signed pricing TOML with SHA-256), and the artefact (signed manifest) is verifiable by anyone holding your public key -- making it directly useful for EU AI Act Annex IV / Article 11(1) technical documentation. <!-- __s224_whymatters_v2__ --> <!-- __s362_c2_v1__ -->
+ 
+ With v5.3.0 Rekor anchoring and v5.4.0 public verification surface, the trust model is closed end-to-end: third-party auditors no longer need the NOUS CLI to validate a dossier. A regulator, journalist, or compliance officer can drag a manifest into `nous-lang.org/verify` and see three independent PASS/FAIL pills in their browser, or run `verify_offline.py` on an air-gapped machine. The cryptographic chain extends from your build pipeline to a public transparency log to anyone holding a copy of the dossier.
+ 
+diff --git a/cli_verify_coverage.py b/cli_verify_coverage.py
+index a2f32fe19d66086260665687682ee5fbfcc45172..947a34fe8251b5f427776506b5575dbd174ca2b2 100644
+--- a/cli_verify_coverage.py
++++ b/cli_verify_coverage.py
+@@ -43,6 +43,7 @@ from parser import parse_nous
+ from smt_emit import SMTSpec, with_coverage
+ from smt_verify import verify_coverage
+ from policy_coverage import CoverageEmitError, build_threshold_claim
++from intervention import BLOCKING_ACTIONS, policy_enforcement
+ 
+ 
+ _THRESHOLD_SHELL = (
+@@ -119,6 +120,24 @@ def _format(result: Any, threshold: str) -> str:
+     return "\n".join(lines)
+ 
+ 
++def _enforcement_lines(policies: list[Any], world: Any) -> list[str]:
++    """One line per blocking policy: whether a gate asks it before the
++    action. The verdict is about the declared signals; this is about where
++    they run. Exit codes do not read it.  # __s522_coverage_label_v1__"""
++    lines: list[str] = []
++    for p in policies:
++        if p.action not in BLOCKING_ACTIONS:
++            continue
++        why = policy_enforcement(p, world)
++        if why:
++            lines.append(f"policy {p.name}: DECLARED ONLY -- "
++                         + "; ".join(m for _, m in why))
++        else:
++            lines.append(f"policy {p.name}: ENFORCEABLE -- asked at "
++                         "sense.invoke, before the sense runs")
++    return lines
++
++
+ def cmd_verify_coverage(args: argparse.Namespace) -> int:
+     src_path = Path(args.file)
+     if not src_path.is_file():
+@@ -157,6 +176,8 @@ def cmd_verify_coverage(args: argparse.Namespace) -> int:
+     timeout_ms: int = int(getattr(args, "timeout_ms", 30_000))
+     result = verify_coverage(spec, timeout_ms=timeout_ms)
+     print(_format(result, args.threshold))
++    for line in _enforcement_lines(policies, program.world):
++        print(line)
+ 
+     if result.verdict in ("proven", "vacuous"):
+         return 0
+diff --git a/docs/COVERAGE_PROOF.md b/docs/COVERAGE_PROOF.md
+index 3a5d5e5d6b598a66474a6e684fb158607d72f6e3..13556a150f74cc924cbc59040918ed4211a2c13a 100644
+--- a/docs/COVERAGE_PROOF.md
++++ b/docs/COVERAGE_PROOF.md
+@@ -348,3 +348,13 @@ than sign an unbounded case-split. `var * var` stays REFUSED: bilinear
+ constraints are outside QF_LRA and no cheap stdlib certificate exists.
+ Chain (envelope-binding) + bundle composition is REFUSED at dossier
+ build until the chain verifier learns bundle certificates.
++
++## Where the policies run  <!-- __s522_coverage_doc_label_v1__ -->
++
++The proof is about the declared signals. It does not say that a gate runs
++them. Under the verdict, `nous verify-coverage` prints one line per blocking
++policy: ENFORCEABLE when a generated program asks the policy before the
++action, DECLARED ONLY with the reason when it does not. The label is a static
++read of the declaration, not a proof, and the exit code does not depend on
++it. In `aml_transaction_governance.nous` and `loan_approval.nous` every
++blocking policy is DECLARED ONLY.
+diff --git a/docs/adr/ADR-0010-evidence-monitor-runtime-gate.md b/docs/adr/ADR-0010-evidence-monitor-runtime-gate.md
+index ff91d364f5a1d3171e85d5a93206d9d49becb4b4..fa3a7ac7021ed23a9fa0bf2035c766c99d4480fc 100644
+--- a/docs/adr/ADR-0010-evidence-monitor-runtime-gate.md
++++ b/docs/adr/ADR-0010-evidence-monitor-runtime-gate.md
+@@ -197,7 +197,22 @@ ADR-0005 is superseded, not corrected in place. Its record stands.
+ - S265: the embedded verifier strings in dossier.py and tb_check.py were read
+   in full and found to be scoped per function and accurate, so they are not in
+   the correction set.
++- S522: correction, measured at commit 67dc4424. The Context above calls the
++  chat API a production surface of the gate and says that a declared blocking
++  action stops the action before its side effect. Read and run at S522:
++  nous_api_server.py builds its ReplayContext with no policy engine; no
++  program generated from the tree's .nous files sends a model call through
++  record_or_replay_llm; and the generated code assigns a memory field before
++  record_memory_write asks the policy. Of the three gates, sense.invoke alone
++  stops the action, and only while the run is recorded.
++- S522: a blocking policy whose signal raised used to be skipped, so the
++  action proceeded. It now counts as triggered, because there is no default
++  deny behind it. The validator warns (PL008, PL009, PL010) when a declared
++  blocking policy is one that no gate stops an action for, and nous
++  verify-coverage prints ENFORCEABLE or DECLARED ONLY per policy.
+ 
+ ## Still true?
+ 
+ YES (S265, first entry).
++
++IN PART (S522): for sense.invoke, in a recorded run. See the ledger above.
+diff --git a/intervention.py b/intervention.py
+index 85a7dc0f1ab4823eba8fc6f0f183547beb1cd15a..dd919f0d1933e92ae043c7d005cf07ee3af9b72a 100644
+--- a/intervention.py
++++ b/intervention.py
+@@ -28,6 +28,16 @@ from dataclasses import dataclass
+ from typing import Any, Optional
+ 
+ from risk_engine import RiskEngine, RiskAssessment
++from risk_engine import _SANDBOX_BUILTINS
++
++# Names a signal can read at any gate, beside the gate's own: the engine's
++# namespace (RiskEngine.assess) and the sandbox's functions.
++_SIGNAL_BUILTINS: frozenset[str] = frozenset(_SANDBOX_BUILTINS)
++SIGNAL_BASE_NAMES: frozenset[str] = _SIGNAL_BUILTINS | frozenset({
++    "seq_id", "soul", "cycle", "kind", "data",
++    "value", "count", "mean", "std", "recent",
++})
++
+ 
+ logger = logging.getLogger(__name__)
+ 
+@@ -40,6 +50,85 @@ _VALID_ACTIONS: frozenset[str] = frozenset({
+ })
+ 
+ 
++BLOCKING_ACTIONS: frozenset[str] = frozenset({"block", "abort_cycle"})
++
++# The three gates of replay_runtime.py and the names each hands a signal.
++# The validator and nous verify-coverage read this table; a test holds it
++# to what the runtime hands over.  # __s522_probe_table_v1__
++GATE_PROBES: dict[str, frozenset[str]] = {
++    "sense.invoke": frozenset({"sense", "args", "key"}),
++    "llm.request": frozenset({
++        "provider", "model", "prompt_hash", "messages_preview",
++        "temperature", "seed", "key",
++    }),
++    "memory.write": frozenset({"field", "old", "new"}),
++}
++
++# Why a blocking policy on a gate does not stop the action of a program that
++# `nous run` generates. A gate leaves this table when that stops being true.
++_GATES_THAT_DO_NOT_STOP: dict[str, str] = {
++    "llm.request": "no generated program sends a model call through this gate",
++    "memory.write": "the field is already written when this gate asks",
++}
++
++
++def _signal_names(expr: Any) -> set[str]:
++    """Free names of a parsed policy signal."""
++    if isinstance(expr, str):
++        root = expr.split(".", 1)[0]
++        return {root} if root.isidentifier() else set()
++    if isinstance(expr, (list, tuple)):
++        return set().union(*(_signal_names(x) for x in expr))
++    if isinstance(expr, dict):
++        # names the generated predicate reads without the source naming them
++        if expr.get("kind") == "world_ref":
++            return {"world_config"}
++        if expr.get("kind") == "message_construct":
++            return {str(expr.get("type", ""))}
++        skip = {"kind", "op", "attr", "method", "path", "type"}
++        parts = (expr.values() if "kind" not in expr else
++                 (v for k, v in expr.items() if k not in skip))
++        return set().union(*(_signal_names(v) for v in parts))
++    return set()
++
++
++def policy_enforcement(policy: Any, world: Any) -> list[tuple[str, str]]:
++    """Why a declared blocking policy does not stop what it names.
++
++    Returns (code, message) pairs; an empty list means that the gate asks the
++    policy before the action, in a program `nous run` generates. Static: it
++    reads the declaration and runs nothing.  # __s522_policy_enforcement_v1__
++    """
++    if getattr(policy, "action", None) not in BLOCKING_ACTIONS:
++        return []
++    kind = getattr(policy, "kind", None)
++    if kind and kind not in GATE_PROBES:
++        return [("PL008", f"no gate has the kind '{kind}'")]
++    if kind in _GATES_THAT_DO_NOT_STOP:
++        return [("PL008", f"kind '{kind}': {_GATES_THAT_DO_NOT_STOP[kind]}")]
++    out: list[tuple[str, str]] = []
++    probes = ([GATE_PROBES[kind]] if kind else list(GATE_PROBES.values()))
++    known = frozenset.intersection(*probes) | SIGNAL_BASE_NAMES
++    unknown = sorted(_signal_names(getattr(policy, "signal", None)) - known)
++    if unknown:
++        where = f"at {kind}" if kind else "at every gate, and it has no kind"
++        out.append((
++            "PL009",
++            f"the signal reads {', '.join(unknown)}, not there {where}; "
++            f"reading it is an error, and an error stops the action. There: "
++            f"{', '.join(sorted(known - _SIGNAL_BUILTINS))}",
++        ))
++    replay = getattr(world, "replay", None)
++    if not (getattr(replay, "enabled", False)
++            and getattr(replay, "mode", "off") == "record"):
++        out.append((
++            "PL010",
++            "the world does not record (replay enabled, mode record), and "
++            "policies are asked only while it does",
++        ))
++    return out
++
++
+ @dataclass(frozen=True)
+ class InterventionOutcome:
+     """Result of running an event through InterventionEngine.check()."""
+@@ -52,10 +141,12 @@ class InterventionOutcome:
+     event_seq_id: int
+     inject_role: str = ""
+     inject_content: str = ""
++    # "policy: error" of each policy whose signal raised, and of the engine.
++    errors: tuple[str, ...] = ()  # __s522_fail_closed_v1__
+ 
+     def to_audit_data(self) -> dict[str, Any]:
+         """Serialise for governance.intervention event payload."""
+-        return {
++        data: dict[str, Any] = {
+             "action": self.action,
+             "policies": list(self.policy_names),
+             "score": self.score,
+@@ -65,6 +156,9 @@ class InterventionOutcome:
+             "inject_content": self.inject_content,
+             "triggering_event_seq_id": self.event_seq_id,
+         }
++        if self.errors:
++            data["errors"] = list(self.errors)
++        return data
+ 
+ 
+ class InterventionError(Exception):
+@@ -130,6 +224,30 @@ class InterventionEngine:
+             return "log_only"
+         return a
+ 
++    def blocking_policies_at(self, kind: str) -> tuple[str, ...]:
++        """Names of the block and abort_cycle policies asked at a gate."""
++        return tuple(
++            r.name for r in self._rules
++            if (not r.kind_filter or kind in r.kind_filter)
++            and self.action_for(r.name) in BLOCKING_ACTIONS
++        )
++
++    def failure_outcome(self, kind: str, error: BaseException
++                        ) -> InterventionOutcome:
++        """The outcome when check() itself fails: the most severe blocking
++        action declared for the gate, else log_only."""
++        names = self.blocking_policies_at(kind)
++        return InterventionOutcome(
++            triggered=bool(names),
++            action=self._resolve_action([self.action_for(n) for n in names]),
++            policy_names=names,
++            score=0.0,
++            reasons=(),
++            event_kind=kind,
++            event_seq_id=0,
++            errors=(f"engine: {type(error).__name__}: {error}",),
++        )
++
+     @staticmethod
+     def _resolve_action(triggered_actions: list[str]) -> str:
+         """
+@@ -158,6 +276,10 @@ class InterventionEngine:
+         """
+         Evaluate event against all policies. Returns outcome.
+         Raises InterventionBlocked / InterventionAborted on severe actions.
++
++        A block or abort_cycle policy whose signal raises counts as triggered:
++        there is no default deny here, so to skip it would be to allow. A
++        policy with another action does not trigger; its error is in errors.
+         """
+         if self._engine is None:
+             return InterventionOutcome(
+@@ -174,6 +296,13 @@ class InterventionEngine:
+         assessment: RiskAssessment = self._engine.assess(event)
+ 
+         triggered_names: list[str] = list(assessment.triggered_rules)
++        errors: tuple[str, ...] = tuple(
++            f"{name}: {err}" for name, err in assessment.errored_rules
++        )
++        triggered_names.extend(
++            name for name, _ in assessment.errored_rules
++            if self.action_for(name) in BLOCKING_ACTIONS
++        )
+ 
+         if not triggered_names:
+             return InterventionOutcome(
+@@ -184,6 +313,7 @@ class InterventionEngine:
+                 reasons=(),
+                 event_kind=getattr(event, "kind", ""),
+                 event_seq_id=int(getattr(event, "seq_id", 0)),
++                errors=errors,
+             )
+ 
+         per_policy_actions: list[str] = [
+@@ -205,6 +335,7 @@ class InterventionEngine:
+             reasons=reasons_tuple,
+             event_kind=getattr(event, "kind", ""),
+             event_seq_id=int(getattr(event, "seq_id", 0)),
++            errors=errors,
+         )
+ 
+         if resolved == "inject_message":
+@@ -219,6 +350,7 @@ class InterventionEngine:
+                 event_seq_id=int(getattr(event, "seq_id", 0)),
+                 inject_role=inject_data.get("role", "system"),
+                 inject_content=inject_data.get("content", ""),
++                errors=errors,
+             )
+ 
+         if resolved == "block":
+diff --git a/replay_runtime.py b/replay_runtime.py
+index 8e7767efee0df98f48bc253f1e9ea42e98700345..f21c70de1761d0ddbc78d4a503ae7b6672c6276f 100644
+--- a/replay_runtime.py
++++ b/replay_runtime.py
+@@ -126,8 +126,12 @@ class ReplayContext:
+         corresponding InterventionError after the audit emission so the
+         caller never proceeds to the real side-effect.
+ 
+-        Replay / off mode: no-op (determinism preserved; governance events
+-        are reproduced from the recorded log).
++        If the engine itself fails, the action is stopped when a block or
++        abort_cycle policy is declared for this gate, and proceeds with an
++        audit event when none is.  # __s522_gate_fail_closed_v1__
++
++        Replay / off mode: no-op. Replay steps over the audit events of
++        policies that let the action proceed.
+         """
+         engine = self._intervention_engine
+         if engine is None or not getattr(engine, "enabled", False):
+@@ -135,12 +139,11 @@ class ReplayContext:
+         if self._mode != "record":
+             return
+ 
+-        try:
+-            from intervention import (
+-                InterventionError,
+-            )
+-        except Exception:
+-            return
++        from intervention import (
++            InterventionAborted,
++            InterventionBlocked,
++            InterventionError,
++        )
+ 
+         class _ProbeEvent:
+             __slots__ = (
+@@ -166,14 +169,19 @@ class ReplayContext:
+         except InterventionError as exc:
+             self._emit_intervention_audit(soul, cycle, exc.outcome)
+             raise
+-        except Exception:
+-            return
++        except Exception as exc:
++            failed = engine.failure_outcome(kind, exc)
++            self._emit_intervention_audit(soul, cycle, failed)
++            if failed.action == "abort_cycle":
++                raise InterventionAborted(failed) from exc
++            if failed.action == "block":
++                raise InterventionBlocked(failed) from exc
++            return None
+ 
+         # __inject_message_replay_v1__
+-        if outcome.triggered:
++        if outcome.triggered or outcome.errors:
+             self._emit_intervention_audit(soul, cycle, outcome)
+-            return outcome
+-        return None
++        return outcome if outcome.triggered else None
+ 
+     def _emit_intervention_audit(
+         self,
+@@ -536,11 +544,22 @@ class ReplayContext:
+     # ─────────────────────────────────────────────────────────
+     # Internal: replay event matching
+     # ─────────────────────────────────────────────────────────
++    def _next_recorded(self) -> Optional[Event]:
++        """The next event that is not the audit of a policy that let its
++        action proceed. A recorded block or abort_cycle is not stepped over:
++        the caller sees it and diverges.  # __s522_replay_skips_audit_v1__"""
++        assert self._store is not None
++        while True:
++            ev = self._store.next_event()
++            if (ev is None or ev.kind != "governance.intervention"
++                    or ev.data.get("action") in ("block", "abort_cycle")):
++                return ev
++
+     def _expect_event(
+         self, soul: str, cycle: int, kind: str, key: Optional[str],
+     ) -> Event:
+         assert self._store is not None
+-        ev = self._store.next_event()
++        ev = self._next_recorded()
+         if ev is None:
+             raise ReplayDivergence(soul, cycle, kind, key or "", None)
+         if ev.soul != soul or ev.cycle != cycle or ev.kind != kind:
+@@ -555,7 +574,7 @@ class ReplayContext:
+         self, soul: str, cycle: int, kinds: tuple[str, ...], key: Optional[str],
+     ) -> Event:
+         assert self._store is not None
+-        ev = self._store.next_event()
++        ev = self._next_recorded()
+         if ev is None:
+             raise ReplayDivergence(soul, cycle, kinds[0], key or "", None)
+         if ev.soul != soul or ev.cycle != cycle or ev.kind not in kinds:
+diff --git a/risk_engine.py b/risk_engine.py
+index 00154b400f0c2ab11b5c16332194672e1919e5dd..99de5e104ad34a0a747cc6b5c6802466aee3b896 100644
+--- a/risk_engine.py
++++ b/risk_engine.py
+@@ -84,6 +84,9 @@ class RiskAssessment:
+     score: float
+     triggered_rules: tuple[str, ...]
+     reasoning: str
++    # (rule, error) of every rule whose extract or predicate raised. Not in
++    # to_dict: the offline report keeps its shape.  # __s522_errored_rules_v1__
++    errored_rules: tuple[tuple[str, str], ...] = ()
+ 
+     def to_dict(self) -> dict[str, Any]:
+         return {
+@@ -209,6 +212,7 @@ class RiskEngine:
+         """Evaluate all rules against a single event. Updates rolling state."""
+         triggered: list[str] = []
+         reasons: list[str] = []
++        errored: list[tuple[str, str]] = []
+         total_weight = 0.0
+         hit_weight = 0.0
+ 
+@@ -232,6 +236,7 @@ class RiskEngine:
+                         extracted_value = float(v)
+                 except Exception as e:
+                     reasons.append(f"{rule.name}: extract_error={e}")
++                    errored.append((rule.name, f"extract_error={e}"))
+                     continue
+ 
+             stats = self._rolling_stats(event.soul, rule)
+@@ -264,6 +269,7 @@ class RiskEngine:
+                 result = _safe_eval(rule.predicate, namespace)
+             except Exception as e:
+                 reasons.append(f"{rule.name}: predicate_error={e}")
++                errored.append((rule.name, f"predicate_error={e}"))
+                 if extracted_value is not None:
+                     self._update_rolling(event.soul, rule, extracted_value)
+                 continue
+@@ -293,6 +299,7 @@ class RiskEngine:
+             score=score,
+             triggered_rules=tuple(triggered),
+             reasoning="; ".join(reasons) if reasons else "no_triggers",
++            errored_rules=tuple(errored),
+         )
+ 
+     def assess_events(self, events: Iterable[Event]) -> Iterator[RiskAssessment]:
+diff --git a/templates/governance_demo.nous b/templates/governance_demo.nous
+index ac0a36398a75a0ae8a16fbc6e53950c8c01162da..bb6317cbb9ccec0fd74957e51486b8c839581e72 100644
+--- a/templates/governance_demo.nous
++++ b/templates/governance_demo.nous
+@@ -1,3 +1,6 @@
++# For `nous governance simulate`, where the event and its data are given by
++# hand. In a run no gate hands a signal cost, size or latency, and the
++# validator warns on HighCost (PL008).  __s522_demo_note_v1__
+ world GovernanceDemo {
+     heartbeat = 10s
+     telemetry {
+diff --git a/tests/test_s522_policy_fail_closed.py b/tests/test_s522_policy_fail_closed.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..cfd345d16de0161f2000b9730b7f6bd22a5eabf1
+--- /dev/null
++++ b/tests/test_s522_policy_fail_closed.py
+@@ -0,0 +1,474 @@
++"""A blocking policy whose signal errors stops the action, and a policy that
++no gate evaluates says so (S522).
++
++U1: risk_engine, intervention, replay_runtime. U2: validator PL008 to PL010.
++U4: the label nous verify-coverage prints beside its verdict.
++
++# __s522_policy_fail_closed_tests_v1__
++"""
++from __future__ import annotations
++
++import asyncio
++import json
++import types
++from pathlib import Path
++from typing import Any
++
++import pytest
++
++import replay_runtime
++from cli_verify_coverage import cmd_verify_coverage
++from codegen import generate_python
++from intervention import (
++    InterventionAborted,
++    InterventionBlocked,
++    InterventionEngine,
++)
++from parser import parse_nous
++from replay_store import Event
++from risk_engine import RiskEngine, RiskRule
++from validator import validate_program
++
++REPO = Path(__file__).resolve().parent.parent
++BAD = "no_such_name > 1"
++
++
++def _rule(name: str, predicate: str, kind: str = "sense.invoke",
++          extract: str = "") -> RiskRule:
++    kinds = (kind,) if kind else ()
++    return RiskRule(name=name, description="", kind_filter=kinds,
++                    predicate=predicate, weight=1.0, extract=extract)
++
++
++def _run_sense(tmp_path: Path, engine: Any, times: int = 1
++               ) -> tuple[list[str], list[dict[str, Any]], Any]:
++    log = tmp_path / "log.jsonl"
++    ctx = replay_runtime.build_context("record", str(log))
++    ctx.set_intervention_engine(engine)
++    ran: list[str] = []
++
++    async def execute() -> str:
++        ran.append("x")
++        return "ok"
++
++    async def go() -> None:
++        for i in range(times):
++            await ctx.record_or_replay_sense("S", i, "tool", {"a": 1}, execute)
++
++    raised: Any = None
++    try:
++        asyncio.run(go())
++    except (InterventionBlocked, InterventionAborted) as exc:
++        raised = exc
++    ctx.store.close()
++    events = [json.loads(x) for x in log.read_text().splitlines()]
++    return ran, events, raised
++
++
++def _audit(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
++    return [e["data"] for e in events if e["kind"] == "governance.intervention"]
++
++
++# U1 ------------------------------------------------------------------------
++
++@pytest.mark.parametrize("action,exc", [("block", InterventionBlocked),
++                                        ("abort_cycle", InterventionAborted)])
++def test_errored_blocking_signal_stops_the_sense(tmp_path, action, exc) -> None:
++    eng = InterventionEngine([_rule("P", BAD)], {"P": action})
++    ran, events, raised = _run_sense(tmp_path, eng)
++    assert isinstance(raised, exc)
++    assert ran == []
++    assert [e["kind"] for e in events] == ["governance.intervention"]
++    data = _audit(events)[0]
++    assert data["action"] == action and data["policies"] == ["P"]
++    assert len(data["errors"]) == 1
++    assert data["errors"][0].startswith("P: predicate_error=")
++    assert "no_such_name" in data["errors"][0]
++
++
++def test_type_error_in_a_blocking_signal_stops_the_sense(tmp_path) -> None:
++    eng = InterventionEngine([_rule("P", "sense > 5")], {"P": "block"})
++    ran, _, raised = _run_sense(tmp_path, eng)
++    assert isinstance(raised, InterventionBlocked) and ran == []
++
++
++def test_errored_extract_of_a_blocking_rule_stops_the_sense(tmp_path) -> None:
++    eng = InterventionEngine(
++        [_rule("P", "value > 1", extract="data['absent']")], {"P": "block"})
++    ran, events, raised = _run_sense(tmp_path, eng)
++    assert isinstance(raised, InterventionBlocked) and ran == []
++    assert "extract_error" in _audit(events)[0]["errors"][0]
++
++
++@pytest.mark.parametrize("action", ["log_only", "intervene", "inject_message"])
++def test_errored_signal_of_another_action_proceeds_and_is_recorded(
++        tmp_path, action) -> None:
++    eng = InterventionEngine([_rule("P", BAD)], {"P": action},
++                             {"P": {"role": "system", "content": "c"}})
++    ran, events, raised = _run_sense(tmp_path, eng)
++    assert raised is None and ran == ["x"]
++    data = _audit(events)
++    assert len(data) == 1
++    assert data[0]["policies"] == [] and data[0]["action"] == "log_only"
++    assert data[0]["errors"][0].startswith("P: predicate_error=")
++
++
++def test_errored_inject_policy_injects_nothing(tmp_path) -> None:
++    eng = InterventionEngine([_rule("P", BAD, kind="llm.request")],
++                             {"P": "inject_message"},
++                             {"P": {"role": "system", "content": "c"}})
++    ctx = replay_runtime.build_context("record", str(tmp_path / "l.jsonl"))
++    ctx.set_intervention_engine(eng)
++    messages = [{"role": "user", "content": "q"}]
++
++    async def execute() -> dict[str, Any]:
++        return {"text": "t"}
++
++    asyncio.run(ctx.record_or_replay_llm("S", 1, "p", "m", messages, 0.0,
++                                         execute))
++    ctx.store.close()
++    assert messages == [{"role": "user", "content": "q"}]
++
++
++def test_a_block_beside_an_errored_abort_resolves_to_the_abort(tmp_path) -> None:
++    eng = InterventionEngine([_rule("B", "sense == 'tool'"), _rule("A", BAD)],
++                             {"B": "block", "A": "abort_cycle"})
++    _, events, raised = _run_sense(tmp_path, eng)
++    assert isinstance(raised, InterventionAborted)
++    assert _audit(events)[0]["policies"] == ["B", "A"]
++
++
++def test_a_right_signal_writes_no_errors_key(tmp_path) -> None:
++    eng = InterventionEngine([_rule("P", "sense == 'tool'")], {"P": "log_only"})
++    ran, events, raised = _run_sense(tmp_path, eng)
++    assert raised is None and ran == ["x"]
++    assert "errors" not in _audit(events)[0]
++
++
++def test_a_right_signal_that_is_false_lets_the_sense_run(tmp_path) -> None:
++    eng = InterventionEngine([_rule("P", "sense == 'other'")], {"P": "block"})
++    ran, events, raised = _run_sense(tmp_path, eng)
++    assert raised is None and ran == ["x"] and _audit(events) == []
++
++
++class _Broken(InterventionEngine):
++    def check(self, event: Any) -> Any:
++        raise RuntimeError("engine down")
++
++
++def test_engine_failure_stops_the_action_of_a_blocking_policy(tmp_path) -> None:
++    eng = _Broken([_rule("P", "sense == 'other'")], {"P": "block"})
++    ran, events, raised = _run_sense(tmp_path, eng)
++    assert isinstance(raised, InterventionBlocked) and ran == []
++    data = _audit(events)[0]
++    assert data["action"] == "block" and data["policies"] == ["P"]
++    assert "engine down" in data["errors"][0]
++
++
++@pytest.mark.parametrize("kind,action", [("sense.invoke", "log_only"),
++                                         ("memory.write", "block")])
++def test_engine_failure_without_a_blocking_policy_here_proceeds(
++        tmp_path, kind, action) -> None:
++    eng = _Broken([_rule("P", "True", kind=kind)], {"P": action})
++    ran, events, raised = _run_sense(tmp_path, eng)
++    assert raised is None and ran == ["x"]
++    assert "engine down" in _audit(events)[0]["errors"][0]
++
++
++def test_a_blocking_policy_with_no_kind_is_a_blocking_policy_here(
++        tmp_path) -> None:
++    eng = _Broken([_rule("P", "True", kind="")], {"P": "block"})
++    ran, _, raised = _run_sense(tmp_path, eng)
++    assert isinstance(raised, InterventionBlocked) and ran == []
++
++
++def test_engine_failure_beside_an_abort_policy_aborts(tmp_path) -> None:
++    eng = _Broken([_rule("B", "False"), _rule("A", "False")],
++                  {"B": "block", "A": "abort_cycle"})
++    ran, events, raised = _run_sense(tmp_path, eng)
++    assert isinstance(raised, InterventionAborted) and ran == []
++    assert _audit(events)[0]["policies"] == ["B", "A"]
++
++
++def test_an_error_beside_an_injection_is_recorded(tmp_path) -> None:
++    eng = InterventionEngine(
++        [_rule("I", "sense == 'tool'"), _rule("L", BAD)],
++        {"I": "inject_message", "L": "log_only"},
++        {"I": {"role": "system", "content": "c"}})
++    _, events, _ = _run_sense(tmp_path, eng)
++    data = _audit(events)[0]
++    assert data["policies"] == ["I"] and data["inject_content"] == "c"
++    assert data["errors"][0].startswith("L: predicate_error=")
++
++
++def test_an_error_that_lets_the_action_proceed_is_no_trigger(tmp_path) -> None:
++    ctx = replay_runtime.build_context("record", str(tmp_path / "l.jsonl"))
++    try:
++        ctx.set_intervention_engine(
++            InterventionEngine([_rule("P", BAD)], {"P": "log_only"}))
++        assert ctx._intervention_check("S", 1, "sense.invoke", {}) is None
++    finally:
++        ctx.store.close()
++
++
++def test_a_recorded_error_event_does_not_break_the_replay(tmp_path) -> None:
++    eng = InterventionEngine([_rule("P", BAD)], {"P": "log_only"})
++    _run_sense(tmp_path, eng, times=2)
++    ctx = replay_runtime.build_context("replay", str(tmp_path / "log.jsonl"))
++
++    async def never() -> str:
++        raise AssertionError("replay must not execute")
++
++    async def go() -> list[Any]:
++        return [await ctx.record_or_replay_sense("S", i, "tool", {"a": 1},
++                                                 never) for i in range(2)]
++
++    assert asyncio.run(go()) == ["ok", "ok"]
++
++
++def test_the_audit_of_a_right_log_only_policy_replays_too(tmp_path) -> None:
++    eng = InterventionEngine([_rule("P", "sense == 'tool'")], {"P": "log_only"})
++    _run_sense(tmp_path, eng)
++    ctx = replay_runtime.build_context("replay", str(tmp_path / "log.jsonl"))
++
++    async def never() -> str:
++        raise AssertionError("replay must not execute")
++
++    assert asyncio.run(ctx.record_or_replay_sense("S", 0, "tool", {"a": 1},
++                                                  never)) == "ok"
++
++
++def test_a_recorded_block_is_not_stepped_over_in_replay(tmp_path) -> None:
++    eng = InterventionEngine([_rule("P", "cycle == 0")], {"P": "block"})
++    log = tmp_path / "log.jsonl"
++    ctx = replay_runtime.build_context("record", str(log))
++    ctx.set_intervention_engine(eng)
++
++    async def execute() -> str:
++        return "ok"
++
++    with pytest.raises(InterventionBlocked):
++        asyncio.run(ctx.record_or_replay_sense("S", 0, "tool", {}, execute))
++    ctx.set_intervention_engine(None)
++    asyncio.run(ctx.record_or_replay_sense("S", 0, "tool", {}, execute))
++    ctx.store.close()
++    ctx = replay_runtime.build_context("replay", str(log))
++    with pytest.raises(replay_runtime.ReplayDivergence):
++        asyncio.run(ctx.record_or_replay_sense("S", 0, "tool", {}, execute))
++
++
++def test_the_offline_report_does_not_count_an_error_as_a_hit() -> None:
++    ev = Event(seq_id=0, parent_id=-1, soul="S", cycle=0, kind="sense.invoke",
++               timestamp=0.0, data={}, prev_hash="", hash="")
++    a = RiskEngine([_rule("P", BAD)]).assess(ev)
++    assert a.triggered_rules == () and a.score == 0.0
++    assert [n for n, _ in a.errored_rules] == ["P"]
++    assert set(a.to_dict()) == {"seq_id", "soul", "cycle", "kind", "score",
++                                "triggered_rules", "reasoning"}
++
++
++# a generated program -------------------------------------------------------
++
++PROGRAM = """world W {
++    law CostCeiling = $0.10 per cycle
++    heartbeat = 5m
++    %s
++    policy P {
++        kind: "%s"
++        signal: %s
++        weight: 1.0
++        action: %s
++    }
++}
++soul A {
++    mind: deepseek-r1 @ Tier1
++    senses: [http_get]
++    memory { n: int = 0 }
++    instinct { let r = sense http_get(url: "http://x") }
++    heal { on timeout => retry(2, exponential) }
++}
++"""
++RECORD = """replay {
++        enabled: true
++        mode: record
++        store: jsonl
++        path: "%s"
++        fsync: every_event
++    }"""
++
++
++def _program(kind: str = "sense.invoke", signal: str = 'sense == "http_get"',
++             action: str = "block", replay: str = "") -> Any:
++    return parse_nous(PROGRAM % (replay, kind, signal, action))
++
++
++@pytest.mark.parametrize("signal", ['sense == "http_get"',
++                                    'sence == "http_get"'])
++def test_a_generated_program_that_records_stops_the_sense(
++        tmp_path, signal) -> None:
++    prog = _program(signal=signal, replay=RECORD % (tmp_path / "r.jsonl"))
++    ns: dict[str, Any] = {"__name__": "generated"}
++    exec(compile(generate_python(prog), "generated", "exec"), ns)
++    rt = ns["build_runtime"]()
++    ran: list[str] = []
++
++    async def call(tool: str, kwargs: Any) -> str:
++        ran.append(tool)
++        return "ok"
++
++    try:
++        rt.sense_executor = types.SimpleNamespace(call=call)
++        soul = rt._runners[0]._instinct.__self__
++        with pytest.raises(InterventionBlocked):
++            asyncio.run(soul._sense("http_get", url="http://x"))
++        assert ran == []
++    finally:
++        rt.replay_ctx.store.close()
++
++
++# U2 ------------------------------------------------------------------------
++
++def _codes(prog: Any) -> list[str]:
++    res = validate_program(prog)
++    assert [e.code for e in res.errors if e.code.startswith("PL")] == []
++    return sorted(w.code for w in res.warnings if w.code.startswith("PL"))
++
++
++REC = RECORD % "r.jsonl"
++
++
++@pytest.mark.parametrize("kw,want", [
++    (dict(replay=REC), []),
++    (dict(replay=REC, action="abort_cycle"), []),
++    (dict(), ["PL010"]),
++    (dict(replay=REC.replace("record", "replay")), ["PL010"]),
++    (dict(replay=REC.replace("true", "false")), ["PL010"]),
++    (dict(replay=REC, signal='sence == "x"'), ["PL009"]),
++    (dict(replay=REC, signal='args.get("url") == "x"'), []),
++    (dict(replay=REC, signal='len(key) > 3 && soul == "A"'), []),
++    (dict(replay=REC, signal='!(sence == "x")'), ["PL009"]),
++    (dict(replay=REC, signal='sense == "x" && 3 < sence.a'), ["PL009"]),
++    (dict(replay=REC, kind="loan.decision", signal="amount > 5"), ["PL008"]),
++    (dict(kind="threshold", signal="amount > 5"), ["PL008"]),
++    (dict(replay=REC, kind="llm.request", signal='model == "x"'), ["PL008"]),
++    (dict(replay=REC, kind="memory.write", signal='field == "n"'), ["PL008"]),
++    (dict(kind="loan.decision", signal="amount > 5", action="log_only"), []),
++    (dict(signal='sence == "x"', action="intervene"), []),
++])
++def test_the_validator_warns_and_never_errors(kw, want) -> None:
++    assert _codes(_program(**kw)) == want
++
++
++@pytest.mark.parametrize("signal,name", [
++    ({"kind": "world_ref", "path": "cap"}, "world_config"),
++    ({"kind": "message_construct", "type": "Ping", "args": {}}, "Ping"),
++])
++def test_names_only_the_generated_predicate_reads_are_found(signal, name) -> None:
++    from intervention import policy_enforcement
++    prog = _program(replay=REC)
++    policy = types.SimpleNamespace(action="block", kind="sense.invoke",
++                                   signal=signal)
++    found = policy_enforcement(policy, prog.world)
++    assert [c for c, _ in found] == ["PL009"] and name in found[0][1]
++
++
++def test_the_warning_names_the_policy_and_the_name() -> None:
++    res = validate_program(_program(replay=REC, signal='sence == "x"'))
++    w = [x for x in res.warnings if x.code == "PL009"][0]
++    assert "sence" in w.message and "P" in w.location
++    assert "sense" in w.message and "args" in w.message
++
++
++def test_a_kindless_policy_is_read_against_every_gate() -> None:
++    src = (PROGRAM % (REC, "KIND", 'field == "n"', "block")).replace(
++        '        kind: "KIND"\n', "")
++    assert _codes(parse_nous(src)) == ["PL009"]
++
++
++def test_every_blocking_policy_shipped_blocks_or_says_it_does_not() -> None:
++    from intervention import policy_enforcement
++    said = blocking = 0
++    for f in sorted(REPO.rglob("*.nous")):
++        text = f.read_text(encoding="utf-8")
++        if "policy " not in text:
++            continue
++        try:
++            world = parse_nous(text).world
++        except Exception:
++            continue
++        for p in getattr(world, "policies", None) or []:
++            if p.action not in ("block", "abort_cycle"):
++                continue
++            blocking += 1
++            findings = policy_enforcement(p, world)
++            res = [w for w in validate_program(parse_nous(text)).warnings
++                   if w.code in ("PL008", "PL009", "PL010")
++                   and w.location.endswith(" " + p.name)]
++            assert len(res) == len(findings), (f.name, p.name)
++            said += bool(findings)
++    assert blocking >= 6
++    assert said >= 5
++
++
++def test_the_probe_table_is_what_the_runtime_hands_the_engine(tmp_path) -> None:
++    from intervention import GATE_PROBES
++    seen: dict[str, set[str]] = {}
++
++    class Spy(InterventionEngine):
++        def check(self, event: Any) -> Any:
++            seen[event.kind] = set(event.data)
++            return super().check(event)
++
++    ctx = replay_runtime.build_context("record", str(tmp_path / "p.jsonl"))
++    ctx.set_intervention_engine(Spy([_rule("P", "False", kind="")],
++                                    {"P": "log_only"}))
++
++    async def execute() -> dict[str, Any]:
++        return {"text": "t"}
++
++    asyncio.run(ctx.record_or_replay_sense("S", 1, "t", {}, execute))
++    asyncio.run(ctx.record_or_replay_llm("S", 1, "p", "m", [], 0.0, execute))
++    ctx.record_memory_write("S", 1, "f", 0, 1)
++    ctx.store.close()
++    assert seen == {k: set(v) for k, v in GATE_PROBES.items()}
++
++
++# U4 ------------------------------------------------------------------------
++
++def _coverage(path: Path, threshold: str, capsys) -> tuple[int, str]:
++    rc = cmd_verify_coverage(types.SimpleNamespace(
++        file=str(path), threshold=threshold, timeout_ms=30000))
++    return rc, capsys.readouterr().out
++
++
++@pytest.mark.parametrize("name,threshold,policies", [
++    ("aml_transaction_governance.nous", "amount > 10000",
++     ["BlockVeryLargeTransfer", "AbortHighRiskBand"]),
++    ("loan_approval.nous", "debt_ratio >= 40",
++     ["RejectHighDebtRatio", "RejectLowCreditScore"]),
++])
++def test_a_proven_net_that_no_gate_runs_says_declared_only(
++        name, threshold, policies, capsys) -> None:
++    pytest.importorskip("z3")
++    rc, out = _coverage(REPO / name, threshold, capsys)
++    assert rc == 0 and "PROVEN" in out
++    lines = [x for x in out.splitlines() if "DECLARED ONLY" in x]
++    assert [x.split()[1].rstrip(":") for x in lines] == policies
++    assert "ENFORCEABLE" not in out
++
++
++def test_a_refuted_net_carries_the_label_too(tmp_path, capsys) -> None:
++    pytest.importorskip("z3")
++    f = tmp_path / "f.nous"
++    f.write_text(PROGRAM % ("", "threshold", "amount > 100", "block"))
++    rc, out = _coverage(f, "amount > 50", capsys)
++    assert rc == 1 and "REFUTED" in out and "policy P: DECLARED ONLY" in out
++
++
++def test_an_enforceable_policy_is_labelled_so(tmp_path, capsys) -> None:
++    pytest.importorskip("z3")
++    f = tmp_path / "f.nous"
++    f.write_text(PROGRAM % (REC, "sense.invoke", "cycle > 100", "block"))
++    rc, out = _coverage(f, "cycle > 100", capsys)
++    assert rc == 0 and "policy P: ENFORCEABLE" in out
++    assert "DECLARED ONLY" not in out
+diff --git a/validator.py b/validator.py
+index 5eaae928e07b05ca7a1e1e418bd71dd49f0255a9..5aafaa8dbedc2c78a75264bd32548cbe150c3de3 100644
+--- a/validator.py
++++ b/validator.py
+@@ -595,6 +595,17 @@ class NousValidator:
+                     loc,
+                 )
+ 
++            # PL008 to PL010, warnings: a policy no gate runs is still the
++            # input of the coverage proof.
++            # __s522_policy_enforcement_warnings_v1__
++            from intervention import policy_enforcement
++            for code, why in policy_enforcement(policy, self.program.world):
++                self.result.warn(
++                    code,
++                    f"Policy {policy.name} declares {policy.action}: {why}.",
++                    loc,
++                )
++
+     def _check_sequence_law_events(self) -> None:  # __phase2_stage2_events_validator_v1__
+         world = self.program.world
+         if world is None:
+diff --git a/website/docs/index.html b/website/docs/index.html
+index 69ac5b02215f3168ff770ecb8362e04d1fe314ea..cd112c94436eb9e1faeb12e0d3c5a0fcaf771a66 100644
+--- a/website/docs/index.html
++++ b/website/docs/index.html
+@@ -1517,7 +1517,7 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
+ </table>
+ 
+ <h3>Three sites, one symmetry</h3>
+-<p>The intervention hook fires at every runtime boundary where a soul reaches outside itself:</p>
++<!-- __s522_docs_policy_gate_v1__ --><p>A policy is asked at three sites, and only while the run is recorded (a <code>replay</code> block with <code>enabled: true</code> and <code>mode: record</code>). Of the three, <code>sense.invoke</code> stops the action: the policy is asked before the sense runs. At <code>memory.write</code> the field already holds the new value when the policy is asked. No program that <code>nous run</code> generates sends a model call through <code>llm.request</code>. The validator says so for each blocking policy (PL008 to PL010).</p>
+ <table class="doc-table">
+ <thead><tr><th>Site</th><th>Kind</th><th>Probe data</th></tr></thead>
+ <tbody>
+@@ -1526,7 +1526,7 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
+ <tr><td>Memory write</td><td><code>memory.write</code></td><td>field, old, new</td></tr>
+ </tbody>
+ </table>
+-<p>One engine, three probe points, uniform semantics. A policy that blocks writes to a <code>secret</code> memory field uses the same declaration grammar as one that rate-limits LLM calls.</p>
++<p>If the signal of a <code>block</code> or <code>abort_cycle</code> policy raises an error, such as a name that is not in the probe data, the action is stopped and the error is written to the audit event. The error of any other policy is written, and the action proceeds.</p>
+ </div>
+ 
+ <div class="doc-section" id="policies">
+@@ -1536,17 +1536,23 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
+ <h3>Syntax</h3>
+ <pre><code>world Trader {
+     heartbeat = 5s
++    replay {
++        enabled: true
++        mode: record
++        store: jsonl
++        path: "trader.jsonl"
++    }
+ 
+-    policy BlockHighValue {
+-        kind: "llm.request"
+-        signal: cost &gt; 0.05
++    policy BlockShell {
++        kind: "sense.invoke"
++        signal: sense == "shell_exec"
+         weight: 10.0
+         action: block
+     }
+ 
+-    policy AuditCostSpikes {
+-        kind: "llm.response"
+-        signal: cost &gt; 0.01
++    policy AuditSenses {
++        kind: "sense.invoke"
++        signal: true
+         weight: 3.0
+         action: log_only
+     }
+@@ -1556,7 +1562,7 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
+ <table class="doc-table">
+ <thead><tr><th>Field</th><th>Type</th><th>Purpose</th></tr></thead>
+ <tbody>
+-<tr><td><code>kind</code></td><td>string</td><td>Event kind to match: <code>sense.invoke</code>, <code>llm.request</code>, <code>llm.response</code>, <code>memory.write</code></td></tr>
++<tr><td><code>kind</code></td><td>string</td><td>Event kind to match. The gates are <code>sense.invoke</code>, <code>llm.request</code> and <code>memory.write</code>; a policy with another kind is asked by no gate and is input to <code>nous verify-coverage</code> and the simulator</td></tr>
+ <tr><td><code>signal</code></td><td>expression</td><td>Boolean expression over probe data fields</td></tr>
+ <tr><td><code>weight</code></td><td>float</td><td>Score contribution when signal matches</td></tr>
+ <tr><td><code>action</code></td><td>enum</td><td>One of: <code>log_only</code>, <code>intervene</code>, <code>inject_message</code>, <code>block</code>, <code>abort_cycle</code></td></tr>
+@@ -1581,12 +1587,15 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
+ <thead><tr><th>Code</th><th>Rule</th></tr></thead>
+ <tbody>
+ <tr><td>PL001</td><td>Policy name must be unique within a world</td></tr>
+-<tr><td>PL002</td><td>kind must be a recognized event kind</td></tr>
+-<tr><td>PL003</td><td>signal must be a valid boolean expression</td></tr>
+-<tr><td>PL004</td><td>weight must be non-negative</td></tr>
+-<tr><td>PL005</td><td>action must be one of the five valid actions</td></tr>
++<tr><td>PL002</td><td>A policy must have a <code>signal</code></td></tr>
++<tr><td>PL003</td><td><code>weight</code> must be above 0 and at most 10</td></tr>
++<tr><td>PL004</td><td><code>window</code> must be 0 or more</td></tr>
++<tr><td>PL005</td><td><code>kind</code>, if given, must not be empty</td></tr>
+ <tr><td>PL006</td><td><code>inject_message</code> action requires a <code>message</code> clause</td></tr>
+ <tr><td>PL007</td><td><code>inject_as</code> must be <code>system</code> or <code>user</code></td></tr>
++<tr><td>PL008</td><td>Warning: no gate stops the action for a blocking policy of this kind</td></tr>
++<tr><td>PL009</td><td>Warning: the signal of a blocking policy reads a name its gate does not have</td></tr>
++<tr><td>PL010</td><td>Warning: a blocking policy in a world that does not record</td></tr>
+ </tbody>
+ </table>
+ </div>
+@@ -1599,8 +1608,8 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
+ <table class="doc-table">
+ <thead><tr><th>Action</th><th>Priority</th><th>Effect</th></tr></thead>
+ <tbody>
+-<tr><td><code>abort_cycle</code></td><td>4</td><td>Raises <code>InterventionAborted</code>. The soul's current cycle terminates. Subsequent events in the cycle are not emitted.</td></tr>
+-<tr><td><code>block</code></td><td>3</td><td>Raises <code>InterventionBlocked</code>. The triggering event itself is cancelled. The soul continues but the event never reaches the outside world.</td></tr>
++<tr><td><code>abort_cycle</code></td><td>4</td><td>Raises <code>InterventionAborted</code>. The cycle ends, and the soul stops unless a <code>heal</code> rule matches.</td></tr>
++<tr><td><code>block</code></td><td>3</td><td>Raises <code>InterventionBlocked</code>. At <code>sense.invoke</code> the sense does not run. The cycle ends, and the soul stops unless a <code>heal</code> rule matches.</td></tr>
+ <tr><td><code>inject_message</code></td><td>2</td><td>Modifies the messages list in-place (LLM requests only). The call proceeds with the injected content.</td></tr>
+ <tr><td><code>intervene</code></td><td>1</td><td>Emits a scored audit event. Execution continues.</td></tr>
+ <tr><td><code>log_only</code></td><td>0</td><td>Emits an audit event. No runtime effect.</td></tr>
+@@ -1611,11 +1620,11 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
+ <p>Every triggered policy emits a <code>governance.intervention</code> event with:</p>
+ <pre><code>{
+   "action": "block",
+-  "policies": ["BlockHighValue"],
+-  "score": 10.0,
+-  "reasons": ["cost &gt; 0.05 matched: 0.073"],
+-  "triggering_event_kind": "llm.request",
+-  "triggering_event_seq_id": 42,
++  "policies": ["BlockShell"],
++  "score": 1.0,
++  "reasons": ["BlockShell"],
++  "triggering_event_kind": "sense.invoke",
++  "triggering_event_seq_id": 0,
+   "inject_role": "",
+   "inject_content": ""
+ }</code></pre>
+@@ -1640,13 +1649,13 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
+ 
+ <h3>CLI</h3>
+ <pre><code>$ nous governance policies templates/trader.nous
+-BlockHighValue     llm.request     block       10.0  cost &gt; 0.05
+-AuditCostSpikes    llm.response    log_only     3.0  cost &gt; 0.01
++BlockShell         sense.invoke    block       10.0  sense == "shell_exec"
++AuditSenses        sense.invoke    log_only     3.0  true
+ 
+ $ nous governance inspect /var/log/nous_events.jsonl --soul Watcher --limit 20
+ Seq   Soul     Cycle  Action    Score  Policies
+-42    Watcher  3      block     10.0   BlockHighValue
+-55    Watcher  4      log_only   3.0   AuditCostSpikes
++42    Watcher  3      block      1.00  BlockShell, AuditSenses
++55    Watcher  4      log_only   0.23  AuditSenses
+ 
+ $ nous governance stats /var/log/nous_events.jsonl
+ Total events: 1204
+diff --git a/website/policies.html b/website/policies.html
+index a79e0ead9dc87d7dd2eb546f2629721711334c76..c8c436ca43f63d99e288cfec066eafd87af78bbb 100644
+--- a/website/policies.html
++++ b/website/policies.html
+@@ -196,9 +196,9 @@ a{text-decoration:none;color:inherit;transition:opacity 0.2s}
+           <label class="hint" style="padding:0">Sample</label>
+           <select id="sampleSelect" onchange="loadSample(this.value)">
+             <option value="">— choose —</option>
+-            <option value="basic">Basic: cost gate (block)</option>
++            <option value="basic">Basic: sense gate (block)</option>
+             <option value="inject">Inject: safety prompt</option>
+-            <option value="memory">Memory: field guard</option>
++            <option value="memory">Memory: field audit</option>
+             <option value="multi">Multi-policy world</option>
+           </select>
+         </div>
+@@ -232,14 +232,20 @@ a{text-decoration:none;color:inherit;transition:opacity 0.2s}
+ </div>
+ 
+ <script>
++// A blocking policy stops a sense call, while the run is recorded.
++// __s522_policy_samples_v1__
+ var SAMPLES = {
+   basic: [
+     'world Trader {',
+     '    heartbeat = 5s',
++    '    replay { enabled: true',
++    '        mode: record',
++    '        store: jsonl',
++    '        path: "run.jsonl" }',
+     '',
+-    '    policy BlockHighCost {',
+-    '        kind: "llm.request"',
+-    '        signal: cost > 0.05',
++    '    policy BlockShell {',
++    '        kind: "sense.invoke"',
++    '        signal: sense == "shell_exec"',
+     '        weight: 10.0',
+     '        action: block',
+     '    }',
+@@ -250,6 +256,7 @@ var SAMPLES = {
+     '    senses: [http_get]',
+     '    memory { balance: float = 1000.0 }',
+     '    instinct { let b = balance }',
++    '    heal { on timeout => retry(2, exponential) }',
+     '}',
+     ''
+   ].join('\n'),
+@@ -272,6 +279,7 @@ var SAMPLES = {
+     '    senses: [http_get]',
+     '    memory { turns: int = 0 }',
+     '    instinct { let t = turns + 1 }',
++    '    heal { on timeout => retry(2, exponential) }',
+     '}',
+     ''
+   ].join('\n'),
+@@ -279,11 +287,11 @@ var SAMPLES = {
+     'world SecretKeeper {',
+     '    heartbeat = 10s',
+     '',
+-    '    policy BlockSensitiveField {',
++    '    policy AuditSensitiveField {',
+     '        kind: "memory.write"',
+     '        signal: field == "secret"',
+     '        weight: 10.0',
+-    '        action: block',
++    '        action: intervene',
+     '    }',
+     '',
+     '    policy AuditPublicWrites {',
+@@ -299,30 +307,35 @@ var SAMPLES = {
+     '    senses: [http_get]',
+     '    memory { public: string = "ok", secret: string = "" }',
+     '    instinct { let p = public }',
++    '    heal { on timeout => retry(2, exponential) }',
+     '}',
+     ''
+   ].join('\n'),
+   multi: [
+     'world PaymentProcessor {',
+     '    heartbeat = 3s',
++    '    replay { enabled: true',
++    '        mode: record',
++    '        store: jsonl',
++    '        path: "run.jsonl" }',
+     '',
+-    '    policy AbortOnCriticalCost {',
+-    '        kind: "llm.request"',
+-    '        signal: cost > 0.20',
+-    '        weight: 20.0',
++    '    policy AbortOnShell {',
++    '        kind: "sense.invoke"',
++    '        signal: sense == "shell_exec"',
++    '        weight: 10.0',
+     '        action: abort_cycle',
+     '    }',
+     '',
+-    '    policy BlockHighValue {',
+-    '        kind: "llm.request"',
+-    '        signal: cost > 0.05',
++    '    policy BlockPost {',
++    '        kind: "sense.invoke"',
++    '        signal: sense == "http_post"',
+     '        weight: 10.0',
+     '        action: block',
+     '    }',
+     '',
+-    '    policy WarnMediumCost {',
+-    '        kind: "llm.request"',
+-    '        signal: cost > 0.01',
++    '    policy WarnLateCycle {',
++    '        kind: "sense.invoke"',
++    '        signal: cycle > 100',
+     '        weight: 3.0',
+     '        action: intervene',
+     '    }',
+@@ -349,6 +362,7 @@ var SAMPLES = {
+     '    senses: [http_get]',
+     '    memory { x: int = 0 }',
+     '    instinct { let y = x + 1 }',
++    '    heal { on timeout => retry(2, exponential) }',
+     '}',
+     ''
+   ].join('\n')
