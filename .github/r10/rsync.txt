@@ -1,0 +1,5 @@
+tests/test_nt_v3_deploy.py::test_p2_rsync_with_the_script_options_skips_bytecode
+tests/test_s485_lint_scope.py::test_V07_tracked_files_only_print_nothing
+tests/test_s485_lint_scope.py::test_V08_an_ignored_served_file_is_printed
+tests/test_s485_lint_scope.py::test_V09_what_rsync_excludes_is_not_printed
+tests/test_s485_lint_scope.py::test_V10_a_failing_rsync_is_not_a_clean_list

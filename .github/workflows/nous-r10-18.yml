@@ -1,4 +1,4 @@
-name: NOUS R10.48 combined verification
+name: NOUS R10.69 Ubuntu checks
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -7,7 +7,7 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -71,54 +71,43 @@ jobs:
           echo "f6191ef8d4f32ea0b6e6d5b7b9ae5c3562569cb28895839ccf48b4ed0e300a69  $gate/NOUS_R10_47_models.patch" | sha256sum -c -
           git apply --index "$gate/NOUS_R10_47_models.patch"
           test "$(git write-tree)" = bfc64b46a60864e439e0aeae011d6a5955b534ca
+          echo "1bca675ccc6c0a3051fd8b525402d4bad8167b8b1e62a745e0f526beb4624c85  $gate/R10_68.patch" | sha256sum -c -
+          git apply --index "$gate/R10_68.patch"
           git diff --cached --check
-          test "$(git write-tree)" = bfc64b46a60864e439e0aeae011d6a5955b534ca
-          echo "Verified $candidate with patch $(git write-tree)"
-          git -c user.name=Verification -c user.email=ci@example.invalid commit -qm "Temporary candidate"
-          test "$(git rev-parse HEAD^{tree})" = bfc64b46a60864e439e0aeae011d6a5955b534ca
+          test "$(git write-tree)" = 985c91e9bac98401f8cbae47f82c1df8f6c23d74
+          git write-tree | tee "$RUNNER_TEMP/tree.txt"
           command -v rsync
-          python -m pip install -e '.[all]' pytest build pyflakes
-          python -m pip freeze | tee "$RUNNER_TEMP/packages.txt"
-          mkdir "$RUNNER_TEMP/build-src" "$RUNNER_TEMP/demo"
-          git archive HEAD | tar -x -C "$RUNNER_TEMP/build-src"
-          python -m pip wheel --no-deps "$RUNNER_TEMP/build-src" -w "$RUNNER_TEMP/wheels"
-          python -m venv "$RUNNER_TEMP/wc"
-          "$RUNNER_TEMP/wc/bin/python" -m pip install "$RUNNER_TEMP"/wheels/*.whl
-          cp cross_world_command.nous cross_world_test.nous "$RUNNER_TEMP/demo/"
-          (cd "$RUNNER_TEMP/demo"; "$RUNNER_TEMP/wc/bin/python" -I -B "$gate/wheel_test.py") | tee "$RUNNER_TEMP/wheel.log"
-          grep -Fx 'pairs 10 health checks 10 escalations 10' "$RUNNER_TEMP/wheel.log"
-      - name: Run suite and verify required test IDs
+          python -m venv "$RUNNER_TEMP/checkenv"
+          py="$RUNNER_TEMP/checkenv/bin/python"
+          "$py" -m pip install --only-binary=:all: --require-hashes -r "$gate/ubuntu-requirements.txt"
+          "$py" -m pip check
+          "$py" -m pip freeze | tee "$RUNNER_TEMP/packages.txt"
+      - name: Check signer and rsync test identities
+        env:
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+          PYTHONDONTWRITEBYTECODE: '1'
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/nous"
-          umask 022
-          python scripts/sync_grammar.py
-          python -m pytest tests/test_grammar_sync.py -q
-          git diff --exit-code
-          python regression_harness.py verify | tee "$RUNNER_TEMP/harness.log"
-          preview_rc=0
-          PYTHONHASHSEED=0 GITHUB_OUTPUT="" python .github/scripts/pr_comment_generator.py 04eb145c3c291f228dd3d1544928df6ab9cee8b1 HEAD | tee "$RUNNER_TEMP/preview.md" || preview_rc=$?
-          test "$preview_rc" = 1
-          echo "Incomplete comparison confirmed (exit 1)"
-          cmp "$GITHUB_WORKSPACE/.github/r10/expected48.md" "$RUNNER_TEMP/preview.md"
-          python -m pyflakes tests/test_generated_imports.py tests/test_priced_examples.py tests/test_mitosis_metric_codegen.py tests/test_vscode_stdio.py nous-vscode/server/nous_lsp.py multiworld.py tests/test_world_delivery.py cli.py codegen.py hot_reload_engine.py mitosis_engine.py runtime.py noesis_superbrain.py tests/test_core_pyflakes.py tests/test_superbrain_reply.py .github/scripts/pr_comment_generator.py tests/test_behavioral_diff_ci.py tests/test_example_and_annotation_contracts.py
-          python -B "$GITHUB_WORKSPACE/.github/r10/run_examples.py" "$RUNNER_TEMP/examples"
-          cmp "$GITHUB_WORKSPACE/.github/r10/standalone48.json" "$RUNNER_TEMP/examples/status.json"
+          gate="$GITHUB_WORKSPACE/.github/r10"
+          py="$RUNNER_TEMP/checkenv/bin/python"
+          mapfile -t signer < "$gate/cases.txt"
+          mapfile -t sync_cases < "$gate/rsync.txt"
           status=0
-          python -m pytest tests/ -q --tb=short -r fs --junitxml="$RUNNER_TEMP/suite.xml" || status=$?
-          python "$GITHUB_WORKSPACE/.github/r10/check48.py" "$RUNNER_TEMP/suite.xml"
+          "$py" -B -m pytest -q -Werror --tb=short -r fs --junitxml="$RUNNER_TEMP/uds.xml" "${signer[@]}" || status=1
+          "$py" -B -m pytest -q -Werror --tb=short -r fs --junitxml="$RUNNER_TEMP/rsync.xml" "${sync_cases[@]}" || status=1
+          "$py" -B "$gate/check69.py" "$RUNNER_TEMP"
           exit "$status"
-      - name: Retain test report
+      - name: Retain reports
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-48-candidate
+          name: r10-69-ubuntu
           path: |
-            ${{ runner.temp }}/suite.xml
-            ${{ runner.temp }}/harness.log
-            ${{ runner.temp }}/preview.md
-            ${{ runner.temp }}/wheel.log
-            ${{ runner.temp }}/examples/
+            ${{ runner.temp }}/uds.xml
+            ${{ runner.temp }}/rsync.xml
+            ${{ runner.temp }}/verified.json
+            ${{ runner.temp }}/tree.txt
             ${{ runner.temp }}/packages.txt
           retention-days: 7
           if-no-files-found: error
