@@ -1,19 +1,19 @@
 {
   "aml_transaction_governance.nous": {
     "error": null,
-    "hash": "a8c8cdc56ce19328770f48d58e89040911883f51f2d8fdfb7f80795f88f93124",
+    "hash": "56a2f860f60ee1a363f7418af1896882fc46d7f42d555827fa902a88a257ca60",
     "replay_block": false,
     "skipped": false
   },
   "compiler.nous": {
     "error": null,
-    "hash": "5599dc70042d335f8e57ad498d99cdb6d5a910dfff135f48bc59abb4d6e0a55d",
+    "hash": "3df846c75511746f20ad1212ca444ef457df54f15285fe102d8f8b41293b1066",
     "replay_block": false,
     "skipped": false
   },
   "consciousness_test.nous": {
     "error": null,
-    "hash": "8fff312b989273aa1c7415dd70b8849561d13f5727787ba58e31570d00587037",
+    "hash": "ad05e94819575299268a092d83e7147e22b970555a42af9d8b8ec4b47aad2b19",
     "replay_block": false,
     "skipped": false
   },
@@ -25,7 +25,7 @@
   },
   "cross_world_test.nous": {
     "error": null,
-    "hash": "420cbbe53111e94935a883bde3bf40d1c8cab363b6e2b59181b61171048a9df6",
+    "hash": "b85ed7e95598595954b759c5bab1039b15d0d23e2c6048d9798b5d5afcbf21f4",
     "replay_block": false,
     "skipped": false
   },
@@ -37,19 +37,19 @@
   },
   "dream_lucid_test.nous": {
     "error": null,
-    "hash": "2fb5810d93d205686b424828335bbfcb5cec48ea4ea46a669a0c52506a281758",
+    "hash": "2143367f7b900a0bccf0772952aba3eb6e91982bb4f693ee96e998205f817567",
     "replay_block": false,
     "skipped": false
   },
   "dream_test.nous": {
     "error": null,
-    "hash": "859d3ed732d1152611cf6e90321c412b09b62742cb5599d2d1bd2dc9aca81995",
+    "hash": "590ad6f6e08c76632ac6f5dafe50949ea91125420960a29f8c7a1ebec07aa8a8",
     "replay_block": false,
     "skipped": false
   },
   "examples/demos/cert-4679350/source.nous": {
     "error": null,
-    "hash": "2b4fec29adbb851b166a3142673a9606ed1b54f172c1d1079cb4f21ad6bdb33c",
+    "hash": "c48abf43d99d8412388be208e80b5c99cfa7620d68ef723e946f2096ed5b7012",
     "replay_block": false,
     "skipped": false
   },
@@ -61,73 +61,73 @@
   },
   "gate_alpha.nous": {
     "error": null,
-    "hash": "7d8a8c4986d479ac8a4418fdd89779a25ff4d1af41df43d4c4667efe6b7226ac",
+    "hash": "840dcdd8298e4d87fe939d734ea94d0a2afa71dc05d674be5a190af49c59fa84",
     "replay_block": false,
     "skipped": false
   },
   "gate_alpha_test.nous": {
     "error": null,
-    "hash": "52f7b019a287a8d6424bd9d71157b061d3acd34c71a2ee54d21a1a97cf460abc",
+    "hash": "85af30b9a1ae42c0ad6d483b095a23d7152766a705fe3c2a87c1433d59859a0d",
     "replay_block": false,
     "skipped": false
   },
   "greek_tax_advisor.nous": {
     "error": null,
-    "hash": "2c70ccecb5a35c645512c3a08d6dba1d2775384d1d11810707717405050545c0",
+    "hash": "72967518bb2af38d768e824b2bb24bc0ea46198fd77eddb751a90bf09b61c726",
     "replay_block": false,
     "skipped": false
   },
   "immune_test.nous": {
     "error": null,
-    "hash": "0d940193dfd648c72f77c0dcf938a5efb01edbffffcb65f9d6a2884c0cf2817d",
+    "hash": "08de2c7c7dc946141d3ef7b99165e50bf7bfcdb525e36f236b4e216a7a90d3d0",
     "replay_block": false,
     "skipped": false
   },
   "import_test.nous": {
     "error": null,
-    "hash": "0b2289010b344692b421c5f7b513f0224b6a17f1d42ddb5cbb17946c2aa21fcd",
+    "hash": "5e284ee4846a3ef6a08c7a0376f2ae8fd4faf310c1bed509cabaccfcf2083ec6",
     "replay_block": false,
     "skipped": false
   },
   "infra_monitor.nous": {
     "error": null,
-    "hash": "3ad90e238d8bd6afa5cad7975df064f5f191b66f181164ec83d837285860d69d",
+    "hash": "4e754999adb6f1b0cd2feebbbfa2b6af63008366e21014bf9f5a61a4a6cf7710",
     "replay_block": false,
     "skipped": false
   },
   "kerberus.nous": {
     "error": null,
-    "hash": "f3eb3b103e3bf1573dd014d9add32a0af9f01b8a399ab972603694fc689fe119",
+    "hash": "6ec026fce374ae4960da197a44ef25232e1d59e9353411cd4d11fe023dcaac80",
     "replay_block": false,
     "skipped": false
   },
   "loan_approval.nous": {
     "error": null,
-    "hash": "99caf5d441b8a6bbbf33ebc9977e7c5175ecf4954f1d2cd29a16b7534111a49b",
+    "hash": "3706f13b3cf99a1d48c5988428e5b6d62fd7a33948f971b5d991906f6c5c5700",
     "replay_block": false,
     "skipped": false
   },
   "mcp_example.nous": {
     "error": null,
-    "hash": "343bd32a7139e56bc65aa6c2e4fed8a6b554fbf4473e09ddb8b1b573d6377bbb",
+    "hash": "09636ecb8f6970cfeb3457874d052aab59bfb0d2b7e6c3edd2471e1ded0bf9b9",
     "replay_block": false,
     "skipped": false
   },
   "metabolism_test.nous": {
     "error": null,
-    "hash": "a5d43dc4d6fa1dcdf74acc15ae55d03f3b70d36719d297d2f386c304c03aa896",
+    "hash": "e39f1c4ba95e7a2c0a7336db3a111b60ca3fad56542440bc51c52f2d89a457d8",
     "replay_block": false,
     "skipped": false
   },
   "mitosis_test.nous": {
     "error": null,
-    "hash": "283f884e89ec05750a4e9fdee0b86fe4a0c0205f044e1f0a6ced7390a2306a21",
+    "hash": "c8703e1d606421a5fd396371576921fd42be44dcb81fb47fd8aa25992f1ea1b8",
     "replay_block": false,
     "skipped": false
   },
   "mutation_test.nous": {
     "error": null,
-    "hash": "7c1fbec6973f2352c4ee79d31681c3dd986b1039f61356f4123fae2d037444cf",
+    "hash": "7dd3206edcee00be3eeed68b0ea73b0b650e57e3e786bea3de149fb61a2bf257",
     "replay_block": false,
     "skipped": false
   },
@@ -163,19 +163,19 @@
   },
   "retire_test.nous": {
     "error": null,
-    "hash": "6569996faf99e839d58cdb3defb9cc8a8bed8e54c36bdc41b2894fe42fdf1705",
+    "hash": "696fd8490990a6e17ca3ea57f255e74a89884032ebb203f1b99cd55d1b6d42e4",
     "replay_block": false,
     "skipped": false
   },
   "signals.nous": {
     "error": null,
-    "hash": "7bf75be10dae3ac2bc2190a86c64ced800a52ba5f72061ec7fc0818c0ca78469",
+    "hash": "ea9ffb88937054f20486616210195f30e68d9c72b341107a3ff382eff1037dd1",
     "replay_block": false,
     "skipped": false
   },
   "stdlib/aggregator/main.nous": {
     "error": null,
-    "hash": "9efb2a09010a1dd9eb7dd9e86b3c6d33da117dceebffd74ad143347f05c322ad",
+    "hash": "db0ec2d07ddd68cbfe43424a4fea546c6f085a6195707df31c00606cbf97ec65",
     "replay_block": false,
     "skipped": false
   },
@@ -187,13 +187,13 @@
   },
   "stdlib/router/main.nous": {
     "error": null,
-    "hash": "b41e3b205fa278d34a26ce0f38aa003511f18ec92e65b1d8d8a35c65bc4381f0",
+    "hash": "aa654a11f198522c5a9dd2c8e5788a3e8b7d4aaf8e6d17fa01e0dccb1be6ed74",
     "replay_block": false,
     "skipped": false
   },
   "stdlib/scheduler/main.nous": {
     "error": null,
-    "hash": "9b2d6b70cc67e98959a7f867262abdc6b646ea182eb139f017ffdd47a9d3038c",
+    "hash": "926c08e57f3e21bab557ce22d35cd00bb5dfd43e6027650a04a1323d88df8712",
     "replay_block": false,
     "skipped": false
   },
@@ -205,85 +205,85 @@
   },
   "symbiosis_test.nous": {
     "error": null,
-    "hash": "3288b4022ba37ac300824f79f0ac94ce951f7a396e9afeae486903c3e6ed9cef",
+    "hash": "ce023ff40f8578a65051409d81490a10b6294412a44f32f2756b118b504a41ec",
     "replay_block": false,
     "skipped": false
   },
   "telemetry_test.nous": {
     "error": null,
-    "hash": "3b4e1757061992c1a5e563aadff870f86ca02ab761a544d99b55b2948f6da3f2",
+    "hash": "f206dd69c78c7c49310be114b874561893de0f80016f9ca2aadef35124e9a662",
     "replay_block": false,
     "skipped": false
   },
   "templates/content_pipeline.nous": {
     "error": null,
-    "hash": "fdc452c70a12937b82c328678037bd963af53aafc0c4f232b6fd507157d98b0a",
+    "hash": "b936ff3aed042f322f5cfcfc97ef6e9849cacc8f173610fa7425b338a789027e",
     "replay_block": false,
     "skipped": false
   },
   "templates/cost_cap_basic.nous": {
     "error": null,
-    "hash": "e511f7341b4291fa3e7675464e564b1a1c479c4212c1eb94dc98e22e2e97d34f",
+    "hash": "d2cf647ca9c6379befcce86f4fcc5268cdc71ba9e4c3ebbdcf60cbc7111330dc",
     "replay_block": false,
     "skipped": false
   },
   "templates/cost_cap_emit_demo.nous": {
     "error": null,
-    "hash": "f1013f4ea72b153b84e80b97eb537f5ee440af94d2c5d9b7d16709e72bd3c55d",
+    "hash": "31a5d378c009fea516771b9c0495658d0c93a567cb6db72830c6a29061d180cf",
     "replay_block": false,
     "skipped": false
   },
   "templates/cost_cap_with_souls.nous": {
     "error": null,
-    "hash": "2b4fec29adbb851b166a3142673a9606ed1b54f172c1d1079cb4f21ad6bdb33c",
+    "hash": "c48abf43d99d8412388be208e80b5c99cfa7620d68ef723e946f2096ed5b7012",
     "replay_block": false,
     "skipped": false
   },
   "templates/coverage_farkas_demo.nous": {
     "error": null,
-    "hash": "088f170705c61374f90f6734727411e2aac1baeea30aadc4ed5df729225b4262",
+    "hash": "3908759d19f2c4def0766b83287185f044028a5e939048280d923f27316a3be1",
     "replay_block": false,
     "skipped": false
   },
   "templates/customer_service.nous": {
     "error": null,
-    "hash": "a48eaa9bbaa45fd8e4074701b57d32697c5301938b05b4dd29c969a1dd84441c",
+    "hash": "a831a6c32bdac484603d52c06686b2cd41389412fc8162bac3be4c42c5e4829f",
     "replay_block": false,
     "skipped": false
   },
   "templates/governance_demo.nous": {
     "error": null,
-    "hash": "fdb89f766d09581d79d72c7d3c1420ac446e99349676845f72ed86936691fb0c",
+    "hash": "e2df807f53fdb8624d59f447993ad762d3345aa3574453229319678fba08b35e",
     "replay_block": false,
     "skipped": false
   },
   "templates/market_monitor.nous": {
     "error": null,
-    "hash": "5cb00f0dbc174e15659993215c3beb2a3f7823f070e032c3c75263165ba2fdc3",
+    "hash": "8c7e641b8152d9fcc75226f92c7e8a8877f4cd314004eeb782ee83a3790c81b6",
     "replay_block": false,
     "skipped": false
   },
   "templates/quorum_gated_demo.nous": {
     "error": null,
-    "hash": "b68f5703abd850f0b7539880d7408d69cc8987186e86fc842606e6a3625eaf85",
+    "hash": "bb0e7ff5194e252633c6a4c10215fe30f3fdd8626d588e90b9fe0c0a2736ef9c",
     "replay_block": false,
     "skipped": false
   },
   "templates/sequence_law_demo.nous": {
     "error": null,
-    "hash": "c58f1918e34aad086af01009e320873818ad4a53f7c40897b730013ff62f734d",
+    "hash": "67a70a5cceeba90f400f56f0efe39456f767786a04a13fc1f4b1d70f2536ce86",
     "replay_block": false,
     "skipped": false
   },
   "templates/sycophancy_guard.nous": {
     "error": null,
-    "hash": "6255fc774a6b8fcbcd6e1ff48d4b03e2ec59f6d508045860c037d79f1c19035c",
+    "hash": "be259a07c24ad66e3dcdeb3d2be5e8436b301bb12bb61d7d5224ffb274e53eae",
     "replay_block": false,
     "skipped": false
   },
   "templates/trading_floor.nous": {
     "error": null,
-    "hash": "e56b6967ada233ea53c7d1682b14a00612352338ae30837b3b422f7ede5f8cb1",
+    "hash": "708cac4788a4e5dbaf6f47e10128a08adad7de79a91bab5c5dd385f53bca5b05",
     "replay_block": false,
     "skipped": false
   },
@@ -301,19 +301,19 @@
   },
   "test_emotions.nous": {
     "error": null,
-    "hash": "d514210ae9e949cd804f5c14933c36bd3f9b82ee59db64ad0a570606adc765f8",
+    "hash": "e089e65845ac6bbbb24b7db962d20ef4ccf547411634c6a3385d51e287ee62f4",
     "replay_block": false,
     "skipped": false
   },
   "test_emotions_full.nous": {
     "error": null,
-    "hash": "bce3fbc6d339377b3a9fae7c739ae9e632addcfdd5145c1ecb7618e336075b31",
+    "hash": "ff1471cbcec36b5c46f7b904a4a0be8578b659695dd4c8cfcf529685b0886e4d",
     "replay_block": false,
     "skipped": false
   },
   "test_lsp_errors.nous": {
     "error": null,
-    "hash": "3ce23e94af163b87e48daca3fdc428ee3cd91cd97db81ff7f1315ca476e4d999",
+    "hash": "02df4385569fde6d00687b9e4a09a664e79fcd759a227d31faa1e38b932c3661",
     "replay_block": false,
     "skipped": false
   },
@@ -325,13 +325,13 @@
   },
   "test_senses_v2.nous": {
     "error": null,
-    "hash": "f41098ec33c593bcf836c310347014fa8010138835d64829fac052846281ad40",
+    "hash": "8223229540486795fc02f40a4a3d403d4714ca83a3cb233f32b90e3749ff1d08",
     "replay_block": false,
     "skipped": false
   },
   "test_senses_v2_valid.nous": {
     "error": null,
-    "hash": "c5d9d37a861737a5972b5d609aa46dd958bfcbd2ad67ed90e99b745bc2ce0fd2",
+    "hash": "e965af0cb6375bdd010491b319804827783d06023da5b9c61b6b6f06aa1a6188",
     "replay_block": false,
     "skipped": false
   },
@@ -349,7 +349,7 @@
   },
   "website/.well-known/nous/vsa-vectors/v1/vsa_conformance_vector_v1.nous": {
     "error": null,
-    "hash": "646aa027f8cbd7674c9bb2fddc8885669623f61435a499b1d8acea2c8fbd47da",
+    "hash": "7b03c621cf956c9e47c9efc1067d741c08f5e8732ebf15535271ec9bd2126f40",
     "replay_block": false,
     "skipped": false
   }

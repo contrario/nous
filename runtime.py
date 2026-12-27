@@ -244,12 +244,28 @@ class SenseCache:
         return hits, misses
 
 
+class _ChannelQueue(asyncio.Queue[Any]):
+    def __init__(self, maxsize: int) -> None:
+        super().__init__(maxsize=maxsize)
+        self.ready = asyncio.Event()
+
+    def put_nowait(self, item: Any) -> None:
+        super().put_nowait(item)
+        self.ready.set()
+
+    def get_nowait(self) -> Any:
+        item = super().get_nowait()
+        if self.empty():
+            self.ready.clear()
+        return item
+
+
 class Channel:
     """Named async channel with backpressure."""
 
     def __init__(self, name: str, maxsize: int = 100) -> None:
         self.name = name
-        self._queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=maxsize)
+        self._queue = _ChannelQueue(maxsize)
         self._total_sent = 0
         self._total_received = 0
 
@@ -262,10 +278,28 @@ class Channel:
             log.warning(f"Channel [{self.name}]: backpressure — send timeout after {timeout}s")
             raise
 
+    async def wait_readable(self, timeout: float) -> bool:
+        if timeout <= 0:
+            return False
+        try:
+            async with asyncio.timeout(timeout):
+                await self._queue.ready.wait()
+            return not self._queue.empty()
+        except asyncio.TimeoutError:
+            return False
+
+    def receive_nowait(self) -> Any:
+        msg = self._queue.get_nowait()
+        self._total_received += 1
+        return msg
+
     async def receive(self, timeout: Optional[float] = None) -> Any:
         try:
             if timeout is not None:
-                msg = await asyncio.wait_for(self._queue.get(), timeout=timeout)
+                if timeout <= 0:
+                    return None
+                async with asyncio.timeout(timeout):
+                    msg = await self._queue.get()
             else:
                 msg = await self._queue.get()
             self._total_received += 1
@@ -285,6 +319,7 @@ class ChannelRegistry:
         self, default_maxsize: int = 100, trace_ctx: Optional[Any] = None
     ) -> None:  # __s105_u2_chan_record_v1__
         self._channels: dict[str, Channel] = {}
+        self._delivery_owners: dict[asyncio.Task, SoulRunner] = {}
         self._default_maxsize = default_maxsize
         self._lock = asyncio.Lock()
         self._trace_ctx = trace_ctx
@@ -304,8 +339,21 @@ class ChannelRegistry:
         await ch.send(message)
 
     async def receive(self, name: str, timeout: Optional[float] = None) -> Any:
-        ch = await self.get(name)
-        return await ch.receive(timeout=timeout)
+        task = asyncio.current_task()
+        owner = self._delivery_owners.get(task) if task is not None else None
+        if owner is None:
+            ch = await self.get(name)
+            return await ch.receive(timeout=timeout)
+        if owner._stopping():
+            raise asyncio.CancelledError
+        owner._channel_wait = task
+        try:
+            ch = await self.get(name)
+            if owner._stopping():
+                raise asyncio.CancelledError
+            return await ch.receive(timeout=timeout)
+        finally:
+            owner._channel_wait = None
 
 
 class SenseExecutor:
@@ -372,7 +420,17 @@ class SoulRunner:
         cost_tracker: Optional[CostTracker] = None,
         sense_cache: Optional[SenseCache] = None,
         model: Optional[str] = None,  # __s365_p3_runner_model_v1__
+        *,
+        delivery_fn: Optional[Callable[[Any], Coroutine[Any, Any, None]]] = None,
     ) -> None:
+        self._delivery = delivery_fn
+        self._supervisor: Optional[_ListenerSupervisor] = None
+        self._direct_running = False
+        self._channel_wait: Optional[asyncio.Task] = None
+        self._claims = 0
+        self._active_deliveries = 0
+        self._admission_error: Optional[str] = None
+        self._interrupted_deliveries = 0
         self.name = name
         self.wake_strategy = wake_strategy
         self._instinct = instinct_fn
@@ -401,6 +459,15 @@ class SoulRunner:
         self._shutdown_event = event
 
     async def run(self, channels: ChannelRegistry) -> None:
+        if self._supervisor is not None or self._direct_running:
+            raise RuntimeError("runner already owned")
+        self._direct_running = True
+        try:
+            await self._run_loop(channels)
+        finally:
+            self._direct_running = False
+
+    async def _run_loop(self, channels: ChannelRegistry) -> None:
         log.info(f"Soul [{self.name}]: started ({self.wake_strategy})")
         while self._alive:
             if self._shutdown_event and self._shutdown_event.is_set():
@@ -412,6 +479,7 @@ class SoulRunner:
                     await self._run_heartbeat_cycle()
                 else:
                     await self._run_listener_cycle(channels)
+                    await asyncio.sleep(0)
             except CircuitBreakerTripped as cb:
                 log.warning(f"Soul [{self.name}]: {cb}")
                 if self.wake_strategy == SoulWakeStrategy.HEARTBEAT:
@@ -477,21 +545,111 @@ class SoulRunner:
         ch = await channels.get(self._listen_channel)
         log.debug(f"Soul [{self.name}]: waiting on channel [{self._listen_channel}]")
 
-        msg = await ch.receive(timeout=self._heartbeat)
-        if msg is None:
-            return
-
-        if self._sense_cache:
-            self._sense_cache.clear()
-
-        if self._cost_tracker:
-            can_run = await self._cost_tracker.pre_check(self.name, 500, 200, self._tier, self._model)  # __s365_p3_pre_check_call_v1__
-            if not can_run:
-                log.warning(f"Soul [{self.name}]: pre-check failed, budget exhausted, skipping")
+        local = isinstance(channels, ChannelRegistry) and isinstance(ch, Channel)
+        if local:
+            if self._delivery is not None:
+                if self._stopping():
+                    return
+                if self._supervisor is not None and self._supervisor.owner is asyncio.current_task():
+                    self._channel_wait = self._supervisor.owner
+            try:
+                if not await ch.wait_readable(self._heartbeat):
+                    return
+            finally:
+                self._channel_wait = None
+            if self._stopping():
                 return
 
+        deferred = local and self._delivery is not None
+        if not deferred:
+            msg = await ch.receive(timeout=self._heartbeat)
+            if msg is None:
+                return
+
+        self._active_deliveries += 1
+        try:
+            if not deferred and self._sense_cache:
+                self._sense_cache.clear()
+            supervisor = self._supervisor if deferred else None
+            supervised = supervisor is not None and supervisor.owner is asyncio.current_task()
+            try:
+                if supervised:
+                    supervisor.admitting = True
+                try:
+                    allowed = await self._admit_listener()
+                finally:
+                    if supervised:
+                        supervisor.admitting = False
+            except Exception as exc:
+                if not deferred:
+                    raise
+                if supervised and supervisor.closed:
+                    return
+                self._admission_error = type(exc).__name__
+                self._alive = False
+                log.error("Soul [%s]: admission failed (%s), listener stopped before claim",
+                          self.name, self._admission_error)
+                return
+            if supervised and supervisor.closed:
+                return
+            if allowed:
+                if deferred:
+                    if self._stopping() or not ch.pending:
+                        return
+                    if self._sense_cache:
+                        self._sense_cache.clear()
+                    try:
+                        msg = ch.receive_nowait()
+                    except asyncio.QueueEmpty:
+                        return
+                    if msg is None:
+                        return
+                self._claims += 1
+                task = asyncio.current_task() if deferred else None
+                if task is None:
+                    await self._process_listener_message(msg)
+                else:
+                    previous = channels._delivery_owners.get(task)
+                    channels._delivery_owners[task] = self
+                    try:
+                        await self._process_listener_message(msg)
+                    finally:
+                        if previous is None:
+                            channels._delivery_owners.pop(task, None)
+                        else:
+                            channels._delivery_owners[task] = previous
+                return
+        finally:
+            self._active_deliveries -= 1
+
+        if deferred:
+            log.warning("Soul [%s]: admission denied, delaying next check", self.name)
+            await self._sleep_or_shutdown(max(.01, self._heartbeat))
+        else:
+            log.warning("Soul [%s]: pre-check failed, skipping", self.name)
+
+    def _stopping(self) -> bool:
+        task = asyncio.current_task()
+        if task is not None and task.cancelling():
+            raise asyncio.CancelledError
+        return not self._alive or (self._shutdown_event is not None and self._shutdown_event.is_set())
+
+    async def _admit_listener(self) -> bool:
+        if self._cost_tracker is None:
+            return True
+        return await self._cost_tracker.pre_check(self.name, 500, 200, self._tier, self._model)  # __s365_p3_pre_check_call_v1__
+
+    async def _process_listener_message(self, msg: Any) -> None:
         _t0 = time.time()
-        await self._instinct()
+        if self._delivery is None:
+            await self._instinct()
+        else:
+            try:
+                await self._delivery(msg)
+            except asyncio.CancelledError:
+                self._interrupted_deliveries += 1
+                log.warning("Soul [%s]: delivery cancelled after claim, effects uncertain", self.name)
+                raise
         _latency_ms = (time.time() - _t0) * 1000
         self._cycle_count += 1
         self._last_latency_ms = _latency_ms
@@ -508,6 +666,153 @@ class SoulRunner:
 
     def stop(self) -> None:
         self._alive = False
+        if self._supervisor is not None:
+            self._supervisor.stop()
+        waiter = self._channel_wait
+        if waiter is not None and not waiter.done() and not waiter.cancelling():
+            waiter.cancel()
+
+
+@dataclass(frozen=True, eq=False)
+class RecoveryTicket:
+    name: str
+    episode: int
+    revision: int
+    channel: str
+
+
+@dataclass(frozen=True)
+class ListenerStatus:
+    state: str
+    episode: int
+    revision: int
+    accepted: int
+    starts: int
+    last_error: Optional[str]
+    claims: int
+    interruptions: int
+    completed: int
+    ticket: Optional[RecoveryTicket]
+
+
+@dataclass(frozen=True)
+class PendingAdmission:
+    name: str
+    owner_id: int
+    registered: bool
+
+
+class _ListenerSupervisor:
+    def __init__(self, runtime: NousRuntime, runner: SoulRunner) -> None:
+        self.runtime = runtime
+        self.runner = runner
+        self.loop = asyncio.get_running_loop()
+        self.owner: Optional[asyncio.Task] = None
+        self.wake = asyncio.Event()
+        self.state = "new"
+        self.ticket: Optional[RecoveryTicket] = None
+        self.requested: Optional[RecoveryTicket] = None
+        self.episode = 0
+        self.revision = 0
+        self.starts = 0
+        self.accepted = 0
+        self.last_error: Optional[str] = None
+        self.closed = False
+        self.admitting = False
+        runtime._listener_sequence += 1
+        self.owner_id = runtime._listener_sequence
+
+    def stop(self) -> None:
+        if self.closed:
+            return
+        self.closed = True
+        owner = self.owner
+        if self.admitting and owner is not None and not owner.done():
+            self.state = "stopping"
+            self.runtime._pending_admissions[self.owner_id] = self
+            owner.add_done_callback(self._forget_pending)
+            if not owner.cancelling():
+                owner.cancel()
+        self.ticket = None
+        self.wake.set()
+
+    def _forget_pending(self, task: asyncio.Task) -> None:
+        self.runtime._pending_admissions.pop(self.owner_id, None)
+
+    def rebound(self) -> None:
+        self.revision += 1
+        self.ticket = None
+
+    def eligible(self) -> bool:
+        r = self.runner
+        owner = getattr(r._instinct, "__self__", None)
+        return (
+            not self.closed and not self.runtime._shutdown.is_set()
+            and self.owner is not None and not self.owner.done() and not self.owner.cancelling()
+            and r._supervisor is self and self.runtime._listener(r.name) is r
+            and not r._alive and r._admission_error is not None
+            and not r._active_deliveries and not r._interrupted_deliveries
+            and r.wake_strategy == SoulWakeStrategy.LISTENER and bool(r._listen_channel)
+            and owner is not None and getattr(owner, "_runtime", None) is self.runtime
+            and getattr(r._delivery, "__self__", None) is owner
+            and getattr(r._heal, "__self__", None) is owner
+        )
+
+    def status(self) -> ListenerStatus:
+        if asyncio.get_running_loop() is not self.loop:
+            raise RuntimeError("inspect on the runtime event loop")
+        r = self.runner
+        available = self.state == "faulted" and self.eligible()
+        if available and self.ticket is None:
+            self.ticket = RecoveryTicket(r.name, self.episode, self.revision, r._listen_channel)
+        return ListenerStatus(self.state, self.episode, self.revision, self.accepted,
+                              self.starts, self.last_error, r._claims, r._interrupted_deliveries,
+                              r._cycle_count, self.ticket if available else None)
+
+    def valid(self, ticket: Optional[RecoveryTicket]) -> bool:
+        return (ticket is not None and ticket is self.ticket and ticket.episode == self.episode
+                and ticket.revision == self.revision and ticket.channel == self.runner._listen_channel
+                and ticket.name == self.runner.name and self.eligible())
+
+    def request(self, ticket: RecoveryTicket) -> bool:
+        if asyncio.get_running_loop() is not self.loop or self.state != "faulted" or not self.valid(ticket):
+            return False
+        self.state = "requested"
+        self.accepted += 1
+        self.requested = ticket
+        self.wake.set()
+        return True
+
+    async def run(self) -> None:
+        if self.owner is not None:
+            raise RuntimeError("listener already supervised")
+        self.owner = asyncio.current_task()
+        r = self.runner
+        try:
+            while not self.closed and not self.runtime._shutdown.is_set() and r._alive:
+                self.state = "running"
+                self.starts += 1
+                await r._run_loop(self.runtime.channels)
+                if r._admission_error is not None:
+                    self.episode += 1
+                    self.last_error = r._admission_error
+                while self.eligible():
+                    self.state = "faulted"
+                    self.wake.clear()
+                    await self.wake.wait()
+                    request, self.requested = self.requested, None
+                    if not self.valid(request):
+                        continue
+                    self.ticket = None
+                    r._admission_error = None
+                    r._alive = True
+                    break
+                else:
+                    return
+        finally:
+            self.closed = True
+            self.state = "closed"
+            self.ticket = self.requested = None
 
 
 class NousRuntime:
@@ -553,6 +858,9 @@ class NousRuntime:
         self.sense_executor = SenseExecutor(cache=self.sense_cache)
 
         self._runners: list[SoulRunner] = []
+        self._runner_group: Optional[asyncio.TaskGroup] = None
+        self._listener_sequence = 0
+        self._pending_admissions: dict[int, _ListenerSupervisor] = {}
         self._shutdown = asyncio.Event()
         self._cycle_id = 0
         self._metrics_history: list[CycleMetrics] = []
@@ -626,6 +934,51 @@ class NousRuntime:
             return _NullTraceCtx()
         return trace_config
 
+    def _listener(self, name: str) -> Optional[SoulRunner]:
+        matches = [r for r in self._runners if r.name == name]
+        return matches[0] if len(matches) == 1 else None
+
+    def pending_admissions(self) -> tuple[PendingAdmission, ...]:
+        """Stopped local admission owners that have not yet exited, including removals."""
+        loop = asyncio.get_running_loop()
+        rows = []
+        for supervisor in self._pending_admissions.values():
+            if supervisor.loop is not loop:
+                raise RuntimeError("inspect on the runtime event loop")
+            owner = supervisor.owner
+            if owner is not None and not owner.done():
+                runner = supervisor.runner
+                rows.append(PendingAdmission(runner.name, supervisor.owner_id,
+                                             any(r is runner for r in self._runners)))
+        return tuple(rows)
+
+    def listener_status(self, name: str) -> Optional[ListenerStatus]:
+        runner = self._listener(name)
+        if runner is None or runner._supervisor is None:
+            return None
+        return runner._supervisor.status()
+
+    def request_listener_recovery(self, ticket: RecoveryTicket) -> bool:
+        if type(ticket) is not RecoveryTicket:
+            return False
+        runner = self._listener(ticket.name)
+        if runner is None or runner._supervisor is None:
+            return False
+        return runner._supervisor.request(ticket)
+
+    def _start_runner(self, runner: SoulRunner) -> None:
+        group = self._runner_group
+        if group is None:
+            asyncio.create_task(runner.run(self.channels))
+        elif (runner.wake_strategy == SoulWakeStrategy.LISTENER and runner._delivery is not None
+              and isinstance(self.channels, ChannelRegistry)):
+            if runner._direct_running or runner._supervisor is not None:
+                raise RuntimeError("runner already owned")
+            runner._supervisor = _ListenerSupervisor(self, runner)
+            group.create_task(runner._supervisor.run())
+        else:
+            group.create_task(runner.run(self.channels))
+
     def add_soul(self, runner: SoulRunner) -> None:
         runner.set_shutdown_event(self._shutdown)
         runner._cost_tracker = self.cost_tracker
@@ -648,6 +1001,8 @@ class NousRuntime:
         self.sense_executor.register_tool(name, func)
 
     async def run(self) -> None:
+        if self._runner_group is not None:
+            raise RuntimeError("runtime already running")
         log.info(f"═══ NOUS Runtime v2 — {self.world_name} ═══")
         log.info(f"  Heartbeat:     {self.heartbeat_seconds}s")
         log.info(f"  Cost ceiling:  ${self.cost_ceiling:.2f}/cycle")
@@ -684,8 +1039,9 @@ class NousRuntime:
 
         try:
             async with asyncio.TaskGroup() as tg:
+                self._runner_group = tg
                 for runner in self._runners:
-                    tg.create_task(runner.run(self.channels))
+                    self._start_runner(runner)
                 tg.create_task(self._heartbeat_cost_reset())
                 if self._mitosis_engine:
                     tg.create_task(self._mitosis_engine.run())
@@ -709,6 +1065,7 @@ class NousRuntime:
         except* asyncio.CancelledError:
             log.info("Runtime cancelled")
         finally:
+            self._runner_group = None
             await self.sense_executor.close()
             log.info(f"═══ NOUS Runtime shutdown complete ═══")
 

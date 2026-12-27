@@ -8,6 +8,7 @@ Sense cache deduplicates API calls.
 """
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from ast_nodes import (
@@ -33,6 +34,12 @@ class NousCodeGen:
         self.lines: list[str] = []
         self._current_memory_fields: set[str] = set()
         self._current_locals: set[str] = set()
+        self._sender_attr = "name"
+        self._needs_sender_ref = False
+        self._message_fields = {
+            message.name: {field.name: field.type_expr for field in message.fields}
+            for message in program.messages
+        }
         self._routes: list[tuple[str, str]] = []
         self._incoming: dict[str, list[str]] = {}
         self._outgoing: dict[str, list[str]] = {}
@@ -167,6 +174,16 @@ class NousCodeGen:
             self._emit_build_distributed_runtime()
         else:
             self._emit_build_runtime()
+        if self._needs_sender_ref:
+            self._emit_blank()
+            self._emit("def _nous_sender_ref(value, sender, name, depth):")
+            self._indent()
+            self._emit("if depth and isinstance(value, (list, tuple)):")
+            self._indent()
+            self._emit("return [_nous_sender_ref(item, sender, name, depth - 1) for item in value]")
+            self._dedent()
+            self._emit("return name if depth == 0 and value is sender else value")
+            self._dedent()
         self._emit_main()
         return "\n".join(self.lines)
 
@@ -318,6 +335,34 @@ class NousCodeGen:
             self._emit_blank()
             self._emit_soul(soul)
 
+    def _delivery_binding(self, soul: SoulNode) -> str | None:
+        if self.program.topology and self.program.topology.servers:
+            return None
+        if self._replay_on or (soul.emotions and soul.emotions.enabled):
+            return None
+        if not soul.instinct or not soul.instinct.statements:
+            return None
+        first = soul.instinct.statements[0]
+        if not isinstance(first, LetNode) or not isinstance(first.value, dict):
+            return None
+        expr = first.value
+        if expr.get("kind") != "listen" or first.name == "self":
+            return None
+        src, kind = expr.get("soul"), expr.get("type")
+        if not src or not kind or self._incoming.get(soul.name) != [src]:
+            return None
+        sender = self._find_soul(src)
+        if not sender or self._find_speak_type(sender) != kind:
+            return None
+        channel = f"{src}_{kind}"
+        if any(other.name != src and channel.startswith(other.name + "_")
+               and any(channel == f"{other.name}_{msg.name}" for msg in self.program.messages)
+               for other in self.program.souls):
+            return None
+        if soul.memory and any(f.name == "_deliver" for f in soul.memory.fields):
+            return None
+        return first.name
+
     def _emit_soul(self, soul: SoulNode) -> None:
         is_listener = soul.name in self._listeners
         wake = "LISTENER" if is_listener else "HEARTBEAT"
@@ -335,7 +380,12 @@ class NousCodeGen:
 
         self._emit("def __init__(self, runtime: NousRuntime) -> None:")
         self._indent()
-        self._emit(f'self.name = "{soul.name}"')
+        self._sender_attr = "name"
+        if "name" in self._current_memory_fields:
+            self._sender_attr = "_nous_sender_name"
+            while self._sender_attr in self._current_memory_fields:
+                self._sender_attr += "_"
+        self._emit(f'self.{self._sender_attr} = "{soul.name}"')
         self._emit("self._runtime = runtime")
         self._emit_mood_engine_init(soul.emotions)
         if soul.mind:
@@ -414,6 +464,15 @@ class NousCodeGen:
         self._emit("async def instinct(self) -> None:")
         self._indent()
         self._emit(f'"""Instinct cycle for {soul.name}"""')
+        binding = self._delivery_binding(soul)
+        if binding:
+            self._emit_statement(soul.instinct.statements[0], soul.name)
+            self._emit(f"await self._deliver({binding})")
+            self._dedent()
+            self._emit_blank()
+            self._emit(f"async def _deliver(self, {binding}: Any) -> None:")
+            self._indent()
+            self._emit('"""Continue with the parcel already removed from the wake channel."""')
         _has_mood = soul.emotions is not None and soul.emotions.enabled
         _replay_on = getattr(self, "_replay_on", False)
         if _replay_on:
@@ -426,7 +485,7 @@ class NousCodeGen:
             self._emit("try:")
             self._indent()
         if soul.instinct and soul.instinct.statements:
-            for stmt in soul.instinct.statements:
+            for stmt in soul.instinct.statements[1 if binding else 0:]:
                 self._emit_statement(stmt, soul.name)
         else:
             self._emit("pass")
@@ -490,6 +549,8 @@ class NousCodeGen:
                 self._emit(f'"{f.name}": self.{f.name},')
         self._dedent()
         self._emit("}")
+        if self._delivery_binding(soul):
+            self._emit('if _metrics is not None: metrics["queue_depth"] = _metrics.get("queue_depth", metrics["queue_depth"])')
         trigger_code = self._expr_to_python(m.trigger)
         trigger_code = trigger_code.replace("scan_count", 'metrics.get("scan_count", 0)')
         trigger_code = trigger_code.replace("queue_depth", 'metrics.get("queue_depth", 0)')
@@ -518,6 +579,8 @@ class NousCodeGen:
                     self._emit(f'"{f.name}": self.{f.name},')
             self._dedent()
             self._emit("}")
+            if self._delivery_binding(soul):
+                self._emit('if _metrics is not None: metrics["queue_depth"] = _metrics.get("queue_depth", metrics["queue_depth"])')
             retire_code = self._expr_to_python(m.retire_trigger)
             retire_code = retire_code.replace("scan_count", 'metrics.get("scan_count", 0)')
             retire_code = retire_code.replace("queue_depth", 'metrics.get("queue_depth", 0)')
@@ -536,7 +599,7 @@ class NousCodeGen:
         self._emit("def clone_factory(cls, clone_name: str, clone_tier: str | None, runtime: NousRuntime) -> 'Soul_" + soul.name + "':")
         self._indent()
         self._emit(f"clone = cls(runtime)")
-        self._emit(f"clone.name = clone_name")
+        self._emit(f"clone.{self._sender_attr} = clone_name")
         if soul.mind:
             self._emit(f'clone.tier = clone_tier or "{soul.mind.tier.value}"')
         self._emit(f"return clone")
@@ -601,7 +664,7 @@ class NousCodeGen:
                 channel = f"cross_{stmt.target_world}_{stmt.message_type}"
             else:
                 channel = f"{soul_name}_{stmt.message_type}"
-            args_str = self._kv_to_python(stmt.args)
+            args_str = self._kv_to_python(stmt.args, stmt.message_type)
             self._emit(f'await self._runtime.channels.send("{channel}", {stmt.message_type}({args_str}))')
 
         elif isinstance(stmt, GuardNode):
@@ -745,6 +808,15 @@ class NousCodeGen:
             self._emit("replay_config=_replay_config,")
         self._dedent()
         self._emit(")")
+        contracts = tuple(
+            (msg.name, tuple(
+                (field.name, field.type_expr,
+                 None if field.default is None else self._value_to_python(field.default))
+                for field in msg.fields
+            ))
+            for msg in sorted(self.program.messages, key=lambda msg: msg.name)
+        )
+        self._emit(f"rt._message_contracts = {contracts!r}")
         self._emit_custom_sense_registration()
         has_telemetry = self.program.world and self.program.world.telemetry and self.program.world.telemetry.enabled
         if has_telemetry:
@@ -766,6 +838,7 @@ class NousCodeGen:
             self._emit(f"rt._telemetry_engine = _telemetry")
         self._emit_blank()
 
+        wake_channels: dict[str, str] = {}
         for soul in self.program.souls:
             sname = soul.name
             is_listener = sname in self._listeners
@@ -783,12 +856,15 @@ class NousCodeGen:
                         if msg_type:
                             listen_ch = f'"{first_src}_{msg_type}"'
 
+            wake_channels[sname] = listen_ch
             self._emit(f"_soul_{sname.lower()} = Soul_{sname}(rt)")
             self._emit(f"rt.add_soul(SoulRunner(")
             self._indent()
             self._emit(f'name="{sname}",')
             self._emit(f"wake_strategy={wake},")
             self._emit(f"instinct_fn=_soul_{sname.lower()}.instinct,")
+            if self._delivery_binding(soul):
+                self._emit(f"delivery_fn=_soul_{sname.lower()}._deliver,")
             self._emit(f"heal_fn=_soul_{sname.lower()}.heal,")
             self._emit(f"listen_channel={listen_ch},")
             self._emit(f"heartbeat_seconds=HEARTBEAT_SECONDS,")
@@ -822,7 +898,8 @@ class NousCodeGen:
                     self._emit(f"verify={m.verify},")
                     self._dedent()
                     self._emit(f"),")
-                    self._emit(f"clone_factory=lambda name, tier, rt=rt: Soul_{sn}.clone_factory(name, tier, rt),")
+                    self._emit(f"clone_factory=lambda name, tier, parent=_soul_{sn.lower()}: Soul_{sn}.clone_factory(name, tier, parent._runtime),")
+                    self._emit(f"listen_channel={wake_channels[sn]},")
                     self._dedent()
                     self._emit(f")")
                     if m.retire_trigger is not None:
@@ -1066,7 +1143,19 @@ class NousCodeGen:
                 for s in stmt.body:
                     if isinstance(s, SpeakNode):
                         return s.message_type
-        return None
+        # Preserve existing routes. Infer a deeper route only for one local message type.
+        pending = list(soul.instinct.statements)
+        local_types: set[str] = set()
+        while pending:
+            node = pending.pop()
+            if isinstance(node, SpeakNode) and not node.target_world:
+                local_types.add(node.message_type)
+            elif isinstance(node, IfNode):
+                pending.extend(node.then_body)
+                pending.extend(node.else_body)
+            elif isinstance(node, ForNode):
+                pending.extend(node.body)
+        return next(iter(local_types)) if len(local_types) == 1 else None
 
     def _emit_main(self) -> None:
         self._emit_blank()
@@ -1150,8 +1239,7 @@ class NousCodeGen:
                 args = self._args_to_python(expr.get("args", {}))
                 return f"{func}({args})"
             elif kind == "world_ref":
-                path = expr.get("path", "")
-                return f"world_config.{path}"
+                return self._world_config_literal(expr.get("path", ""))
             elif kind == "soul_field":
                 return f'souls["{expr["soul"]}"].{expr["field"]}'
             elif kind == "inline_if":
@@ -1161,7 +1249,7 @@ class NousCodeGen:
                 return f"({then} if {cond} else {else_})"
             elif kind == "message_construct":
                 msg_type = expr.get("type", "")
-                args = self._kv_to_python(expr.get("args", {}))
+                args = self._kv_to_python(expr.get("args", {}), msg_type)
                 return f"{msg_type}({args})"
             elif kind == "listen":
                 channel = f"{expr['soul']}_{expr['type']}"
@@ -1173,6 +1261,20 @@ class NousCodeGen:
             else:
                 return str(expr)
         return str(expr)
+
+    def _world_config_literal(self, path: str) -> str:
+        prefix, _, key = path.partition(".")
+        if prefix != "config" or not key or "." in key:
+            raise CodegenSemanticError(f"Unsupported world_config reference: world.{path}")
+        config = self.program.world.config if self.program.world else {}
+        if key not in config:
+            raise CodegenSemanticError(f"Missing world_config key: {key}")
+        value = config[key]
+        if isinstance(value, str) and len(value) >= 2 and value[0] == value[-1] == '"':
+            return repr(value[1:-1])
+        if type(value) in (int, bool) or (type(value) is float and math.isfinite(value)):
+            return repr(value)
+        raise CodegenSemanticError(f"Expected a scalar literal for world_config key: {key}")
 
     def _value_to_python(self, val: Any) -> str:
         if val is None:
@@ -1220,19 +1322,37 @@ class NousCodeGen:
             return ", ".join(parts)
         return str(args)
 
-    def _kv_to_python(self, kv: Any) -> str:
+    def _message_value(self, value: Any, expected: str) -> str:
+        expected = expected.removesuffix("?")
+        depth = 0
+        while expected.startswith("[") and expected.endswith("]"):
+            depth += 1
+            expected = expected[1:-1].removesuffix("?")
+        if expected != "SoulRef":
+            return self._expr_to_python(value)
+        if depth == 0 and value == "self":
+            return f"self.{self._sender_attr}"
+        self._needs_sender_ref = True
+        expr = self._expr_to_python(value)
+        return f"_nous_sender_ref({expr}, self, self.{self._sender_attr}, {depth})"
+
+    def _kv_to_python(self, kv: Any, message_type: str) -> str:
         if not kv:
             return ""
         if isinstance(kv, dict):
+            fields = self._message_fields.get(message_type, {})
             parts = []
             for k, v in kv.items():
-                parts.append(f"{k}={self._expr_to_python(v)}")
+                expr = self._message_value(v, fields.get(k, ""))
+                parts.append(f"{k}={expr}")
             return ", ".join(parts)
         return str(kv)
 
     def _type_to_python(self, type_expr: str) -> str:
         if type_expr.endswith("?"):
             inner = self._type_to_python(type_expr[:-1])
+            if "SoulRef" in type_expr:
+                return f"{inner} | None"
             return f"Optional[{inner}]"
         if type_expr.startswith("[") and type_expr.endswith("]"):
             inner = self._type_to_python(type_expr[1:-1])
@@ -1378,11 +1498,17 @@ def undefined_name_gate_available() -> bool:  # __s497_w1_gate_skip_honest_v1__
     return True
 
 
-def check_undefined_names(code: str, filename: str = "<generated>") -> list[tuple[int, str, str]]:
+def check_undefined_names(
+    code: str, filename: str = "<generated>", *, required: bool = False
+) -> list[tuple[int, str, str]]:
     try:  # __session85_gate_optional_pyflakes_v1__
         import pyflakes.api as _pf_api
         import pyflakes.messages as _pf_msg
-    except ModuleNotFoundError:
+    except ModuleNotFoundError as exc:
+        if required:
+            raise CodegenSemanticError(
+                "Undefined-name check unavailable. Install Pyflakes with pip install 'nous-lang[hot]' before using hot reload."
+            ) from exc
         import logging as _logging
         _logging.getLogger("nous.codegen").info(
             "undefined-name gate skipped: pyflakes not installed (dev/release-only dependency)"
@@ -1393,9 +1519,13 @@ def check_undefined_names(code: str, filename: str = "<generated>") -> list[tupl
 
     class _UndefReporter:
         def unexpectedError(self, fn: str, msg: str) -> None:
+            if required:
+                raise CodegenSemanticError(f"Pyflakes could not check {fn}: {msg}")
             return None
 
         def syntaxError(self, fn: str, msg: str, lineno: int, offset: int, text: str) -> None:
+            if required:
+                raise CodegenSemanticError(f"Generated Python syntax error at line {lineno}: {msg}")
             return None
 
         def flake(self, message: Any) -> None:
@@ -1408,8 +1538,10 @@ def check_undefined_names(code: str, filename: str = "<generated>") -> list[tupl
     return findings
 
 
-def assert_no_undefined_names(code: str, filename: str = "<generated>") -> None:
-    findings = check_undefined_names(code, filename)
+def assert_no_undefined_names(
+    code: str, filename: str = "<generated>", *, required: bool = False
+) -> None:
+    findings = check_undefined_names(code, filename, required=required)
     if findings:
         first_line, first_name, _cls = findings[0]
         detail = ", ".join(f"{n} (line {ln})" for (ln, n, _c) in findings)

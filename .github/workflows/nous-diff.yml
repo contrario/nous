@@ -6,26 +6,24 @@ on:
     paths:
       - '**.nous'
 
-permissions:
-  pull-requests: write
-  contents: read
+permissions: {}
+concurrency:
+  group: nous-diff-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   nous-diff:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      report: ${{ steps.diff.outputs.report }}
     steps:
       - name: Checkout PR head
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          path: head
-          persist-credentials: false
-
-      - name: Checkout base branch
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: base
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Python
@@ -33,58 +31,48 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install dependencies
-        run: pip install lark pydantic httpx
-
-      - name: Find changed .nous files
-        id: changed
+      - name: Install NOUS dependencies
+        run: python -m pip install .
+      - name: Compare committed inputs
+        id: diff
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          curl -s -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?per_page=100" \
-            | python3 -c "
-          import json, sys
-          files = json.load(sys.stdin)
-          nous = [f['filename'] for f in files if f['filename'].endswith('.nous') and f['status'] != 'removed']
-          with open('/tmp/changed_nous_files.txt', 'w') as fh:
-              fh.write('\n'.join(nous))
-          print(f'Found {len(nous)} changed .nous files')
-          "
-          count=$(grep -c . /tmp/changed_nous_files.txt 2>/dev/null || echo 0)
-          echo "count=$count" >> "$GITHUB_OUTPUT"
-          cat /tmp/changed_nous_files.txt
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python .github/scripts/pr_comment_generator.py "$BASE" "$HEAD"
 
-      - name: Run NOUS diff
-        if: steps.changed.outputs.count != '0'
+  publish:
+    needs: nous-diff
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Update the workflow comment
         env:
-          PYTHONPATH: ${{ github.workspace }}/head
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          REPORT: ${{ needs.nous-diff.outputs.report }}
+          RESULT: ${{ needs.nous-diff.result }}
         run: |
-          mkdir -p /tmp/nous_diffs
-          while IFS= read -r file; do
-            [ -z "$file" ] && continue
-            base_file="base/$file"
-            head_file="head/$file"
-            slug=$(echo "$file" | tr '/' '_' | sed 's/\.nous$//')
-            if [ -f "$base_file" ] && [ -f "$head_file" ]; then
-              python head/cli.py diff "$base_file" "$head_file" --json > "/tmp/nous_diffs/${slug}.json" 2>&1 || true
-            elif [ -f "$head_file" ]; then
-              echo '{"status":"new_file","file":"'"$file"'"}' > "/tmp/nous_diffs/${slug}.json"
-            fi
-          done < /tmp/changed_nous_files.txt
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/pulls/$PR" --jq .head.sha)" = "$HEAD" || exit 0
+          marker='<!-- nous-behavioral-diff -->'
+          body=$(jq -er 'if type == "string" then . else error("invalid report") end' <<< "${REPORT:-null}") || body=""
+          if [[ -z "$body" || ( "$RESULT" != "success" && "$body" != "## NOUS Behavioral Diff | Incomplete"* ) ]]; then
+            body="## NOUS Behavioral Diff | Incomplete"
+          fi
+          existing=$(gh api --paginate "$repo/issues/$PR/comments?per_page=100" \
+            --jq '.[] | select(.user.login=="github-actions[bot]" and (.body | startswith("<!-- nous-behavioral-diff -->"))) | .id')
+          endpoint="$repo/issues/$PR/comments"
+          method=POST
+          if [[ -n "$existing" ]]; then
+            endpoint="$repo/issues/comments/${existing%%$'\n'*}"
+            method=PATCH
+          fi
+          gh api --silent --method "$method" "$endpoint" -f body="$marker
+          $body
 
-      - name: Generate PR comment
-        if: steps.changed.outputs.count != '0'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          REPO: ${{ github.repository }}
-        run: |
-          python head/.github/scripts/pr_comment_generator.py \
-            --diff-dir /tmp/nous_diffs \
-            --changed-files /tmp/changed_nous_files.txt
-
-      - name: No .nous changes
-        if: steps.changed.outputs.count == '0'
-        run: echo "No .nous files changed."
+          Revision \`${HEAD}\`"
+          [[ -n "$REPORT" && "$body" != "## NOUS Behavioral Diff | Incomplete"* ]]

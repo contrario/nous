@@ -1,0 +1,35 @@
+world Local {
+    heartbeat = 1s
+}
+message Parcel {
+    serial: int
+}
+soul Sender {
+    mind: local-ollama @ Tier1
+    memory {
+        counter: int = 0
+    }
+    instinct {
+        remember counter += 1
+        speak Parcel(serial: counter)
+    }
+    heal {
+        on timeout => retry(1, exponential)
+    }
+}
+soul Receiver {
+    mind: local-ollama @ Tier1
+    memory {
+        seen: int = 0
+    }
+    instinct {
+        let item = listen Sender::Parcel
+        remember seen = item.serial
+    }
+    heal {
+        on timeout => retry(1, exponential)
+    }
+}
+nervous_system {
+    Sender -> Receiver
+}

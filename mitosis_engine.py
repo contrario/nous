@@ -80,6 +80,7 @@ class MitosisEngine:
         self._clone_factories: dict[str, Callable[..., Any]] = {}
         self._soul_listen_channels: dict[str, Optional[str]] = {}
         self._alive = True
+        self._clone_tasks: dict[str, asyncio.Task] = {}
         self._total_clones = 0
         self._total_verified = 0
         self._total_rejected = 0
@@ -130,7 +131,8 @@ class MitosisEngine:
         while self._alive:
             try:
                 await asyncio.sleep(self._check_interval)
-                await self._check_all()
+                if self._alive:
+                    await self._check_all()
             except asyncio.CancelledError:
                 break
             except Exception as e:
@@ -146,6 +148,14 @@ class MitosisEngine:
                 await self._check_retirement(soul_name, config)
             except Exception as e:
                 log.error(f"Retirement check failed for {soul_name}: {e}")
+
+    async def _trigger_metrics(self, soul_name: str, metrics: MitosisMetrics) -> dict[str, Any]:
+        eval_dict = metrics.to_eval_dict()
+        parent = self._find_runner(soul_name)
+        if parent and parent._delivery is not None and parent._listen_channel:
+            channel = await self._runtime.channels.get(parent._listen_channel)
+            eval_dict["queue_depth"] = channel.pending
+        return eval_dict
 
     async def _check_retirement(self, soul_name: str, config: MitosisConfig) -> None:
         if config.retire_trigger_fn is None:
@@ -164,7 +174,7 @@ class MitosisEngine:
         if not metrics:
             return
 
-        eval_dict = metrics.to_eval_dict()
+        eval_dict = await self._trigger_metrics(soul_name, metrics)
         try:
             should_retire = config.retire_trigger_fn(eval_dict)
         except Exception as e:
@@ -185,14 +195,21 @@ class MitosisEngine:
             f"  Reason: retire_trigger condition met"
         )
 
-        await self._retire_clone(soul_name, clone_to_retire)
-        self._last_retirement[soul_name] = now
+        if await self._retire_clone(soul_name, clone_to_retire):
+            self._last_retirement[soul_name] = now
 
-    async def _retire_clone(self, parent_name: str, record: CloneRecord) -> None:
+    async def _retire_clone(self, parent_name: str, record: CloneRecord) -> bool:
+        if not any(r is record for r in self._clones.get(parent_name, [])):
+            return False
         runner = self._find_runner(record.clone_name)
         if runner:
+            if runner._active_deliveries:
+                return False
             runner.stop()
-            await asyncio.sleep(0.1)
+            task = self._clone_tasks.pop(record.clone_name, None)
+            if task is not None:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
             self._runtime.remove_soul(record.clone_name)
             log.info(f"  Clone runner stopped: {record.clone_name}")
 
@@ -219,6 +236,8 @@ class MitosisEngine:
             f"  ═══ RETIREMENT COMPLETE ═══"
         )
 
+        return True
+
     async def _check_soul(self, soul_name: str, config: MitosisConfig) -> None:
         active_clones = len(self._clones.get(soul_name, []))
         if active_clones >= config.max_clones:
@@ -233,7 +252,7 @@ class MitosisEngine:
         if not metrics:
             return
 
-        eval_dict = metrics.to_eval_dict()
+        eval_dict = await self._trigger_metrics(soul_name, metrics)
         try:
             should_split = config.trigger_fn(eval_dict)
         except Exception as e:
@@ -247,7 +266,7 @@ class MitosisEngine:
             f"═══ MITOSIS TRIGGERED: {soul_name} ═══\n"
             f"  Metrics: cycles={metrics.cycle_count}, "
             f"latency={metrics.last_latency_ms:.0f}ms, "
-            f"queue={metrics.queue_depth}"
+            f"queue={eval_dict['queue_depth']}"
         )
 
         clone_index = active_clones + 1
@@ -268,8 +287,8 @@ class MitosisEngine:
             report = "verification_skipped"
             log.info(f"  Verification skipped for {clone_name}")
 
-        await self._spawn_clone(soul_name, clone_name, clone_index, config, report)
-        self._last_mitosis[soul_name] = now
+        if await self._spawn_clone(soul_name, clone_name, clone_index, config, report):
+            self._last_mitosis[soul_name] = now
 
     async def _verify_clone(
         self,
@@ -369,27 +388,45 @@ class MitosisEngine:
         clone_index: int,
         config: MitosisConfig,
         verification_result: str,
-    ) -> None:
+    ) -> bool:
         from runtime import SoulRunner, SoulWakeStrategy
 
+        def reject(reason: str) -> bool:
+            self._total_rejected += 1
+            log.warning(f"Clone {clone_name} refused: {reason}")
+            return False
+
         factory = self._clone_factories.get(parent_name)
-        if not factory:
-            log.error(f"No clone factory for {parent_name}")
-            return
+        parent_runner = self._find_runner(parent_name)
+        if not self._alive or not factory or not parent_runner:
+            return reject("inactive engine or missing parent or factory")
+        if self._configs.get(parent_name) is not config or self._find_runner(clone_name):
+            return reject("stale registration or duplicate name")
+        parent_listen = parent_runner._listen_channel
+        registered = self._soul_listen_channels.get(parent_name)
+        if registered is not None and registered != parent_listen:
+            return reject("registered channel differs from the parent")
+        if parent_runner.wake_strategy == SoulWakeStrategy.LISTENER and not parent_listen:
+            return reject("listener without a channel")
 
         clone_soul = factory(clone_name, config.clone_tier)
-
-        parent_runner = self._find_runner(parent_name)
-        if not parent_runner:
-            log.error(f"Parent runner {parent_name} not found")
-            return
-
-        parent_listen = self._soul_listen_channels.get(parent_name)
+        delivery = None
+        if parent_runner._delivery is not None:
+            owner = getattr(parent_runner._instinct, "__self__", None)
+            delivery = getattr(clone_soul, "_deliver", None)
+            if (getattr(parent_runner._delivery, "__self__", None) is not owner
+                    or any(getattr(r._instinct, "__self__", None) is clone_soul for r in self._runtime._runners)
+                    or getattr(clone_soul, "_runtime", None) is not self._runtime
+                    or getattr(delivery, "__self__", None) is not clone_soul
+                    or getattr(delivery, "__func__", None) is not getattr(parent_runner._delivery, "__func__", None)):
+                return reject("incompatible delivery binding")
 
         clone_runner = SoulRunner(
             name=clone_name,
             wake_strategy=parent_runner.wake_strategy,
             instinct_fn=clone_soul.instinct,
+            delivery_fn=delivery,
+            model=parent_runner._model,
             heal_fn=clone_soul.heal,
             listen_channel=parent_listen,
             heartbeat_seconds=parent_runner._heartbeat,
@@ -410,7 +447,7 @@ class MitosisEngine:
         self._clones[parent_name].append(record)
         self._total_clones += 1
 
-        asyncio.create_task(clone_runner.run(self._runtime.channels))
+        self._clone_tasks[clone_name] = asyncio.create_task(clone_runner.run(self._runtime.channels))
 
         log.info(
             f"  Clone DEPLOYED: {clone_name}\n"
@@ -420,8 +457,16 @@ class MitosisEngine:
             f"  ═══ MITOSIS COMPLETE ═══"
         )
 
+        return True
+
     def stop(self) -> None:
         self._alive = False
+        for name, task in self._clone_tasks.items():
+            runner = self._find_runner(name)
+            if runner:
+                runner.stop()
+            if not runner or not runner._active_deliveries:
+                task.cancel()
 
     def status(self) -> dict[str, Any]:
         result: dict[str, Any] = {
