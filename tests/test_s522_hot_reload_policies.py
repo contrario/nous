@@ -115,7 +115,8 @@ def test_recording_turned_on_or_off_beside_a_policy_refuses(
     assert engine._reload_count == 0 and _blocked(rt) is before
 
 
-@pytest.mark.parametrize("policies", ["", _policy()])
+@pytest.mark.parametrize("policies", ["", _policy()],
+                         ids=["none", "blocking"])
 def test_the_same_policies_reload_and_stay_in_force(tmp_path, policies) -> None:
     rt, engine, f = _start(tmp_path, _source(tmp_path, policies))
     instinct = rt._runners[0]._instinct

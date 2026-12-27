@@ -21,7 +21,8 @@ _KATS: list[tuple[bytes, str]] = [
 ]
 
 
-@pytest.mark.parametrize("data,expected", _KATS)
+@pytest.mark.parametrize("data,expected", _KATS,
+                         ids=["empty", "abc", "fox", "a200"])
 def test_keccak256_known_answer_vectors(data: bytes, expected: str) -> None:
     assert keccak256(data).hex() == expected
 

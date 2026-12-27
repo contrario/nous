@@ -5,6 +5,51 @@
 ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
 
 
+## [15.0.0]  <!-- __s522_changelog_v15_0_0__ -->
+
+### Changed  <!-- __s522_changelog_breaking_v1__ -->
+
+These can stop a program that ran on 14.0.0, or change what it does:
+
+- A listener acts on every message, not on every second one (see Fixed).
+  It runs up to twice as many cycles as on 14.0.0, so its model calls and
+  their cost can double.
+- Policies: a `block` or `abort_cycle` policy whose signal raises an error
+  now stops the action. 14.0.0 skipped the policy and the action went on.
+  If the policy engine itself fails, the action stops when such a policy
+  is declared for that gate. The error is written to the
+  `governance.intervention` event. An error in a policy with any other
+  action is written and the action proceeds.
+- `nous run --hot` needs Pyflakes, at startup and for every edit. Install
+  `nous-lang[hot]` or `nous-lang[all]`.
+- Hot reload refuses an edit it cannot apply whole, and the running
+  program keeps its souls: changed policies, changed message contracts, a
+  changed wake route, changed mitosis registrations, live clones, a
+  changed delivery mode and, with a policy declared, recording turned on
+  or off. 14.0.0 did not check for these, and dropped a changed policy
+  with no error.
+- Python generation stops on a `world.config` reference that is missing,
+  nested or not a scalar (see Fixed).
+- A field declared as `SoulRef` receives the sending soul's name as a
+  string when the value is `self` (see Fixed). Regenerate Python output to
+  pick this up.
+- A supervised local listener checks its budget before it takes a message
+  from the queue. A refused check leaves the message in the queue. 14.0.0
+  took the message first and dropped it. If the check itself raises, the
+  listener stops and waits for an explicit recovery request
+  (`listener_status`, `request_listener_recovery`). This holds for a
+  listener whose instinct starts with `let x = listen ...` on its one
+  source, in a program with no topology, recording or emotions.
+
+### Added  <!-- __s522_changelog_added_v1__ -->
+
+- Validator warnings, never errors, on a blocking policy: PL008, no gate
+  stops an action for it; PL009, its signal reads a name its gate does not
+  have; PL010, its world does not record.
+- `nous verify-coverage` prints `ENFORCEABLE` or `DECLARED ONLY` for each
+  blocking policy under its verdict. Verdicts and exit codes are unchanged.
+- The `hot` extra, which installs Pyflakes.
+
 ### Fixed
 
 - A listener acts on the message that woke it. The runner took one message
@@ -28,6 +73,25 @@
 - Hot reload checks generated Python for undefined names before replacing
   live callbacks. Install `nous-lang[hot]` or `nous-lang[all]` to use
   `nous run --hot`. See [hot reload](docs/HOT_RELOAD.md).
+- Replay steps over the audit event of a policy that let its action
+  proceed. Such a log did not replay on 14.0.0.
+
+### Notes  <!-- __s522_changelog_why_major_v1__ -->
+
+- 15.0.0 is a major version because of the first list above. No command,
+  option or module is removed.
+- What a policy does not do, in 15.0.0 as before: policies are asked only
+  while the run is recorded (`replay` enabled, mode `record`); of the
+  three gates only `sense.invoke` stops its action. A memory field is
+  written before its policy is asked, and no generated program sends a
+  model call through a gate. PL008 and PL010 say so at compile time.
+- Listeners that still lose messages, in 15.0.0 as before: with a
+  `topology` a listener is not woken by the messages sent to it, and the
+  JavaScript target acts on every second one.
+- In-process queues are not durable: a restart loses what is queued.
+- The price table is 14.0.0's.
+- The test floor is 5976; the suite passes 5977.
+
 
 ## [14.0.0]  <!-- __s520_changelog_v14_0_0__ -->
 
