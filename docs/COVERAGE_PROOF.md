@@ -348,3 +348,13 @@ than sign an unbounded case-split. `var * var` stays REFUSED: bilinear
 constraints are outside QF_LRA and no cheap stdlib certificate exists.
 Chain (envelope-binding) + bundle composition is REFUSED at dossier
 build until the chain verifier learns bundle certificates.
+
+## Where the policies run  <!-- __s522_coverage_doc_label_v1__ -->
+
+The proof is about the declared signals. It does not say that a gate runs
+them. Under the verdict, `nous verify-coverage` prints one line per blocking
+policy: ENFORCEABLE when a generated program asks the policy before the
+action, DECLARED ONLY with the reason when it does not. The label is a static
+read of the declaration, not a proof, and the exit code does not depend on
+it. In `aml_transaction_governance.nous` and `loan_approval.nous` every
+blocking policy is DECLARED ONLY.

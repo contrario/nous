@@ -126,8 +126,12 @@ class ReplayContext:
         corresponding InterventionError after the audit emission so the
         caller never proceeds to the real side-effect.
 
-        Replay / off mode: no-op (determinism preserved; governance events
-        are reproduced from the recorded log).
+        If the engine itself fails, the action is stopped when a block or
+        abort_cycle policy is declared for this gate, and proceeds with an
+        audit event when none is.  # __s522_gate_fail_closed_v1__
+
+        Replay / off mode: no-op. Replay steps over the audit events of
+        policies that let the action proceed.
         """
         engine = self._intervention_engine
         if engine is None or not getattr(engine, "enabled", False):
@@ -135,14 +139,11 @@ class ReplayContext:
         if self._mode != "record":
             return
 
-        try:
-            from intervention import (
-                InterventionBlocked,
-                InterventionAborted,
-                InterventionError,
-            )
-        except Exception:
-            return
+        from intervention import (
+            InterventionAborted,
+            InterventionBlocked,
+            InterventionError,
+        )
 
         class _ProbeEvent:
             __slots__ = (
@@ -168,14 +169,19 @@ class ReplayContext:
         except InterventionError as exc:
             self._emit_intervention_audit(soul, cycle, exc.outcome)
             raise
-        except Exception:
-            return
+        except Exception as exc:
+            failed = engine.failure_outcome(kind, exc)
+            self._emit_intervention_audit(soul, cycle, failed)
+            if failed.action == "abort_cycle":
+                raise InterventionAborted(failed) from exc
+            if failed.action == "block":
+                raise InterventionBlocked(failed) from exc
+            return None
 
         # __inject_message_replay_v1__
-        if outcome.triggered:
+        if outcome.triggered or outcome.errors:
             self._emit_intervention_audit(soul, cycle, outcome)
-            return outcome
-        return None
+        return outcome if outcome.triggered else None
 
     def _emit_intervention_audit(
         self,
@@ -538,11 +544,22 @@ class ReplayContext:
     # ─────────────────────────────────────────────────────────
     # Internal: replay event matching
     # ─────────────────────────────────────────────────────────
+    def _next_recorded(self) -> Optional[Event]:
+        """The next event that is not the audit of a policy that let its
+        action proceed. A recorded block or abort_cycle is not stepped over:
+        the caller sees it and diverges.  # __s522_replay_skips_audit_v1__"""
+        assert self._store is not None
+        while True:
+            ev = self._store.next_event()
+            if (ev is None or ev.kind != "governance.intervention"
+                    or ev.data.get("action") in ("block", "abort_cycle")):
+                return ev
+
     def _expect_event(
         self, soul: str, cycle: int, kind: str, key: Optional[str],
     ) -> Event:
         assert self._store is not None
-        ev = self._store.next_event()
+        ev = self._next_recorded()
         if ev is None:
             raise ReplayDivergence(soul, cycle, kind, key or "", None)
         if ev.soul != soul or ev.cycle != cycle or ev.kind != kind:
@@ -557,7 +574,7 @@ class ReplayContext:
         self, soul: str, cycle: int, kinds: tuple[str, ...], key: Optional[str],
     ) -> Event:
         assert self._store is not None
-        ev = self._store.next_event()
+        ev = self._next_recorded()
         if ev is None:
             raise ReplayDivergence(soul, cycle, kinds[0], key or "", None)
         if ev.soul != soul or ev.cycle != cycle or ev.kind not in kinds:

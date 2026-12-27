@@ -28,6 +28,16 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 from risk_engine import RiskEngine, RiskAssessment
+from risk_engine import _SANDBOX_BUILTINS
+
+# Names a signal can read at any gate, beside the gate's own: the engine's
+# namespace (RiskEngine.assess) and the sandbox's functions.
+_SIGNAL_BUILTINS: frozenset[str] = frozenset(_SANDBOX_BUILTINS)
+SIGNAL_BASE_NAMES: frozenset[str] = _SIGNAL_BUILTINS | frozenset({
+    "seq_id", "soul", "cycle", "kind", "data",
+    "value", "count", "mean", "std", "recent",
+})
+
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +48,85 @@ _VALID_ACTIONS: frozenset[str] = frozenset({
     "abort_cycle",
     "inject_message",
 })
+
+
+BLOCKING_ACTIONS: frozenset[str] = frozenset({"block", "abort_cycle"})
+
+# The three gates of replay_runtime.py and the names each hands a signal.
+# The validator and nous verify-coverage read this table; a test holds it
+# to what the runtime hands over.  # __s522_probe_table_v1__
+GATE_PROBES: dict[str, frozenset[str]] = {
+    "sense.invoke": frozenset({"sense", "args", "key"}),
+    "llm.request": frozenset({
+        "provider", "model", "prompt_hash", "messages_preview",
+        "temperature", "seed", "key",
+    }),
+    "memory.write": frozenset({"field", "old", "new"}),
+}
+
+# Why a blocking policy on a gate does not stop the action of a program that
+# `nous run` generates. A gate leaves this table when that stops being true.
+_GATES_THAT_DO_NOT_STOP: dict[str, str] = {
+    "llm.request": "no generated program sends a model call through this gate",
+    "memory.write": "the field is already written when this gate asks",
+}
+
+
+def _signal_names(expr: Any) -> set[str]:
+    """Free names of a parsed policy signal."""
+    if isinstance(expr, str):
+        root = expr.split(".", 1)[0]
+        return {root} if root.isidentifier() else set()
+    if isinstance(expr, (list, tuple)):
+        return set().union(*(_signal_names(x) for x in expr))
+    if isinstance(expr, dict):
+        # names the generated predicate reads without the source naming them
+        if expr.get("kind") == "world_ref":
+            return {"world_config"}
+        if expr.get("kind") == "message_construct":
+            return {str(expr.get("type", ""))}
+        skip = {"kind", "op", "attr", "method", "path", "type"}
+        parts = (expr.values() if "kind" not in expr else
+                 (v for k, v in expr.items() if k not in skip))
+        return set().union(*(_signal_names(v) for v in parts))
+    return set()
+
+
+def policy_enforcement(policy: Any, world: Any) -> list[tuple[str, str]]:
+    """Why a declared blocking policy does not stop what it names.
+
+    Returns (code, message) pairs; an empty list means that the gate asks the
+    policy before the action, in a program `nous run` generates. Static: it
+    reads the declaration and runs nothing.  # __s522_policy_enforcement_v1__
+    """
+    if getattr(policy, "action", None) not in BLOCKING_ACTIONS:
+        return []
+    kind = getattr(policy, "kind", None)
+    if kind and kind not in GATE_PROBES:
+        return [("PL008", f"no gate has the kind '{kind}'")]
+    if kind in _GATES_THAT_DO_NOT_STOP:
+        return [("PL008", f"kind '{kind}': {_GATES_THAT_DO_NOT_STOP[kind]}")]
+    out: list[tuple[str, str]] = []
+    probes = ([GATE_PROBES[kind]] if kind else list(GATE_PROBES.values()))
+    known = frozenset.intersection(*probes) | SIGNAL_BASE_NAMES
+    unknown = sorted(_signal_names(getattr(policy, "signal", None)) - known)
+    if unknown:
+        where = f"at {kind}" if kind else "at every gate, and it has no kind"
+        out.append((
+            "PL009",
+            f"the signal reads {', '.join(unknown)}, not there {where}; "
+            f"reading it is an error, and an error stops the action. There: "
+            f"{', '.join(sorted(known - _SIGNAL_BUILTINS))}",
+        ))
+    replay = getattr(world, "replay", None)
+    if not (getattr(replay, "enabled", False)
+            and getattr(replay, "mode", "off") == "record"):
+        out.append((
+            "PL010",
+            "the world does not record (replay enabled, mode record), and "
+            "policies are asked only while it does",
+        ))
+    return out
 
 
 @dataclass(frozen=True)
@@ -52,10 +141,12 @@ class InterventionOutcome:
     event_seq_id: int
     inject_role: str = ""
     inject_content: str = ""
+    # "policy: error" of each policy whose signal raised, and of the engine.
+    errors: tuple[str, ...] = ()  # __s522_fail_closed_v1__
 
     def to_audit_data(self) -> dict[str, Any]:
         """Serialise for governance.intervention event payload."""
-        return {
+        data: dict[str, Any] = {
             "action": self.action,
             "policies": list(self.policy_names),
             "score": self.score,
@@ -65,6 +156,9 @@ class InterventionOutcome:
             "inject_content": self.inject_content,
             "triggering_event_seq_id": self.event_seq_id,
         }
+        if self.errors:
+            data["errors"] = list(self.errors)
+        return data
 
 
 class InterventionError(Exception):
@@ -130,6 +224,30 @@ class InterventionEngine:
             return "log_only"
         return a
 
+    def blocking_policies_at(self, kind: str) -> tuple[str, ...]:
+        """Names of the block and abort_cycle policies asked at a gate."""
+        return tuple(
+            r.name for r in self._rules
+            if (not r.kind_filter or kind in r.kind_filter)
+            and self.action_for(r.name) in BLOCKING_ACTIONS
+        )
+
+    def failure_outcome(self, kind: str, error: BaseException
+                        ) -> InterventionOutcome:
+        """The outcome when check() itself fails: the most severe blocking
+        action declared for the gate, else log_only."""
+        names = self.blocking_policies_at(kind)
+        return InterventionOutcome(
+            triggered=bool(names),
+            action=self._resolve_action([self.action_for(n) for n in names]),
+            policy_names=names,
+            score=0.0,
+            reasons=(),
+            event_kind=kind,
+            event_seq_id=0,
+            errors=(f"engine: {type(error).__name__}: {error}",),
+        )
+
     @staticmethod
     def _resolve_action(triggered_actions: list[str]) -> str:
         """
@@ -158,6 +276,10 @@ class InterventionEngine:
         """
         Evaluate event against all policies. Returns outcome.
         Raises InterventionBlocked / InterventionAborted on severe actions.
+
+        A block or abort_cycle policy whose signal raises counts as triggered:
+        there is no default deny here, so to skip it would be to allow. A
+        policy with another action does not trigger; its error is in errors.
         """
         if self._engine is None:
             return InterventionOutcome(
@@ -174,6 +296,13 @@ class InterventionEngine:
         assessment: RiskAssessment = self._engine.assess(event)
 
         triggered_names: list[str] = list(assessment.triggered_rules)
+        errors: tuple[str, ...] = tuple(
+            f"{name}: {err}" for name, err in assessment.errored_rules
+        )
+        triggered_names.extend(
+            name for name, _ in assessment.errored_rules
+            if self.action_for(name) in BLOCKING_ACTIONS
+        )
 
         if not triggered_names:
             return InterventionOutcome(
@@ -184,6 +313,7 @@ class InterventionEngine:
                 reasons=(),
                 event_kind=getattr(event, "kind", ""),
                 event_seq_id=int(getattr(event, "seq_id", 0)),
+                errors=errors,
             )
 
         per_policy_actions: list[str] = [
@@ -205,6 +335,7 @@ class InterventionEngine:
             reasons=reasons_tuple,
             event_kind=getattr(event, "kind", ""),
             event_seq_id=int(getattr(event, "seq_id", 0)),
+            errors=errors,
         )
 
         if resolved == "inject_message":
@@ -219,6 +350,7 @@ class InterventionEngine:
                 event_seq_id=int(getattr(event, "seq_id", 0)),
                 inject_role=inject_data.get("role", "system"),
                 inject_content=inject_data.get("content", ""),
+                errors=errors,
             )
 
         if resolved == "block":

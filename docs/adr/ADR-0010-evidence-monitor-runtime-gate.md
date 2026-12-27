@@ -197,7 +197,22 @@ ADR-0005 is superseded, not corrected in place. Its record stands.
 - S265: the embedded verifier strings in dossier.py and tb_check.py were read
   in full and found to be scoped per function and accurate, so they are not in
   the correction set.
+- S522: correction, measured at commit 67dc4424. The Context above calls the
+  chat API a production surface of the gate and says that a declared blocking
+  action stops the action before its side effect. Read and run at S522:
+  nous_api_server.py builds its ReplayContext with no policy engine; no
+  program generated from the tree's .nous files sends a model call through
+  record_or_replay_llm; and the generated code assigns a memory field before
+  record_memory_write asks the policy. Of the three gates, sense.invoke alone
+  stops the action, and only while the run is recorded.
+- S522: a blocking policy whose signal raised used to be skipped, so the
+  action proceeded. It now counts as triggered, because there is no default
+  deny behind it. The validator warns (PL008, PL009, PL010) when a declared
+  blocking policy is one that no gate stops an action for, and nous
+  verify-coverage prints ENFORCEABLE or DECLARED ONLY per policy.
 
 ## Still true?
 
 YES (S265, first entry).
+
+IN PART (S522): for sense.invoke, in a recorded run. See the ledger above.

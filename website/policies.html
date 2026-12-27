@@ -196,9 +196,9 @@ a{text-decoration:none;color:inherit;transition:opacity 0.2s}
           <label class="hint" style="padding:0">Sample</label>
           <select id="sampleSelect" onchange="loadSample(this.value)">
             <option value="">— choose —</option>
-            <option value="basic">Basic: cost gate (block)</option>
+            <option value="basic">Basic: sense gate (block)</option>
             <option value="inject">Inject: safety prompt</option>
-            <option value="memory">Memory: field guard</option>
+            <option value="memory">Memory: field audit</option>
             <option value="multi">Multi-policy world</option>
           </select>
         </div>
@@ -232,14 +232,20 @@ a{text-decoration:none;color:inherit;transition:opacity 0.2s}
 </div>
 
 <script>
+// A blocking policy stops a sense call, while the run is recorded.
+// __s522_policy_samples_v1__
 var SAMPLES = {
   basic: [
     'world Trader {',
     '    heartbeat = 5s',
+    '    replay { enabled: true',
+    '        mode: record',
+    '        store: jsonl',
+    '        path: "run.jsonl" }',
     '',
-    '    policy BlockHighCost {',
-    '        kind: "llm.request"',
-    '        signal: cost > 0.05',
+    '    policy BlockShell {',
+    '        kind: "sense.invoke"',
+    '        signal: sense == "shell_exec"',
     '        weight: 10.0',
     '        action: block',
     '    }',
@@ -250,6 +256,7 @@ var SAMPLES = {
     '    senses: [http_get]',
     '    memory { balance: float = 1000.0 }',
     '    instinct { let b = balance }',
+    '    heal { on timeout => retry(2, exponential) }',
     '}',
     ''
   ].join('\n'),
@@ -272,6 +279,7 @@ var SAMPLES = {
     '    senses: [http_get]',
     '    memory { turns: int = 0 }',
     '    instinct { let t = turns + 1 }',
+    '    heal { on timeout => retry(2, exponential) }',
     '}',
     ''
   ].join('\n'),
@@ -279,11 +287,11 @@ var SAMPLES = {
     'world SecretKeeper {',
     '    heartbeat = 10s',
     '',
-    '    policy BlockSensitiveField {',
+    '    policy AuditSensitiveField {',
     '        kind: "memory.write"',
     '        signal: field == "secret"',
     '        weight: 10.0',
-    '        action: block',
+    '        action: intervene',
     '    }',
     '',
     '    policy AuditPublicWrites {',
@@ -299,30 +307,35 @@ var SAMPLES = {
     '    senses: [http_get]',
     '    memory { public: string = "ok", secret: string = "" }',
     '    instinct { let p = public }',
+    '    heal { on timeout => retry(2, exponential) }',
     '}',
     ''
   ].join('\n'),
   multi: [
     'world PaymentProcessor {',
     '    heartbeat = 3s',
+    '    replay { enabled: true',
+    '        mode: record',
+    '        store: jsonl',
+    '        path: "run.jsonl" }',
     '',
-    '    policy AbortOnCriticalCost {',
-    '        kind: "llm.request"',
-    '        signal: cost > 0.20',
-    '        weight: 20.0',
+    '    policy AbortOnShell {',
+    '        kind: "sense.invoke"',
+    '        signal: sense == "shell_exec"',
+    '        weight: 10.0',
     '        action: abort_cycle',
     '    }',
     '',
-    '    policy BlockHighValue {',
-    '        kind: "llm.request"',
-    '        signal: cost > 0.05',
+    '    policy BlockPost {',
+    '        kind: "sense.invoke"',
+    '        signal: sense == "http_post"',
     '        weight: 10.0',
     '        action: block',
     '    }',
     '',
-    '    policy WarnMediumCost {',
-    '        kind: "llm.request"',
-    '        signal: cost > 0.01',
+    '    policy WarnLateCycle {',
+    '        kind: "sense.invoke"',
+    '        signal: cycle > 100',
     '        weight: 3.0',
     '        action: intervene',
     '    }',
@@ -349,6 +362,7 @@ var SAMPLES = {
     '    senses: [http_get]',
     '    memory { x: int = 0 }',
     '    instinct { let y = x + 1 }',
+    '    heal { on timeout => retry(2, exponential) }',
     '}',
     ''
   ].join('\n')

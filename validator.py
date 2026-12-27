@@ -598,6 +598,17 @@ class NousValidator:
                     loc,
                 )
 
+            # PL008 to PL010, warnings: a policy no gate runs is still the
+            # input of the coverage proof.
+            # __s522_policy_enforcement_warnings_v1__
+            from intervention import policy_enforcement
+            for code, why in policy_enforcement(policy, self.program.world):
+                self.result.warn(
+                    code,
+                    f"Policy {policy.name} declares {policy.action}: {why}.",
+                    loc,
+                )
+
     def _check_sequence_law_events(self) -> None:  # __phase2_stage2_events_validator_v1__
         world = self.program.world
         if world is None:

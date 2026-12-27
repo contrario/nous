@@ -43,6 +43,7 @@ from parser import parse_nous
 from smt_emit import SMTSpec, with_coverage
 from smt_verify import verify_coverage
 from policy_coverage import CoverageEmitError, build_threshold_claim
+from intervention import BLOCKING_ACTIONS, policy_enforcement
 
 
 _THRESHOLD_SHELL = (
@@ -119,6 +120,24 @@ def _format(result: Any, threshold: str) -> str:
     return "\n".join(lines)
 
 
+def _enforcement_lines(policies: list[Any], world: Any) -> list[str]:
+    """One line per blocking policy: whether a gate asks it before the
+    action. The verdict is about the declared signals; this is about where
+    they run. Exit codes do not read it.  # __s522_coverage_label_v1__"""
+    lines: list[str] = []
+    for p in policies:
+        if p.action not in BLOCKING_ACTIONS:
+            continue
+        why = policy_enforcement(p, world)
+        if why:
+            lines.append(f"policy {p.name}: DECLARED ONLY -- "
+                         + "; ".join(m for _, m in why))
+        else:
+            lines.append(f"policy {p.name}: ENFORCEABLE -- asked at "
+                         "sense.invoke, before the sense runs")
+    return lines
+
+
 def cmd_verify_coverage(args: argparse.Namespace) -> int:
     src_path = Path(args.file)
     if not src_path.is_file():
@@ -157,6 +176,8 @@ def cmd_verify_coverage(args: argparse.Namespace) -> int:
     timeout_ms: int = int(getattr(args, "timeout_ms", 30_000))
     result = verify_coverage(spec, timeout_ms=timeout_ms)
     print(_format(result, args.threshold))
+    for line in _enforcement_lines(policies, program.world):
+        print(line)
 
     if result.verdict in ("proven", "vacuous"):
         return 0

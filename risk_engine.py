@@ -85,6 +85,9 @@ class RiskAssessment:
     score: float
     triggered_rules: tuple[str, ...]
     reasoning: str
+    # (rule, error) of every rule whose extract or predicate raised. Not in
+    # to_dict: the offline report keeps its shape.  # __s522_errored_rules_v1__
+    errored_rules: tuple[tuple[str, str], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -210,6 +213,7 @@ class RiskEngine:
         """Evaluate all rules against a single event. Updates rolling state."""
         triggered: list[str] = []
         reasons: list[str] = []
+        errored: list[tuple[str, str]] = []
         total_weight = 0.0
         hit_weight = 0.0
 
@@ -233,6 +237,7 @@ class RiskEngine:
                         extracted_value = float(v)
                 except Exception as e:
                     reasons.append(f"{rule.name}: extract_error={e}")
+                    errored.append((rule.name, f"extract_error={e}"))
                     continue
 
             stats = self._rolling_stats(event.soul, rule)
@@ -265,6 +270,7 @@ class RiskEngine:
                 result = _safe_eval(rule.predicate, namespace)
             except Exception as e:
                 reasons.append(f"{rule.name}: predicate_error={e}")
+                errored.append((rule.name, f"predicate_error={e}"))
                 if extracted_value is not None:
                     self._update_rolling(event.soul, rule, extracted_value)
                 continue
@@ -294,6 +300,7 @@ class RiskEngine:
             score=score,
             triggered_rules=tuple(triggered),
             reasoning="; ".join(reasons) if reasons else "no_triggers",
+            errored_rules=tuple(errored),
         )
 
     def assess_events(self, events: Iterable[Event]) -> Iterator[RiskAssessment]:

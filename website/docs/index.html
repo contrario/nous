@@ -1517,7 +1517,7 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
 </table>
 
 <h3>Three sites, one symmetry</h3>
-<p>The intervention hook fires at every runtime boundary where a soul reaches outside itself:</p>
+<!-- __s522_docs_policy_gate_v1__ --><p>A policy is asked at three sites, and only while the run is recorded (a <code>replay</code> block with <code>enabled: true</code> and <code>mode: record</code>). Of the three, <code>sense.invoke</code> stops the action: the policy is asked before the sense runs. At <code>memory.write</code> the field already holds the new value when the policy is asked. No program that <code>nous run</code> generates sends a model call through <code>llm.request</code>. The validator says so for each blocking policy (PL008 to PL010).</p>
 <table class="doc-table">
 <thead><tr><th>Site</th><th>Kind</th><th>Probe data</th></tr></thead>
 <tbody>
@@ -1526,7 +1526,7 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
 <tr><td>Memory write</td><td><code>memory.write</code></td><td>field, old, new</td></tr>
 </tbody>
 </table>
-<p>One engine, three probe points, uniform semantics. A policy that blocks writes to a <code>secret</code> memory field uses the same declaration grammar as one that rate-limits LLM calls.</p>
+<p>If the signal of a <code>block</code> or <code>abort_cycle</code> policy raises an error, such as a name that is not in the probe data, the action is stopped and the error is written to the audit event. The error of any other policy is written, and the action proceeds.</p>
 </div>
 
 <div class="doc-section" id="policies">
@@ -1536,17 +1536,23 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
 <h3>Syntax</h3>
 <pre><code>world Trader {
     heartbeat = 5s
+    replay {
+        enabled: true
+        mode: record
+        store: jsonl
+        path: "trader.jsonl"
+    }
 
-    policy BlockHighValue {
-        kind: "llm.request"
-        signal: cost &gt; 0.05
+    policy BlockShell {
+        kind: "sense.invoke"
+        signal: sense == "shell_exec"
         weight: 10.0
         action: block
     }
 
-    policy AuditCostSpikes {
-        kind: "llm.response"
-        signal: cost &gt; 0.01
+    policy AuditSenses {
+        kind: "sense.invoke"
+        signal: true
         weight: 3.0
         action: log_only
     }
@@ -1556,7 +1562,7 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
 <table class="doc-table">
 <thead><tr><th>Field</th><th>Type</th><th>Purpose</th></tr></thead>
 <tbody>
-<tr><td><code>kind</code></td><td>string</td><td>Event kind to match: <code>sense.invoke</code>, <code>llm.request</code>, <code>llm.response</code>, <code>memory.write</code></td></tr>
+<tr><td><code>kind</code></td><td>string</td><td>Event kind to match. The gates are <code>sense.invoke</code>, <code>llm.request</code> and <code>memory.write</code>; a policy with another kind is asked by no gate and is input to <code>nous verify-coverage</code> and the simulator</td></tr>
 <tr><td><code>signal</code></td><td>expression</td><td>Boolean expression over probe data fields</td></tr>
 <tr><td><code>weight</code></td><td>float</td><td>Score contribution when signal matches</td></tr>
 <tr><td><code>action</code></td><td>enum</td><td>One of: <code>log_only</code>, <code>intervene</code>, <code>inject_message</code>, <code>block</code>, <code>abort_cycle</code></td></tr>
@@ -1581,12 +1587,15 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
 <thead><tr><th>Code</th><th>Rule</th></tr></thead>
 <tbody>
 <tr><td>PL001</td><td>Policy name must be unique within a world</td></tr>
-<tr><td>PL002</td><td>kind must be a recognized event kind</td></tr>
-<tr><td>PL003</td><td>signal must be a valid boolean expression</td></tr>
-<tr><td>PL004</td><td>weight must be non-negative</td></tr>
-<tr><td>PL005</td><td>action must be one of the five valid actions</td></tr>
+<tr><td>PL002</td><td>A policy must have a <code>signal</code></td></tr>
+<tr><td>PL003</td><td><code>weight</code> must be above 0 and at most 10</td></tr>
+<tr><td>PL004</td><td><code>window</code> must be 0 or more</td></tr>
+<tr><td>PL005</td><td><code>kind</code>, if given, must not be empty</td></tr>
 <tr><td>PL006</td><td><code>inject_message</code> action requires a <code>message</code> clause</td></tr>
 <tr><td>PL007</td><td><code>inject_as</code> must be <code>system</code> or <code>user</code></td></tr>
+<tr><td>PL008</td><td>Warning: no gate stops the action for a blocking policy of this kind</td></tr>
+<tr><td>PL009</td><td>Warning: the signal of a blocking policy reads a name its gate does not have</td></tr>
+<tr><td>PL010</td><td>Warning: a blocking policy in a world that does not record</td></tr>
 </tbody>
 </table>
 </div>
@@ -1599,8 +1608,8 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
 <table class="doc-table">
 <thead><tr><th>Action</th><th>Priority</th><th>Effect</th></tr></thead>
 <tbody>
-<tr><td><code>abort_cycle</code></td><td>4</td><td>Raises <code>InterventionAborted</code>. The soul's current cycle terminates. Subsequent events in the cycle are not emitted.</td></tr>
-<tr><td><code>block</code></td><td>3</td><td>Raises <code>InterventionBlocked</code>. The triggering event itself is cancelled. The soul continues but the event never reaches the outside world.</td></tr>
+<tr><td><code>abort_cycle</code></td><td>4</td><td>Raises <code>InterventionAborted</code>. The cycle ends, and the soul stops unless a <code>heal</code> rule matches.</td></tr>
+<tr><td><code>block</code></td><td>3</td><td>Raises <code>InterventionBlocked</code>. At <code>sense.invoke</code> the sense does not run. The cycle ends, and the soul stops unless a <code>heal</code> rule matches.</td></tr>
 <tr><td><code>inject_message</code></td><td>2</td><td>Modifies the messages list in-place (LLM requests only). The call proceeds with the injected content.</td></tr>
 <tr><td><code>intervene</code></td><td>1</td><td>Emits a scored audit event. Execution continues.</td></tr>
 <tr><td><code>log_only</code></td><td>0</td><td>Emits an audit event. No runtime effect.</td></tr>
@@ -1611,11 +1620,11 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
 <p>Every triggered policy emits a <code>governance.intervention</code> event with:</p>
 <pre><code>{
   "action": "block",
-  "policies": ["BlockHighValue"],
-  "score": 10.0,
-  "reasons": ["cost &gt; 0.05 matched: 0.073"],
-  "triggering_event_kind": "llm.request",
-  "triggering_event_seq_id": 42,
+  "policies": ["BlockShell"],
+  "score": 1.0,
+  "reasons": ["BlockShell"],
+  "triggering_event_kind": "sense.invoke",
+  "triggering_event_seq_id": 0,
   "inject_role": "",
   "inject_content": ""
 }</code></pre>
@@ -1640,13 +1649,13 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
 
 <h3>CLI</h3>
 <pre><code>$ nous governance policies templates/trader.nous
-BlockHighValue     llm.request     block       10.0  cost &gt; 0.05
-AuditCostSpikes    llm.response    log_only     3.0  cost &gt; 0.01
+BlockShell         sense.invoke    block       10.0  sense == "shell_exec"
+AuditSenses        sense.invoke    log_only     3.0  true
 
 $ nous governance inspect /var/log/nous_events.jsonl --soul Watcher --limit 20
 Seq   Soul     Cycle  Action    Score  Policies
-42    Watcher  3      block     10.0   BlockHighValue
-55    Watcher  4      log_only   3.0   AuditCostSpikes
+42    Watcher  3      block      1.00  BlockShell, AuditSenses
+55    Watcher  4      log_only   0.23  AuditSenses
 
 $ nous governance stats /var/log/nous_events.jsonl
 Total events: 1204

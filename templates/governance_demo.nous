@@ -1,3 +1,6 @@
+# For `nous governance simulate`, where the event and its data are given by
+# hand. In a run no gate hands a signal cost, size or latency, and the
+# validator warns on HighCost (PL008).  __s522_demo_note_v1__
 world GovernanceDemo {
     heartbeat = 10s
     telemetry {
