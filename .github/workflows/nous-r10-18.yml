@@ -101,6 +101,9 @@ jobs:
           echo "e29a2a819f5d8f7894537d20f1847cd4e119a1f26f1516c9356a9229db2639f1  $gate/NOUS_R10_79.patch" | sha256sum -c -
           git apply --index "$gate/NOUS_R10_79.patch"
           test "$(git write-tree)" = 0ec316d4efe9948b849a30b7a89f0f34134796d5
+          echo "a450e0f8e5c5cc1db2d9394efad33e48c3809241d8e7983180f50f0929980e25  $gate/NOUS_R10_79_vsa.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_79_vsa.patch"
+          test "$(git write-tree)" = 0d1f1712d37c313f2a743049a4a2673c8c4040ba
           git diff --cached --check
           git write-tree | tee "$RUNNER_TEMP/tree.txt"
           command -v rsync
@@ -114,15 +117,15 @@ jobs:
           cd "$RUNNER_TEMP/nous"
           gate="$GITHUB_WORKSPACE/.github/r10"
           bash "$gate/install79.sh"
-      - name: Verify all 6125 identities and require ML-DSA
+      - name: Verify all 6127 identities and require ML-DSA
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/nous"
           gate="$GITHUB_WORKSPACE/.github/r10"
           python -B -m pytest -q -Werror tests/ --tb=short -r fs --junitxml="$RUNNER_TEMP/full.xml"
-          python -B "$gate/check75.py" "$RUNNER_TEMP"
+          python -B "$gate/check79.py" "$RUNNER_TEMP"
           git diff --exit-code --quiet
-          test "$(git write-tree)" = 0ec316d4efe9948b849a30b7a89f0f34134796d5
+          test "$(git write-tree)" = 0d1f1712d37c313f2a743049a4a2673c8c4040ba
       - name: Retain reports
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

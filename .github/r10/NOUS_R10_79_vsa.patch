@@ -1,0 +1,729 @@
+diff --git a/tests/test_s502_release_index_closure.py b/tests/test_s502_release_index_closure.py
+index 5415283cb24399a7ecf181cb604f67f208a069a1..80dbb3249d98a6efca44398a5cd52ea747006756 100644
+--- a/tests/test_s502_release_index_closure.py
++++ b/tests/test_s502_release_index_closure.py
+@@ -101,10 +101,10 @@ def _mint(d: Path, i: dict) -> bytes:
+ # ------------------------------------------------------- the served indexes
+ 
+ 
+-def test_t00_forty_three_served_directories():
+-    # __s516_b9l_census_v1__ S516 B9L: 13.0.0 served, 42 -> 43
+-    assert len(DIRS) == 43 and VERSIONS[0] == "5.60.1"
+-    assert VERSIONS[-1] == "13.0.0"
++def test_t00_forty_four_served_directories():
++    # __s520_b9l_census_v1__ S520 B9L: 14.0.0 served, 43 -> 44
++    assert len(DIRS) == 44 and VERSIONS[0] == "5.60.1"
++    assert VERSIONS[-1] == "14.0.0"
+ 
+ 
+ @pytest.mark.parametrize("v", VERSIONS)
+diff --git a/website/.well-known/nous/release-vsa/14.0.0/build-vsa.intoto.json b/website/.well-known/nous/release-vsa/14.0.0/build-vsa.intoto.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..ab234592552efcc0fb4a3f40e7ed575ee6190cec
+--- /dev/null
++++ b/website/.well-known/nous/release-vsa/14.0.0/build-vsa.intoto.json
+@@ -0,0 +1,9 @@
++{
++  "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiaHR0cHM6Ly9ub3VzLWxhbmcub3JnL2J1aWxkLXZzYS9leHQvdjEiOnsiYm91bmRhcnkiOiJUaGlzIHJlbGVhc2UgVlNBIEVWSURFTkNFUyB0aGF0IHRoZSBOT1VTIHJlbGVhc2Ugb3BlcmF0b3IgdmVyaWZpZWQsIHdpdGggc3RhbmRhcmQgU2lnc3RvcmUgdG9vbGluZywgdGhhdCB0aGVzZSBleGFjdCBwdWJsaXNoZWQgd2hlZWwgYW5kIHNkaXN0IGJ5dGVzIGNhcnJ5IGEgU0xTQSBidWlsZCBwcm92ZW5hbmNlIChrZXlsZXNzIEdpdEh1YiBBY3Rpb25zLCBGdWxjaW8vUmVrb3IpIGFuZCBhIFBFUCA3NDAgUHlQSSBwdWJsaXNoIGF0dGVzdGF0aW9uLCBib3RoIG5hbWluZyB0aGVzZSBieXRlcywgYXQgU0xTQSBCdWlsZCBMZXZlbCAyLiBJdCBpcyBhbiBvcGVyYXRvci1rZXkgcm9vdCBBTE9OR1NJREUgdGhlIGZlZGVyYXRpb24gcm9vdHM7IGl0IGlzIG5vdCBhIHNlY29uZCBidWlsZC4gVGhlIG9mZmxpbmUgdmVyaWZpZXIgY2hlY2tzIHRoZSBvcGVyYXRvciBzaWduYXR1cmUgYW5kIHJlLWRlcml2ZXMgdGhlIHN1YmplY3QgZGlnZXN0cywgYnV0IGRvZXMgTk9UIHJlLWRlcml2ZSB0aGUgbmFtZWQgZmVkZXJhdGlvbiBhdHRlc3RhdGlvbnMgKHRvb2xjaGFpbiB0aWVyOiBmZXRjaCArIFNpZ3N0b3JlKS4gSXQgUFJPVkVTIG5vdGhpbmcgKG5vIFozL0ZhcmthcyBsZWcpLiBUaGUgZXZpZGVuY2UgbGF5ZXIgaXMgYSBtb25pdG9yLCBub3QgYSBndWFyZC4iLCJidWlsZElkZW50aXR5Ijp7ImJ1aWxkVHlwZSI6Imh0dHBzOi8vYWN0aW9ucy5naXRodWIuaW8vYnVpbGR0eXBlcy93b3JrZmxvdy92MSIsImJ1aWxkZXJJZCI6Imh0dHBzOi8vZ2l0aHViLmNvbS9jb250cmFyaW8vbm91cy8uZ2l0aHViL3dvcmtmbG93cy9yZWxlYXNlLnltbEByZWZzL3RhZ3MvdjE0LjAuMCIsInBhdGgiOiIuZ2l0aHViL3dvcmtmbG93cy9yZWxlYXNlLnltbCIsInJlZiI6InJlZnMvdGFncy92MTQuMC4wIiwicmVwb3NpdG9yeSI6Imh0dHBzOi8vZ2l0aHViLmNvbS9jb250cmFyaW8vbm91cyIsInNvdXJjZUNvbW1pdCI6IjA0ZWIxNDVjM2MyOTFmMjI4ZGQzZDE1NDQ5MjhkZjZhYjljZWU4YjEifSwib2ZmbGluZVNjb3BlIjoiRVZJREVOQ0VTIG9wZXJhdG9yIGVuZG9yc2VtZW50ICsgc3ViamVjdCBpZGVudGl0eTsgbmFtZWQgZmVkZXJhdGlvbiBhdHRlc3RhdGlvbnMgYXJlIHJlY29yZGVkIGJ5IFVSSSArIGRpZ2VzdCBidXQgTk9UIHJlLWRlcml2ZWQgb2ZmbGluZSAodG9vbGNoYWluIHRpZXIpIiwic3ViamVjdEZlZGVyYXRpb24iOlt7ImJ1aWxkTGVnIjp7InBheWxvYWRTaGEyNTYiOiI3MjE1MTlkNTNhYjY5N2QwMGQ1NmUxZTU2ZmIzYmM4ZmQyMTVlZTMzN2JlZjJkMTRjNDhiYWRiZWQyZjU1ZmY1IiwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vc2xzYS5kZXYvcHJvdmVuYW5jZS92MSIsInVyaSI6Imh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvY29udHJhcmlvL25vdXMvYXR0ZXN0YXRpb25zL3NoYTI1Njo2Y2VlZWE1Yjk2MTk4OGIxMDVjMjQwNWEwMTNiNzhmZjJjMTZmYTExNmVjY2NmOGE1YWExZThjMjc5NGZkNjkyIn0sIm5hbWUiOiJub3VzX2xhbmctMTQuMC4wLXB5My1ub25lLWFueS53aGwiLCJwdWJsaXNoTGVnIjp7InBheWxvYWRTaGEyNTYiOiJmOTRhYzVkYzVkYmNhMzhkMWFkOTdiODA1MjgzOWE5MWRhNDFjNjQwNjllOTU4ZDY5ZWEyNWVlZTZmNjY5ZjlmIiwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vZG9jcy5weXBpLm9yZy9hdHRlc3RhdGlvbnMvcHVibGlzaC92MSIsInVyaSI6Imh0dHBzOi8vcHlwaS5vcmcvaW50ZWdyaXR5L25vdXMtbGFuZy8xNC4wLjAvbm91c19sYW5nLTE0LjAuMC1weTMtbm9uZS1hbnkud2hsL3Byb3ZlbmFuY2UifSwic2hhMjU2IjoiNmNlZWVhNWI5NjE5ODhiMTA1YzI0MDVhMDEzYjc4ZmYyYzE2ZmExMTZlY2NjZjhhNWFhMWU4YzI3OTRmZDY5MiJ9LHsiYnVpbGRMZWciOnsicGF5bG9hZFNoYTI1NiI6IjcyMTUxOWQ1M2FiNjk3ZDAwZDU2ZTFlNTZmYjNiYzhmZDIxNWVlMzM3YmVmMmQxNGM0OGJhZGJlZDJmNTVmZjUiLCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9zbHNhLmRldi9wcm92ZW5hbmNlL3YxIiwidXJpIjoiaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy9jb250cmFyaW8vbm91cy9hdHRlc3RhdGlvbnMvc2hhMjU2OjZjZWVlYTViOTYxOTg4YjEwNWMyNDA1YTAxM2I3OGZmMmMxNmZhMTE2ZWNjY2Y4YTVhYTFlOGMyNzk0ZmQ2OTIifSwibmFtZSI6Im5vdXNfbGFuZy0xNC4wLjAudGFyLmd6IiwicHVibGlzaExlZyI6eyJwYXlsb2FkU2hhMjU2IjoiYjIxZWRjNmNjMjNiYWY0NzNmNWMzYTc1ZDJiMjM3NWMxM2RiOWY2ZTMyNGRhNWZjMWU4OTMwNzc3ODgxMTJiOCIsInByZWRpY2F0ZVR5cGUiOiJodHRwczovL2RvY3MucHlwaS5vcmcvYXR0ZXN0YXRpb25zL3B1Ymxpc2gvdjEiLCJ1cmkiOiJodHRwczovL3B5cGkub3JnL2ludGVncml0eS9ub3VzLWxhbmcvMTQuMC4wL25vdXNfbGFuZy0xNC4wLjAudGFyLmd6L3Byb3ZlbmFuY2UifSwic2hhMjU2IjoiOGM3Yjk2Yjk0MGJjOWJmM2I4MjMzZDk0ZDk0ZTFiOWZiYTM0ZmMzZGRiNjIwNWIzMDQxYWQwMWI5YmQwY2M3YyJ9XX0sImlucHV0QXR0ZXN0YXRpb25zIjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiNzIxNTE5ZDUzYWI2OTdkMDBkNTZlMWU1NmZiM2JjOGZkMjE1ZWUzMzdiZWYyZDE0YzQ4YmFkYmVkMmY1NWZmNSJ9LCJ1cmkiOiJodHRwczovL2FwaS5naXRodWIuY29tL3JlcG9zL2NvbnRyYXJpby9ub3VzL2F0dGVzdGF0aW9ucy9zaGEyNTY6NmNlZWVhNWI5NjE5ODhiMTA1YzI0MDVhMDEzYjc4ZmYyYzE2ZmExMTZlY2NjZjhhNWFhMWU4YzI3OTRmZDY5MiJ9LHsiZGlnZXN0Ijp7InNoYTI1NiI6ImY5NGFjNWRjNWRiY2EzOGQxYWQ5N2I4MDUyODM5YTkxZGE0MWM2NDA2OWU5NThkNjllYTI1ZWVlNmY2NjlmOWYifSwidXJpIjoiaHR0cHM6Ly9weXBpLm9yZy9pbnRlZ3JpdHkvbm91cy1sYW5nLzE0LjAuMC9ub3VzX2xhbmctMTQuMC4wLXB5My1ub25lLWFueS53aGwvcHJvdmVuYW5jZSJ9LHsiZGlnZXN0Ijp7InNoYTI1NiI6ImIyMWVkYzZjYzIzYmFmNDczZjVjM2E3NWQyYjIzNzVjMTNkYjlmNmUzMjRkYTVmYzFlODkzMDc3Nzg4MTEyYjgifSwidXJpIjoiaHR0cHM6Ly9weXBpLm9yZy9pbnRlZ3JpdHkvbm91cy1sYW5nLzE0LjAuMC9ub3VzX2xhbmctMTQuMC4wLnRhci5nei9wcm92ZW5hbmNlIn1dLCJwb2xpY3kiOnsiZGlnZXN0Ijp7InNoYTI1NiI6ImExMjhjOTczNmJhMjhiMTkxNDYzZjBhMDMxMDYzNjUzZDA0ZjQ4NjAxOWY3MTkxZTU2MTI2YmNjYzYwOTViZGUifSwidXJpIjoiaHR0cHM6Ly9ub3VzLWxhbmcub3JnL3BvbGljeS9yZWxlYXNlLWZlZGVyYXRpb24tbDIvdjEifSwicmVzb3VyY2VVcmkiOiJwa2c6cHlwaS9ub3VzLWxhbmdAMTQuMC4wIiwic2xzYVZlcnNpb24iOiIxLjEiLCJ0aW1lVmVyaWZpZWQiOiIyMDI2LTEyLTIyVDE0OjU0OjM5WiIsInZlcmlmaWNhdGlvblJlc3VsdCI6IlBBU1NFRCIsInZlcmlmaWVkTGV2ZWxzIjpbIlNMU0FfQlVJTERfTEVWRUxfMiJdLCJ2ZXJpZmllciI6eyJpZCI6Imh0dHBzOi8vbm91cy1sYW5nLm9yZy92ZXJpZmllcnMvcmVsZWFzZS1vcGVyYXRvci92MSJ9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vc2xzYS5kZXYvdmVyaWZpY2F0aW9uX3N1bW1hcnkvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiNmNlZWVhNWI5NjE5ODhiMTA1YzI0MDVhMDEzYjc4ZmYyYzE2ZmExMTZlY2NjZjhhNWFhMWU4YzI3OTRmZDY5MiJ9LCJuYW1lIjoibm91c19sYW5nLTE0LjAuMC1weTMtbm9uZS1hbnkud2hsIn0seyJkaWdlc3QiOnsic2hhMjU2IjoiOGM3Yjk2Yjk0MGJjOWJmM2I4MjMzZDk0ZDk0ZTFiOWZiYTM0ZmMzZGRiNjIwNWIzMDQxYWQwMWI5YmQwY2M3YyJ9LCJuYW1lIjoibm91c19sYW5nLTE0LjAuMC50YXIuZ3oifV19",
++  "payloadType": "application/vnd.in-toto+json",
++  "signatures": [
++    {
++      "sig": "QOaCVyPrlaBeDt2WpJkMBDRSruhkEtcmWoEVmF13Yq9LRLKoJSeohM+aNcVTLO1oFcV5P6Kjme1kfqaWxaqrDw=="
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/website/.well-known/nous/release-vsa/14.0.0/build-vsa.intoto.json.sha256 b/website/.well-known/nous/release-vsa/14.0.0/build-vsa.intoto.json.sha256
+new file mode 100644
+index 0000000000000000000000000000000000000000..61e19891472d79b2ee57835964046aa6f7343471
+--- /dev/null
++++ b/website/.well-known/nous/release-vsa/14.0.0/build-vsa.intoto.json.sha256
+@@ -0,0 +1 @@
++d1303083c43bad053b51a4eb75f9e8e4b2fd742d3fc1161554c9129848b26c5e  build-vsa.intoto.json
+diff --git a/website/.well-known/nous/release-vsa/14.0.0/index.json b/website/.well-known/nous/release-vsa/14.0.0/index.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..fc8d1cf3639d5fe4d81602f07942a6cd18dc025a
+--- /dev/null
++++ b/website/.well-known/nous/release-vsa/14.0.0/index.json
+@@ -0,0 +1,92 @@
++{
++  "artifacts": [
++    {
++      "kind": "release_vsa_dsse",
++      "name": "nous_lang-14.0.0.build-vsa.intoto.json",
++      "sha256": "d1303083c43bad053b51a4eb75f9e8e4b2fd742d3fc1161554c9129848b26c5e",
++      "url": "https://nous-lang.org/.well-known/nous/release-vsa/14.0.0/nous_lang-14.0.0.build-vsa.intoto.json"
++    },
++    {
++      "kind": "offline_verifier",
++      "name": "verify_build_vsa_offline.py",
++      "sha256": "cca57a4cdc84a40873afe6819bb8103a0d80abc96bbb80ceb7e8f79661e7ad41",
++      "url": "https://nous-lang.org/.well-known/nous/release-vsa/14.0.0/verify_build_vsa_offline.py",
++      "verifierKeyPinned": "E3FNG9zFMRjhg/iVkOu9K3gH5mmG6Uwvdy8EvwHsYVo="
++    },
++    {
++      "kind": "release_verifier_key",
++      "name": "release-verifier-key.json",
++      "sha256": "e9cd1a34cc8c64329d99c96155b4b81afeca307c1dc024b84a078aa35b21a604",
++      "url": "https://nous-lang.org/.well-known/nous/release-vsa/14.0.0/release-verifier-key.json"
++    },
++    {
++      "kind": "wheel",
++      "name": "nous_lang-14.0.0-py3-none-any.whl",
++      "sha256": "6ceeea5b961988b105c2405a013b78ff2c16fa116ecccf8a5aa1e8c2794fd692",
++      "source": "pypi",
++      "url": "https://pypi.org/project/nous-lang/14.0.0/"
++    },
++    {
++      "kind": "sdist",
++      "name": "nous_lang-14.0.0.tar.gz",
++      "sha256": "8c7b96b940bc9bf3b8233d94d94e1b9fba34fc3ddb6205b3041ad01b9bd0cc7c",
++      "source": "pypi",
++      "url": "https://pypi.org/project/nous-lang/14.0.0/"
++    },
++    {
++      "kind": "federation_build_leg",
++      "payloadSha256": "721519d53ab697d00d56e1e56fb3bc8fd215ee337bef2d14c48badbed2f55ff5",
++      "predicateType": "https://slsa.dev/provenance/v1",
++      "uri": "https://api.github.com/repos/contrario/nous/attestations/sha256:6ceeea5b961988b105c2405a013b78ff2c16fa116ecccf8a5aa1e8c2794fd692"
++    },
++    {
++      "kind": "federation_publish_leg",
++      "name": "nous_lang-14.0.0-py3-none-any.whl",
++      "payloadSha256": "f94ac5dc5dbca38d1ad97b8052839a91da41c64069e958d69ea25eee6f669f9f",
++      "predicateType": "https://docs.pypi.org/attestations/publish/v1",
++      "uri": "https://pypi.org/integrity/nous-lang/14.0.0/nous_lang-14.0.0-py3-none-any.whl/provenance"
++    },
++    {
++      "kind": "federation_publish_leg",
++      "name": "nous_lang-14.0.0.tar.gz",
++      "payloadSha256": "b21edc6cc23baf473f5c3a75d2b2375c13db9f6e324da5fc1e893077788112b8",
++      "predicateType": "https://docs.pypi.org/attestations/publish/v1",
++      "uri": "https://pypi.org/integrity/nous-lang/14.0.0/nous_lang-14.0.0.tar.gz/provenance"
++    },
++    {
++      "anchoredDigestSha256": "0b291c7c491d5e2471eba488b71734333bc8f6e33abc3be9e75c1f4905364e07",
++      "boundary": "EVIDENCES public, append-only, RFC3161-timestamped inclusion of the VSA payload digest in the Rekor v2 transparency log. The bundle is self-contained: it carries the RFC6962 inclusion proof, the C2SP signed-note checkpoint, and the RFC3161 timestamp token, and is verifiable fully offline with cryptography + Python stdlib only. It PROVES nothing (no Z3/Farkas leg). The evidence layer is a monitor, not a guard.",
++      "entryKind": "hashedrekord/0.0.2",
++      "kind": "rekor_v2_transparency_log",
++      "leafHash": "d26501a5d9483cd1828178747a7b565a5a0e1405823ed72c77b005d9ccfba8c5",
++      "logIndex": 365032745,
++      "name": "nous_lang-14.0.0.rekor-v2-bundle.json",
++      "rekorShard": "https://log2025-1.rekor.sigstore.dev",
++      "rfc3161GenTime": "2026-12-22T14:57:18Z",
++      "sha256": "dda2ade9c3a47e97cc9f459fe29e2da840b85157d841cc527759b3ed76f7d4be",
++      "treeSize": 365033091,
++      "url": "https://nous-lang.org/.well-known/nous/release-vsa/14.0.0/nous_lang-14.0.0.rekor-v2-bundle.json"
++    }
++  ],
++  "boundary": "This release VSA EVIDENCES that the NOUS release operator verified, with standard Sigstore tooling, that these exact published wheel and sdist bytes carry a SLSA build provenance (keyless GitHub Actions, Fulcio/Rekor) and a PEP 740 PyPI publish attestation, both naming these bytes, at SLSA Build Level 2. It is an operator-key root ALONGSIDE the federation roots; it is not a second build. The offline verifier checks the operator signature and re-derives the subject digests, but does NOT re-derive the named federation attestations (toolchain tier: fetch + Sigstore). It PROVES nothing (no Z3/Farkas leg). The evidence layer is a monitor, not a guard.",
++  "buildIdentity": {
++    "buildType": "https://actions.github.io/buildtypes/workflow/v1",
++    "builderId": "https://github.com/contrario/nous/.github/workflows/release.yml@refs/tags/v14.0.0",
++    "path": ".github/workflows/release.yml",
++    "ref": "refs/tags/v14.0.0",
++    "repository": "https://github.com/contrario/nous",
++    "sourceCommit": "04eb145c3c291f228dd3d1544928df6ab9cee8b1"
++  },
++  "emittedAt": "2026-12-22T14:57:18Z",
++  "policyDigest": "a128c9736ba28b191463f0a031063653d04f486019f7191e56126bccc6095bde",
++  "policyId": "https://nous-lang.org/policy/release-federation-l2/v1",
++  "schema": "nous.release_vsa.index.v1",
++  "verifiedLevels": [
++    "SLSA_BUILD_LEVEL_2"
++  ],
++  "verifierId": "https://nous-lang.org/verifiers/release-operator/v1",
++  "verifierKeyid": "66969a4ebc65b0c5f00aa6d93c55e8a3a30d461ffe073caa93d8ea4d5d7898fd",
++  "verifierPublicKeyRaw": "E3FNG9zFMRjhg/iVkOu9K3gH5mmG6Uwvdy8EvwHsYVo=",
++  "version": "14.0.0",
++  "vsaPayloadSha256": "0b291c7c491d5e2471eba488b71734333bc8f6e33abc3be9e75c1f4905364e07"
++}
+\ No newline at end of file
+diff --git a/website/.well-known/nous/release-vsa/14.0.0/index.json.sha256 b/website/.well-known/nous/release-vsa/14.0.0/index.json.sha256
+new file mode 100644
+index 0000000000000000000000000000000000000000..8d8b8c8e5e94987e40a322f7c7645fffe2fc1870
+--- /dev/null
++++ b/website/.well-known/nous/release-vsa/14.0.0/index.json.sha256
+@@ -0,0 +1 @@
++dcd61742f428afd24da0504406fb8ec312f3763cb63e0db105ffb64a8c377682  index.json
+diff --git a/website/.well-known/nous/release-vsa/14.0.0/nous_lang-14.0.0.build-vsa.intoto.json b/website/.well-known/nous/release-vsa/14.0.0/nous_lang-14.0.0.build-vsa.intoto.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..ab234592552efcc0fb4a3f40e7ed575ee6190cec
+--- /dev/null
++++ b/website/.well-known/nous/release-vsa/14.0.0/nous_lang-14.0.0.build-vsa.intoto.json
+@@ -0,0 +1,9 @@
++{
++  "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiaHR0cHM6Ly9ub3VzLWxhbmcub3JnL2J1aWxkLXZzYS9leHQvdjEiOnsiYm91bmRhcnkiOiJUaGlzIHJlbGVhc2UgVlNBIEVWSURFTkNFUyB0aGF0IHRoZSBOT1VTIHJlbGVhc2Ugb3BlcmF0b3IgdmVyaWZpZWQsIHdpdGggc3RhbmRhcmQgU2lnc3RvcmUgdG9vbGluZywgdGhhdCB0aGVzZSBleGFjdCBwdWJsaXNoZWQgd2hlZWwgYW5kIHNkaXN0IGJ5dGVzIGNhcnJ5IGEgU0xTQSBidWlsZCBwcm92ZW5hbmNlIChrZXlsZXNzIEdpdEh1YiBBY3Rpb25zLCBGdWxjaW8vUmVrb3IpIGFuZCBhIFBFUCA3NDAgUHlQSSBwdWJsaXNoIGF0dGVzdGF0aW9uLCBib3RoIG5hbWluZyB0aGVzZSBieXRlcywgYXQgU0xTQSBCdWlsZCBMZXZlbCAyLiBJdCBpcyBhbiBvcGVyYXRvci1rZXkgcm9vdCBBTE9OR1NJREUgdGhlIGZlZGVyYXRpb24gcm9vdHM7IGl0IGlzIG5vdCBhIHNlY29uZCBidWlsZC4gVGhlIG9mZmxpbmUgdmVyaWZpZXIgY2hlY2tzIHRoZSBvcGVyYXRvciBzaWduYXR1cmUgYW5kIHJlLWRlcml2ZXMgdGhlIHN1YmplY3QgZGlnZXN0cywgYnV0IGRvZXMgTk9UIHJlLWRlcml2ZSB0aGUgbmFtZWQgZmVkZXJhdGlvbiBhdHRlc3RhdGlvbnMgKHRvb2xjaGFpbiB0aWVyOiBmZXRjaCArIFNpZ3N0b3JlKS4gSXQgUFJPVkVTIG5vdGhpbmcgKG5vIFozL0ZhcmthcyBsZWcpLiBUaGUgZXZpZGVuY2UgbGF5ZXIgaXMgYSBtb25pdG9yLCBub3QgYSBndWFyZC4iLCJidWlsZElkZW50aXR5Ijp7ImJ1aWxkVHlwZSI6Imh0dHBzOi8vYWN0aW9ucy5naXRodWIuaW8vYnVpbGR0eXBlcy93b3JrZmxvdy92MSIsImJ1aWxkZXJJZCI6Imh0dHBzOi8vZ2l0aHViLmNvbS9jb250cmFyaW8vbm91cy8uZ2l0aHViL3dvcmtmbG93cy9yZWxlYXNlLnltbEByZWZzL3RhZ3MvdjE0LjAuMCIsInBhdGgiOiIuZ2l0aHViL3dvcmtmbG93cy9yZWxlYXNlLnltbCIsInJlZiI6InJlZnMvdGFncy92MTQuMC4wIiwicmVwb3NpdG9yeSI6Imh0dHBzOi8vZ2l0aHViLmNvbS9jb250cmFyaW8vbm91cyIsInNvdXJjZUNvbW1pdCI6IjA0ZWIxNDVjM2MyOTFmMjI4ZGQzZDE1NDQ5MjhkZjZhYjljZWU4YjEifSwib2ZmbGluZVNjb3BlIjoiRVZJREVOQ0VTIG9wZXJhdG9yIGVuZG9yc2VtZW50ICsgc3ViamVjdCBpZGVudGl0eTsgbmFtZWQgZmVkZXJhdGlvbiBhdHRlc3RhdGlvbnMgYXJlIHJlY29yZGVkIGJ5IFVSSSArIGRpZ2VzdCBidXQgTk9UIHJlLWRlcml2ZWQgb2ZmbGluZSAodG9vbGNoYWluIHRpZXIpIiwic3ViamVjdEZlZGVyYXRpb24iOlt7ImJ1aWxkTGVnIjp7InBheWxvYWRTaGEyNTYiOiI3MjE1MTlkNTNhYjY5N2QwMGQ1NmUxZTU2ZmIzYmM4ZmQyMTVlZTMzN2JlZjJkMTRjNDhiYWRiZWQyZjU1ZmY1IiwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vc2xzYS5kZXYvcHJvdmVuYW5jZS92MSIsInVyaSI6Imh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvY29udHJhcmlvL25vdXMvYXR0ZXN0YXRpb25zL3NoYTI1Njo2Y2VlZWE1Yjk2MTk4OGIxMDVjMjQwNWEwMTNiNzhmZjJjMTZmYTExNmVjY2NmOGE1YWExZThjMjc5NGZkNjkyIn0sIm5hbWUiOiJub3VzX2xhbmctMTQuMC4wLXB5My1ub25lLWFueS53aGwiLCJwdWJsaXNoTGVnIjp7InBheWxvYWRTaGEyNTYiOiJmOTRhYzVkYzVkYmNhMzhkMWFkOTdiODA1MjgzOWE5MWRhNDFjNjQwNjllOTU4ZDY5ZWEyNWVlZTZmNjY5ZjlmIiwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vZG9jcy5weXBpLm9yZy9hdHRlc3RhdGlvbnMvcHVibGlzaC92MSIsInVyaSI6Imh0dHBzOi8vcHlwaS5vcmcvaW50ZWdyaXR5L25vdXMtbGFuZy8xNC4wLjAvbm91c19sYW5nLTE0LjAuMC1weTMtbm9uZS1hbnkud2hsL3Byb3ZlbmFuY2UifSwic2hhMjU2IjoiNmNlZWVhNWI5NjE5ODhiMTA1YzI0MDVhMDEzYjc4ZmYyYzE2ZmExMTZlY2NjZjhhNWFhMWU4YzI3OTRmZDY5MiJ9LHsiYnVpbGRMZWciOnsicGF5bG9hZFNoYTI1NiI6IjcyMTUxOWQ1M2FiNjk3ZDAwZDU2ZTFlNTZmYjNiYzhmZDIxNWVlMzM3YmVmMmQxNGM0OGJhZGJlZDJmNTVmZjUiLCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9zbHNhLmRldi9wcm92ZW5hbmNlL3YxIiwidXJpIjoiaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy9jb250cmFyaW8vbm91cy9hdHRlc3RhdGlvbnMvc2hhMjU2OjZjZWVlYTViOTYxOTg4YjEwNWMyNDA1YTAxM2I3OGZmMmMxNmZhMTE2ZWNjY2Y4YTVhYTFlOGMyNzk0ZmQ2OTIifSwibmFtZSI6Im5vdXNfbGFuZy0xNC4wLjAudGFyLmd6IiwicHVibGlzaExlZyI6eyJwYXlsb2FkU2hhMjU2IjoiYjIxZWRjNmNjMjNiYWY0NzNmNWMzYTc1ZDJiMjM3NWMxM2RiOWY2ZTMyNGRhNWZjMWU4OTMwNzc3ODgxMTJiOCIsInByZWRpY2F0ZVR5cGUiOiJodHRwczovL2RvY3MucHlwaS5vcmcvYXR0ZXN0YXRpb25zL3B1Ymxpc2gvdjEiLCJ1cmkiOiJodHRwczovL3B5cGkub3JnL2ludGVncml0eS9ub3VzLWxhbmcvMTQuMC4wL25vdXNfbGFuZy0xNC4wLjAudGFyLmd6L3Byb3ZlbmFuY2UifSwic2hhMjU2IjoiOGM3Yjk2Yjk0MGJjOWJmM2I4MjMzZDk0ZDk0ZTFiOWZiYTM0ZmMzZGRiNjIwNWIzMDQxYWQwMWI5YmQwY2M3YyJ9XX0sImlucHV0QXR0ZXN0YXRpb25zIjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiNzIxNTE5ZDUzYWI2OTdkMDBkNTZlMWU1NmZiM2JjOGZkMjE1ZWUzMzdiZWYyZDE0YzQ4YmFkYmVkMmY1NWZmNSJ9LCJ1cmkiOiJodHRwczovL2FwaS5naXRodWIuY29tL3JlcG9zL2NvbnRyYXJpby9ub3VzL2F0dGVzdGF0aW9ucy9zaGEyNTY6NmNlZWVhNWI5NjE5ODhiMTA1YzI0MDVhMDEzYjc4ZmYyYzE2ZmExMTZlY2NjZjhhNWFhMWU4YzI3OTRmZDY5MiJ9LHsiZGlnZXN0Ijp7InNoYTI1NiI6ImY5NGFjNWRjNWRiY2EzOGQxYWQ5N2I4MDUyODM5YTkxZGE0MWM2NDA2OWU5NThkNjllYTI1ZWVlNmY2NjlmOWYifSwidXJpIjoiaHR0cHM6Ly9weXBpLm9yZy9pbnRlZ3JpdHkvbm91cy1sYW5nLzE0LjAuMC9ub3VzX2xhbmctMTQuMC4wLXB5My1ub25lLWFueS53aGwvcHJvdmVuYW5jZSJ9LHsiZGlnZXN0Ijp7InNoYTI1NiI6ImIyMWVkYzZjYzIzYmFmNDczZjVjM2E3NWQyYjIzNzVjMTNkYjlmNmUzMjRkYTVmYzFlODkzMDc3Nzg4MTEyYjgifSwidXJpIjoiaHR0cHM6Ly9weXBpLm9yZy9pbnRlZ3JpdHkvbm91cy1sYW5nLzE0LjAuMC9ub3VzX2xhbmctMTQuMC4wLnRhci5nei9wcm92ZW5hbmNlIn1dLCJwb2xpY3kiOnsiZGlnZXN0Ijp7InNoYTI1NiI6ImExMjhjOTczNmJhMjhiMTkxNDYzZjBhMDMxMDYzNjUzZDA0ZjQ4NjAxOWY3MTkxZTU2MTI2YmNjYzYwOTViZGUifSwidXJpIjoiaHR0cHM6Ly9ub3VzLWxhbmcub3JnL3BvbGljeS9yZWxlYXNlLWZlZGVyYXRpb24tbDIvdjEifSwicmVzb3VyY2VVcmkiOiJwa2c6cHlwaS9ub3VzLWxhbmdAMTQuMC4wIiwic2xzYVZlcnNpb24iOiIxLjEiLCJ0aW1lVmVyaWZpZWQiOiIyMDI2LTEyLTIyVDE0OjU0OjM5WiIsInZlcmlmaWNhdGlvblJlc3VsdCI6IlBBU1NFRCIsInZlcmlmaWVkTGV2ZWxzIjpbIlNMU0FfQlVJTERfTEVWRUxfMiJdLCJ2ZXJpZmllciI6eyJpZCI6Imh0dHBzOi8vbm91cy1sYW5nLm9yZy92ZXJpZmllcnMvcmVsZWFzZS1vcGVyYXRvci92MSJ9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vc2xzYS5kZXYvdmVyaWZpY2F0aW9uX3N1bW1hcnkvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiNmNlZWVhNWI5NjE5ODhiMTA1YzI0MDVhMDEzYjc4ZmYyYzE2ZmExMTZlY2NjZjhhNWFhMWU4YzI3OTRmZDY5MiJ9LCJuYW1lIjoibm91c19sYW5nLTE0LjAuMC1weTMtbm9uZS1hbnkud2hsIn0seyJkaWdlc3QiOnsic2hhMjU2IjoiOGM3Yjk2Yjk0MGJjOWJmM2I4MjMzZDk0ZDk0ZTFiOWZiYTM0ZmMzZGRiNjIwNWIzMDQxYWQwMWI5YmQwY2M3YyJ9LCJuYW1lIjoibm91c19sYW5nLTE0LjAuMC50YXIuZ3oifV19",
++  "payloadType": "application/vnd.in-toto+json",
++  "signatures": [
++    {
++      "sig": "QOaCVyPrlaBeDt2WpJkMBDRSruhkEtcmWoEVmF13Yq9LRLKoJSeohM+aNcVTLO1oFcV5P6Kjme1kfqaWxaqrDw=="
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/website/.well-known/nous/release-vsa/14.0.0/nous_lang-14.0.0.build-vsa.intoto.json.sha256 b/website/.well-known/nous/release-vsa/14.0.0/nous_lang-14.0.0.build-vsa.intoto.json.sha256
+new file mode 100644
+index 0000000000000000000000000000000000000000..20de8797ac7fe551b312d07bfc5df3e9948abf3d
+--- /dev/null
++++ b/website/.well-known/nous/release-vsa/14.0.0/nous_lang-14.0.0.build-vsa.intoto.json.sha256
+@@ -0,0 +1 @@
++d1303083c43bad053b51a4eb75f9e8e4b2fd742d3fc1161554c9129848b26c5e  nous_lang-14.0.0.build-vsa.intoto.json
+diff --git a/website/.well-known/nous/release-vsa/14.0.0/nous_lang-14.0.0.rekor-v2-bundle.json b/website/.well-known/nous/release-vsa/14.0.0/nous_lang-14.0.0.rekor-v2-bundle.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..bc23cbab10288b9cb1861e3d354d479b846fde6f
+--- /dev/null
++++ b/website/.well-known/nous/release-vsa/14.0.0/nous_lang-14.0.0.rekor-v2-bundle.json
+@@ -0,0 +1,35 @@
++{
++  "entry_signature": "MEQCIFjscGv++QcH41sfKEfIXAPY0CycNWl2D2jRGNdzQl0TAiB4M0Nkn2oZMVh9UvpjPN6cp71WbMmZUK+VeIlxGUGjBQ==",
++  "rfc3161_timestamp": "MIIE2AYJKoZIhvcNAQcCoIIEyTCCBMUCAQMxDTALBglghkgBZQMEAgEwgbgGCyqGSIb3DQEJEAEEoIGoBIGlMIGiAgEBBgkrBgEEAYO/MAIwMTANBglghkgBZQMEAgEFAAQgdWiHhMWNSV6jcYZJ6NFRNaRTaRrT/+M0yKz+R6ZdMQ4CFQCW0qCWYbH/8uLpifCQoEXi1LEEDRgPMjAyNjEyMjIxNDU3MThaMAMCAQGgMqQwMC4xFTATBgNVBAoTDHNpZ3N0b3JlLmRldjEVMBMGA1UEAxMMc2lnc3RvcmUtdHNhoIICFDCCAhAwggGWoAMCAQICFDoTVC8MkGHuvMFDL8uKjosqI4sMMAoGCCqGSM49BAMDMDkxFTATBgNVBAoTDHNpZ3N0b3JlLmRldjEgMB4GA1UEAxMXc2lnc3RvcmUtdHNhLXNlbGZzaWduZWQwHhcNMjUwNDA4MDY1OTQzWhcNMzUwNDA2MDY1OTQzWjAuMRUwEwYDVQQKEwxzaWdzdG9yZS5kZXYxFTATBgNVBAMTDHNpZ3N0b3JlLXRzYTB2MBAGByqGSM49AgEGBSuBBAAiA2IABOK2tmfISjYoNk/ZBYwgE6Bht9I5MvlkL9wcy/pir4dUijUf1MLsLHzQoOLK8qGAHfBOorKL1QNzOGqDXZvUA4udGfJ0xMr6oHwz7UyMFyLX4lvwBX9Ve7sJG5AKI9McXKNqMGgwDgYDVR0PAQH/BAQDAgeAMB0GA1UdDgQWBBSJ/XlDh8/QZUbDAkbHLHNbfbTrAzAfBgNVHSMEGDAWgBSY7AHvf7tR/9SVHm+KiJhTB4nOvzAWBgNVHSUBAf8EDDAKBggrBgEFBQcDCDAKBggqhkjOPQQDAwNoADBlAjA7abFf+imjtKshf1DLF9mklFykBXaBk6bUBnNH7atXLLpRzxhunbJsjDXdyQfhtxECMQDmo7wXI6SZim+Db/tk2qI/FHOfm+ooehVwgiq2kqrqXtO86rMDHFyU3tXBMbx775cxggHcMIIB2AIBATBRMDkxFTATBgNVBAoTDHNpZ3N0b3JlLmRldjEgMB4GA1UEAxMXc2lnc3RvcmUtdHNhLXNlbGZzaWduZWQCFDoTVC8MkGHuvMFDL8uKjosqI4sMMAsGCWCGSAFlAwQCAaCB/DAaBgkqhkiG9w0BCQMxDQYLKoZIhvcNAQkQAQQwHAYJKoZIhvcNAQkFMQ8XDTI2MTIyMjE0NTcxOFowLwYJKoZIhvcNAQkEMSIEILBkJteo6FAvmfWikThaSNCOwsbKaiy5ih1fD1gL/qxWMIGOBgsqhkiG9w0BCRACLzF/MH0wezB5BCCF+Se8B6tiysO0Q1bBDvyBssaIP9p6uebYcNnROs0FtzBVMD2kOzA5MRUwEwYDVQQKEwxzaWdzdG9yZS5kZXYxIDAeBgNVBAMTF3NpZ3N0b3JlLXRzYS1zZWxmc2lnbmVkAhQ6E1QvDJBh7rzBQy/Lio6LKiOLDDAKBggqhkjOPQQDAgRoMGYCMQCitrom4ZtIp6QZyz36Af425IIzZNj8IQUndzBnwb5Y5to1ndn7tOZRmHqGegIXLDMCMQDapU5cd0dAobLYhrCRy0fDaCy8iSvCMdoF1UbFSDA9l3WSTRAO9N9fhX3H42SwWXY=",
++  "transparency_log_entry": {
++    "canonicalized_body": "eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl8yNTYiLCJkaWdlc3QiOiJDeWtjZkVrZFhpUng2NlNJdHhjME16dkk5dU02dkR2cDUxd2ZTUVUyVGdjPSJ9LCJzaWduYXR1cmUiOnsiY29udGVudCI6Ik1FUUNJRmpzY0d2KytRY0g0MXNmS0VmSVhBUFkwQ3ljTldsMkQyalJHTmR6UWwwVEFpQjRNME5rbjJvWk1WaDlVdnBqUE42Y3A3MVdiTW1aVUsrVmVJbHhHVUdqQlE9PSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VDRFNBX1AyNTZfU0hBXzI1NiIsInB1YmxpY0tleSI6eyJyYXdCeXRlcyI6Ik1Ga3dFd1lIS29aSXpqMENBUVlJS29aSXpqMERBUWNEUWdBRW5zQWk1Ui9seUNEWk43YlczSG1VbWxMODBFVHZoOER2TjJaRm8vaUxNU0VrQzA4V0dvc0NhN21DQTk3ejVmbzdXVHh3d1BZV1JjeERINnBUWFMwUW5BPT0ifX19fX19",
++    "inclusion_proof": {
++      "checkpoint": "log2025-1.rekor.sigstore.dev\n365033091\nHTQREkHDAkPCS1Xa2S4AXimzvv/sAyh2mtuOpYmN+Is=\n\n\u2014 log2025-1.rekor.sigstore.dev zxGZFUjlD3GOEagmbbbiqaiLNpUjGrhs6uNk0eH3V0cgVJ8TvVFlF3iKDBQGSuggsG3lI3zuA3NIGdH1PwyrYJcH2Aw=\n\u2014 witness.stagemole.eu Z/euoAAAAABrKo/NPISNEzP7EDjP3Ma/Yrdwh6u+bsfQ4MRxT6UU85cnDKlO5z5wjEDrFBaa86E1YXPy5LHzQeFg6IQtuq1pumEZAA==\n\u2014 witness.navigli.sunlight.geomys.org o+AP4gAAAABrKo/NVv8RBFm05tU5pUA+ljgVjlWgV1WmeMCuU8ihq9BtW8NH4SDQRPyIFct3U12mwRpDydjCgVCc1FnSH8R5N6uqCw==\n\u2014 krabbel.ct.ipng.ch SxDb2AAAAABrKo/NvyVzwqYSKGJ4F9TbQ7jjxZGgBp6yxkt6PcGQqiYUqi72YuEsr/1WmNcZYUb31nNDxtVF4tqdfbhAP3lW5CPeBA==\n\u2014 staging.witness.transparency.goog/ring-any-bells LhqNyQAAAABrKo/NEralTn1zaj7dlZJBpftAOGHDEqTaYmZ7m2FVNl0V5MdhftbBXdK1gqT/+Df3Y4DdvMmhyMS35EBLZ42Dcx8iAg==\n",
++      "hashes": [
++        "8iq8hYIHGwndDutuwTow5NIdIglGWZIgXQmX6UTbhZg=",
++        "OwcodeZ3P0qICKIjmbRZPBEIxwZCm5/aP/BRfzwTejg=",
++        "wnktEfdvVtNNl58OR3sVxCSKa71JXVEGEPJy+Bf3GD8=",
++        "Zy06q+fEKkaI0CUFtLtySzlowW+OZsPk+4PzeAPkpvo=",
++        "r4y0Ab76lPNB6Tfb9KaXxJufWbu/aJ54Gq3yDSPthxM=",
++        "Yte66sWNPnLv6sR2+xKfhDjLSUdJUbcW0OocYwoggv4=",
++        "3pGTu5gh1psK7ibax4ShyIUElZmLXdLgWrBX1faRaPk=",
++        "gazf7jwsnyKvBsSVlP7YBNTd8Fq3xSBPDI8I8tgsyG8=",
++        "BxCWfGMwI8uj8YOZTuLQXhlL0h1avS8VB2LyBNzEFEQ=",
++        "ip0MJxNKATO5lCUNrBVziw4s1+DqoSIlxa9Hh7yIgeY=",
++        "+mTHERDW79Bn9xsjCA5a9G2lElzCa2yRMdSFcytBNj4=",
++        "VDzeIg9wtHzppXCjvQEARhjdVn4TIY43rzouWtKrHVM=",
++        "4dOsKkS0CyTsQ0gkNrNFvOO1ayjs2Y1p7EbNlQt8cJE=",
++        "6nAKN1VZlwKrdeQnq3yRFHfhSuNp3RQSqQpvT8dEPkk=",
++        "4LUyOhchd8/GHbCIzlh3Q79HTv00SM53sURT+4HlXUs=",
++        "ZoOnzevugN1/NSY3khTlyW2zBksduzVkVAvN0gT0qtY=",
++        "Pr25+s4luF8q4LrisQnxFCqkxKlcXdZqb6vsj6TjICw=",
++        "F53/GC8l/MY8lNoM2Kkoiy1+EGDMnSZAXOWHZtkCRfU=",
++        "trJ50XL+/wNysVIOcwVKOcErxNzncHssASPBff6f6B8=",
++        "Zeh/yo1kKNwv738jJna1kdxs4hIpySCyoQ6KU935uD0=",
++        "Ud7BCCqDsNdSr/aITha7edXDgu9kHenDBWJpFSVbh10="
++      ],
++      "tree_size": 365033091
++    },
++    "log_index": 365032745
++  }
++}
+\ No newline at end of file
+diff --git a/website/.well-known/nous/release-vsa/14.0.0/nous_lang-14.0.0.rekor-v2-bundle.json.sha256 b/website/.well-known/nous/release-vsa/14.0.0/nous_lang-14.0.0.rekor-v2-bundle.json.sha256
+new file mode 100644
+index 0000000000000000000000000000000000000000..286232645c71c0b5fa53ab32016f3c382de7d8f3
+--- /dev/null
++++ b/website/.well-known/nous/release-vsa/14.0.0/nous_lang-14.0.0.rekor-v2-bundle.json.sha256
+@@ -0,0 +1 @@
++dda2ade9c3a47e97cc9f459fe29e2da840b85157d841cc527759b3ed76f7d4be  nous_lang-14.0.0.rekor-v2-bundle.json
+diff --git a/website/.well-known/nous/release-vsa/14.0.0/release-verifier-key.json b/website/.well-known/nous/release-vsa/14.0.0/release-verifier-key.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..fa06fbf743a2852b82bee683acee69c4f4c343e0
+--- /dev/null
++++ b/website/.well-known/nous/release-vsa/14.0.0/release-verifier-key.json
+@@ -0,0 +1,10 @@
++{
++  "alg": "ed25519",
++  "keyid": "66969a4ebc65b0c5f00aa6d93c55e8a3a30d461ffe073caa93d8ea4d5d7898fd",
++  "publicKeyRaw": "E3FNG9zFMRjhg/iVkOu9K3gH5mmG6Uwvdy8EvwHsYVo=",
++  "schema": "nous.release_vsa.verifier_key.v1",
++  "verifiedLevels": [
++    "SLSA_BUILD_LEVEL_2"
++  ],
++  "verifierId": "https://nous-lang.org/verifiers/release-operator/v1"
++}
+\ No newline at end of file
+diff --git a/website/.well-known/nous/release-vsa/14.0.0/release-verifier-key.json.sha256 b/website/.well-known/nous/release-vsa/14.0.0/release-verifier-key.json.sha256
+new file mode 100644
+index 0000000000000000000000000000000000000000..feb8ddd8193ff17e8bb8ca769dd3af605c2d6b0c
+--- /dev/null
++++ b/website/.well-known/nous/release-vsa/14.0.0/release-verifier-key.json.sha256
+@@ -0,0 +1 @@
++e9cd1a34cc8c64329d99c96155b4b81afeca307c1dc024b84a078aa35b21a604  release-verifier-key.json
+diff --git a/website/.well-known/nous/release-vsa/14.0.0/verify_build_vsa_offline.py b/website/.well-known/nous/release-vsa/14.0.0/verify_build_vsa_offline.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..6ba3c20113378d5e2e2b5e9a1d70f18e48010735
+--- /dev/null
++++ b/website/.well-known/nous/release-vsa/14.0.0/verify_build_vsa_offline.py
+@@ -0,0 +1,472 @@
++#!/usr/bin/env python3
++"""Offline verification of a NOUS release VSA (supply-chain Verification
++Summary Attestation over a published PyPI release).
++
++Usage:  python3 verify_build_vsa_offline.py [DIR]
++          DIR defaults to the directory containing this script. The VSA
++          (build-vsa.intoto.json) and, optionally, the named wheel and/or
++          sdist are read from DIR.
++Exit:   0 = PASS   operator endorsement authentic AND at least one named
++                    subject re-derived from local bytes AND identity+policy ok
++        1 = FAIL    signature invalid, wrong verifier identity, wrong policy,
++                    a locally-present subject digest mismatched, or the
++                    recorded verificationResult is not PASSED
++        2 = environment/incomplete: cryptography missing, no pin, no VSA, or
++            zero named subjects present locally to re-derive
++Requires: cryptography library only (no NOUS install needed).
++
++WHAT THIS ARTIFACT IS. A release VSA is the NOUS release operator's signed
++endorsement that a published wheel/sdist carries the federation attestations
++the project relies on -- a SLSA build provenance (keyless GitHub Actions,
++Fulcio/Rekor) and a PEP 740 PyPI publish attestation -- both naming these
++exact bytes, verified by the operator at the recorded SLSA build level. It is
++a SUMMARY a consumer who trusts the pinned release-operator key may rely on to
++delegate verification (SLSA VSA, the delegated-verification use case). It adds
++a ZERO-DEPENDENCY operator root ALONGSIDE the federation roots: the operator
++summarizes the federation truth, it is not a second builder.
++
++TRUST MODEL. The pinned release-operator public key below is the only trust
++anchor. The keyid in the envelope is an unauthenticated hint, never used for a
++decision. This verifier EVIDENCES (Ed25519 authenticity of the endorsement +
++sha-equality identity of the named subject bytes). It does NOT re-derive the
++federation attestations: cryptography and the standard library cannot fetch or
++reconstruct the keyless Fulcio/Rekor inclusion proof, so the named build and
++publish attestations are recorded (URL + digest) but NOT re-verified here.
++That is the toolchain tier -- for the operator-independent root, fetch the
++named attestations and verify them directly:
++    gh attestation verify <wheel> -R contrario/nous
++    pypi-attestations verify pypi --repository https://github.com/contrario/nous pypi:<file>
++This verifier PROVES nothing (no Z3/Farkas leg is carried). The evidence layer is a monitor,
++not a guard.
++
++Checks, in order, fail-closed:
++  1. DSSE Ed25519 over PAE(payloadType, payload) against the PINNED release-
++     operator key. The verified payload bytes are then parsed directly (the
++     DSSE spec forbids re-parsing the envelope after verification).
++  2. _type == in-toto Statement v1; predicateType == SLSA verification_summary
++     v1 (read ONLY from the verified payload, never from a filename).
++  3. predicate.verifier.id == the pinned NOUS release-operator id (the VSA
++     must come from the expected verifier identity).
++  4. predicate.policy.digest.sha256 == the recomputed release-federation
++     policy fingerprint (the VSA names the expected policy, not a weaker one).
++  5. for each subject the VSA names: if the named file is present in DIR,
++     sha256 it and require it equals subject.digest.sha256. At least one
++     subject must be present-and-matched; a present-but-mismatched subject
++     fails (subject confusion / tamper).
++  6. inputAttestations is a list of {uri, digest.sha256}; recorded, not
++     fetched.
++  7. verificationResult must be PASSED; verifiedLevels is reported.
++"""
++from __future__ import annotations
++
++import base64
++import hashlib
++import json
++import sys
++from pathlib import Path
++
++ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
++
++_PINNED_RELEASE_PUBKEY_B64 = "E3FNG9zFMRjhg/iVkOu9K3gH5mmG6Uwvdy8EvwHsYVo="
++
++IN_TOTO_STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
++VSA_PREDICATE_TYPE = "https://slsa.dev/verification_summary/v1"
++DSSE_PAYLOAD_TYPE = "application/vnd.in-toto+json"
++NOUS_RELEASE_VERIFIER_ID = "https://nous-lang.org/verifiers/release-operator/v1"
++NOUS_BUILD_VSA_EXT_KEY = "https://nous-lang.org/build-vsa/ext/v1"
++
++_POLICY_ID = "https://nous-lang.org/policy/release-federation-l2/v1"
++_POLICY_REQUIRES = (
++    "expected_builder_identity",
++    "expected_publisher_identity",
++    "pep740_publish_attestation_present",
++    "slsa_build_level_ge_2",
++    "slsa_build_provenance_present",
++    "subject_digest_binds_both_legs",
++)
++
++
++# --- strict json embed (shared text; canonical copy: conformance_verifier.py) ---
++# Every offline verifier text carries this region byte for byte, and the
++# installed paths import it from conformance_verifier; the tests in
++# tests/test_an_js_strict.py name any copy that drifts (AN-GATE-1 D4).
++# Standard library only; it uses nothing of the v3 region. A JSON input
++# with a duplicate member name at any depth, or with a NaN, Infinity or
++# -Infinity token, is refused; so are bytes that are not UTF-8 and a
++# UTF-8 byte order mark (RFC 8259 8.1, RFC 7493 2.1). Any other
++# malformed JSON still raises the json module's own error. Decoding
++# (base64, an ndjson line, a sha check) stays with the caller. Region
++# v2 (S7, seat S440) also refuses a number whose value is not finite in
++# a double (1e400), an unpaired surrogate or a noncharacter in a string
++# or a member name (RFC 7493 2.1, 2.2) and nesting deeper than 128; an
++# integer past 2**53 - 1 is not refused.
++# __an_js_strict_v1__ __an_js_r4_v1__ __an_js_s7_v1__
++class StrictJsonError(Exception):
++    # A strict JSON refusal; str() is the whole message.
++    an_js_refusal = True
++
++
++def loads(raw, label):
++    import json as _json
++    import math as _math
++    _tail = (" (a signer can sign these bytes, so this refusal is not "
++             "by itself evidence of tampering)")
++
++    def _pairs(pairs):
++        seen = set()
++        for k, _v in pairs:
++            if k in seen:
++                raise StrictJsonError(
++                    label + " refused: duplicate key " + repr(k))
++            seen.add(k)
++        return dict(pairs)
++
++    def _token(tok):
++        raise StrictJsonError(
++            label + " refused: non-finite number " + tok + " (a NOUS "
++            "writer can write this token, so this refusal is not by "
++            "itself evidence of tampering)")
++
++    def _float(s):
++        v = float(s)
++        if not _math.isfinite(v):
++            raise StrictJsonError(
++                label + " refused: number out of range " + s[:40]
++                + " (RFC 7493 2.2)" + _tail)
++        return v
++
++    def _deep(text):
++        bs, qt = chr(92), chr(34)
++        depth, in_str, esc = 0, False, False
++        for ch in text:
++            if in_str:
++                if esc:
++                    esc = False
++                elif ch == bs:
++                    esc = True
++                elif ch == qt:
++                    in_str = False
++            elif ch == qt:
++                in_str = True
++            elif ch == "[" or ch == "{":
++                depth += 1
++                if depth > 128:
++                    raise StrictJsonError(
++                        label + " refused: nesting deeper than 128"
++                        + _tail)
++            elif ch == "]" or ch == "}":
++                depth -= 1
++
++    def _chars(obj):
++        stack = [obj]
++        while stack:
++            o = stack.pop()
++            if isinstance(o, dict):
++                for k, v in o.items():
++                    stack.append(k)
++                    stack.append(v)
++            elif isinstance(o, list):
++                stack.extend(o)
++            elif isinstance(o, str):
++                for ch in o:
++                    c = ord(ch)
++                    if 0xD800 <= c <= 0xDFFF:
++                        raise StrictJsonError(
++                            label + " refused: unpaired surrogate U+"
++                            + format(c, "04X") + " (RFC 7493 2.1)"
++                            + _tail)
++                    if 0xFDD0 <= c <= 0xFDEF or (c & 0xFFFE) == 0xFFFE:
++                        raise StrictJsonError(
++                            label + " refused: noncharacter U+"
++                            + format(c, "04X") + " (RFC 7493 2.1)"
++                            + _tail)
++    if not isinstance(raw, (bytes, bytearray)):
++        raise TypeError(label + ": strict loads takes bytes")
++    raw = bytes(raw)
++    if raw[:3] == bytes((0xEF, 0xBB, 0xBF)):
++        raise StrictJsonError(
++            label + " refused: UTF-8 BOM (RFC 8259 8.1; a signer "
++            "can sign these bytes, so this refusal is not by "
++            "itself evidence of tampering)")
++    try:
++        text = raw.decode("utf-8")
++    except UnicodeDecodeError:
++        raise StrictJsonError(
++            label + " refused: not UTF-8 (RFC 8259 8.1, RFC 7493 "
++            "2.1; a signer can sign these bytes, so this refusal "
++            "is not by itself evidence of tampering)") from None
++    _deep(text)
++    obj = _json.loads(text, object_pairs_hook=_pairs,
++                      parse_constant=_token, parse_float=_float)
++    _chars(obj)
++    return obj
++# --- end strict json embed ---
++
++
++def _fail(msg):
++    print("FAIL: " + msg, file=sys.stderr)
++    return 1
++
++
++def _canon(obj):
++    return json.dumps(obj, sort_keys=True, separators=(",", ":")).encode(
++        "utf-8"
++    )
++
++
++def _pae(payload_type, payload):
++    pt = payload_type.encode("utf-8")
++    return (
++        b"DSSEv1 "
++        + str(len(pt)).encode("ascii")
++        + b" "
++        + pt
++        + b" "
++        + str(len(payload)).encode("ascii")
++        + b" "
++        + payload
++    )
++
++
++def _policy_fingerprint():
++    obj = {
++        "policy_id": _POLICY_ID,
++        "requires": sorted(_POLICY_REQUIRES),
++        "version": 1,
++    }
++    return hashlib.sha256(_canon(obj)).hexdigest()
++
++
++def _verify_dsse(envelope):
++    from cryptography.hazmat.primitives.asymmetric.ed25519 import (
++        Ed25519PublicKey,
++    )
++    from cryptography.exceptions import InvalidSignature
++
++    if not isinstance(envelope, dict):
++        return None, "VSA envelope is not a JSON object"
++    if envelope.get("payloadType") != DSSE_PAYLOAD_TYPE:
++        return None, "VSA payloadType is not " + DSSE_PAYLOAD_TYPE
++    payload_b64 = envelope.get("payload")
++    signatures = envelope.get("signatures")
++    if not isinstance(payload_b64, str) or not payload_b64:
++        return None, "VSA payload missing or not a string"
++    if not isinstance(signatures, list) or not signatures:
++        return None, "VSA envelope has no signatures"
++    try:
++        payload = base64.b64decode(payload_b64, validate=True)
++    except (ValueError, TypeError) as exc:
++        return None, "VSA payload is not valid base64: " + str(exc)
++    try:
++        pinned = Ed25519PublicKey.from_public_bytes(
++            base64.b64decode(_PINNED_RELEASE_PUBKEY_B64, validate=True)
++        )
++    except (ValueError, TypeError) as exc:
++        return None, "pinned release key is not valid: " + str(exc)
++    pae = _pae(DSSE_PAYLOAD_TYPE, payload)
++    verified = False
++    for sig in signatures:
++        if not isinstance(sig, dict):
++            continue
++        sig_b64 = sig.get("sig")
++        if not isinstance(sig_b64, str) or not sig_b64:
++            continue
++        try:
++            raw_sig = base64.b64decode(sig_b64, validate=True)
++        except (ValueError, TypeError):
++            continue
++        try:
++            pinned.verify(raw_sig, pae)
++            verified = True
++            break
++        except InvalidSignature:
++            continue
++    if not verified:
++        return None, (
++            "DSSE signature does NOT verify against the pinned NOUS "
++            "release-operator key"
++        )
++    try:
++        statement = loads(payload, "build-vsa.intoto.json payload [js:bvs.1]")
++    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
++        return None, "verified VSA payload is not valid JSON: " + str(exc)
++    if not isinstance(statement, dict):
++        return None, "verified VSA payload is not a JSON object"
++    return statement, ""
++
++
++def _load_json(path, label):
++    if not path.is_file():
++        return None, label + " not found in " + str(ROOT)
++    try:
++        return loads(path.read_bytes(), label), ""
++    except json.JSONDecodeError as exc:
++        return None, label + " parse error: " + str(exc)
++
++
++def main():
++    try:
++        import cryptography  # noqa: F401
++    except ImportError:
++        print(
++            "ERROR: cryptography library required.\n"
++            "Install: pip install 'cryptography>=42'",
++            file=sys.stderr,
++        )
++        return 2
++
++    if _PINNED_RELEASE_PUBKEY_B64.startswith("__NOUS_RELEASE_PINNED"):
++        print(
++            "ERROR: this verifier was provisioned with no pinned release key; "
++            "re-emit it with a pinned release-operator key.",
++            file=sys.stderr,
++        )
++        return 2
++
++    vsa_path = ROOT / "build-vsa.intoto.json"
++    if not vsa_path.is_file():
++        print(
++            "ERROR: build-vsa.intoto.json not found in " + str(ROOT),
++            file=sys.stderr,
++        )
++        return 2
++    envelope, err = _load_json(vsa_path, "build-vsa.intoto.json [js:bvs.2]")
++    if err:
++        return _fail(err)
++
++    statement, err = _verify_dsse(envelope)
++    if err:
++        return _fail(err)
++    print("OK   release VSA DSSE Ed25519 signature verified against pinned key")
++
++    if statement.get("_type") != IN_TOTO_STATEMENT_TYPE:
++        return _fail("statement _type is not " + IN_TOTO_STATEMENT_TYPE)
++    if statement.get("predicateType") != VSA_PREDICATE_TYPE:
++        return _fail("predicateType is not " + VSA_PREDICATE_TYPE)
++    predicate = statement.get("predicate")
++    subject = statement.get("subject")
++    if not isinstance(predicate, dict):
++        return _fail("statement predicate is not an object")
++    if not isinstance(subject, list) or not subject:
++        return _fail("statement subject is empty")
++
++    verifier = predicate.get("verifier")
++    if not isinstance(verifier, dict) or verifier.get(
++        "id"
++    ) != NOUS_RELEASE_VERIFIER_ID:
++        return _fail(
++            "predicate.verifier.id is not the pinned NOUS release-operator id "
++            "(" + NOUS_RELEASE_VERIFIER_ID + ")"
++        )
++
++    policy = predicate.get("policy")
++    pol_digest = policy.get("digest", {}).get("sha256") if isinstance(
++        policy, dict
++    ) else None
++    if pol_digest != _policy_fingerprint():
++        return _fail(
++            "policy.digest != recomputed release-federation policy fingerprint "
++            "(the VSA names a different or weaker policy than expected)"
++        )
++    print("OK   verifier identity and policy fingerprint match the pinned ones")
++
++    matched = 0
++    for s in subject:
++        if not isinstance(s, dict):
++            return _fail("a subject entry is not an object")
++        name = s.get("name")
++        want = s.get("digest", {}).get("sha256") if isinstance(
++            s.get("digest"), dict
++        ) else None
++        if not isinstance(name, str) or not isinstance(want, str):
++            return _fail("a subject entry is malformed (name/digest)")
++        local = ROOT / name
++        if local.is_file():
++            got = hashlib.sha256(local.read_bytes()).hexdigest()
++            if got != want:
++                return _fail(
++                    "subject digest mismatch for " + name
++                    + ": VSA=" + want[:16] + "... local=" + got[:16] + "..."
++                    + " (the VSA names different bytes than the local file)"
++                )
++            matched += 1
++    if matched == 0:
++        print(
++            "ERROR: none of the VSA's named subjects are present in "
++            + str(ROOT) + " to re-derive; place the wheel and/or sdist beside "
++            "this verifier, or fetch them from PyPI by the names/digests the "
++            "VSA records, then re-run.",
++            file=sys.stderr,
++        )
++        return 2
++    print(
++        "OK   " + str(matched) + " of " + str(len(subject))
++        + " named subject(s) re-derived from local bytes and matched"
++    )
++
++    input_attestations = predicate.get("inputAttestations")
++    if not isinstance(input_attestations, list) or not input_attestations:
++        return _fail("predicate.inputAttestations is missing or empty")
++    named_legs = []
++    for entry in input_attestations:
++        if not isinstance(entry, dict):
++            return _fail("an inputAttestation is not an object")
++        uri = entry.get("uri")
++        digest = entry.get("digest")
++        sha = digest.get("sha256") if isinstance(digest, dict) else None
++        if not isinstance(uri, str) or not isinstance(sha, str):
++            return _fail("an inputAttestation is malformed (uri/digest)")
++        named_legs.append((uri, sha))
++
++    verified_levels = predicate.get("verifiedLevels")
++    vsa_result = predicate.get("verificationResult")
++
++    print()
++    pass_ok = vsa_result == "PASSED"
++    verdict = "PASS" if pass_ok else "FAIL"
++    print(
++        "VERDICT: " + verdict
++        + " (NOUS release VSA, offline, pinned release-operator key)"
++    )
++    print("  verifier.id:        " + NOUS_RELEASE_VERIFIER_ID)
++    print("  resourceUri:        " + str(predicate.get("resourceUri")))
++    print("  verificationResult: " + str(vsa_result))
++    print("  verifiedLevels:     " + str(verified_levels))
++    print("  named federation attestations (NOT re-derived here):")
++    for uri, sha in named_legs:
++        print("    - " + sha[:16] + "...  " + uri)
++    ext = predicate.get(NOUS_BUILD_VSA_EXT_KEY)
++    if isinstance(ext, dict) and ext.get("boundary"):
++        print("  boundary: " + str(ext.get("boundary")))
++    print()
++    print("SCOPE (what this verdict cryptographically asserts):")
++    print(
++        "  EVIDENCES (Ed25519 authenticity + sha-equality identity): the VSA "
++        "is signed by the pinned NOUS release-operator key, names the expected "
++        "verifier identity and policy, and the named subject bytes are the "
++        "exact local wheel/sdist."
++    )
++    print(
++        "  NOT re-derived here (toolchain tier): the named SLSA build "
++        "provenance and PEP 740 publish attestation are recorded by URL and "
++        "digest but NOT fetched or signature-checked -- cryptography and "
++        "stdlib cannot reconstruct the keyless Fulcio/Rekor inclusion proof. "
++        "For the operator-independent root, verify them directly with "
++        "'gh attestation verify' and 'pypi-attestations verify'."
++    )
++    print(
++        "  PROVES: none carried in this VSA. 'Proves' is reserved for Z3 cost "
++        "bounds and Farkas certificates. The evidence layer is a monitor, not a guard."
++    )
++    if not pass_ok:
++        return 1
++    return 0
++
++
++if __name__ == "__main__":
++    try:
++        _rc = main()
++    except StrictJsonError as _exc:  # __an_js_strict_v1__
++        print("FAIL: " + str(_exc), file=sys.stderr)
++        _rc = 1
++    sys.exit(_rc)
+diff --git a/website/.well-known/nous/release-vsa/14.0.0/verify_build_vsa_offline.py.sha256 b/website/.well-known/nous/release-vsa/14.0.0/verify_build_vsa_offline.py.sha256
+new file mode 100644
+index 0000000000000000000000000000000000000000..75dd7c5ead240929b30becf7899b6fc80e212098
+--- /dev/null
++++ b/website/.well-known/nous/release-vsa/14.0.0/verify_build_vsa_offline.py.sha256
+@@ -0,0 +1 @@
++cca57a4cdc84a40873afe6819bb8103a0d80abc96bbb80ceb7e8f79661e7ad41  verify_build_vsa_offline.py

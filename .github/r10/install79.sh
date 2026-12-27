@@ -1,7 +1,7 @@
 set -euo pipefail
 export SOURCE_DATE_EPOCH=1700000000
 mkdir "$RUNNER_TEMP/trial"
-git archive 0ec316d4efe9948b849a30b7a89f0f34134796d5 | tar xf - -C "$RUNNER_TEMP/trial"
+git archive 0d1f1712d37c313f2a743049a4a2673c8c4040ba | tar xf - -C "$RUNNER_TEMP/trial"
 cd "$RUNNER_TEMP/trial"
 python -Werror -c 'from setuptools.build_meta import build_wheel;build_wheel("dist")'
 echo "6441421462701aa632ea4fc610c7cb6f26357fc6f1580938878cc4d76a64bb30  $(echo dist/*.whl)" | sha256sum -c -
