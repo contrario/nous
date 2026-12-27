@@ -1,4 +1,4 @@
-name: NOUS R10.78 dependency migration
+name: NOUS R10.79 unreleased version check
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -98,6 +98,9 @@ jobs:
           echo "3086d8609357d7b962ff711625d50f7202a0cae6151fbabdad4ba5da55250c99  $gate/NOUS_R10_78.patch" | sha256sum -c -
           git apply --index "$gate/NOUS_R10_78.patch"
           test "$(git write-tree)" = f9e518e9c1a9f9f3f4f3e0a3de569479272df843
+          echo "e29a2a819f5d8f7894537d20f1847cd4e119a1f26f1516c9356a9229db2639f1  $gate/NOUS_R10_79.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_79.patch"
+          test "$(git write-tree)" = 0ec316d4efe9948b849a30b7a89f0f34134796d5
           git diff --cached --check
           git write-tree | tee "$RUNNER_TEMP/tree.txt"
           command -v rsync
@@ -110,7 +113,7 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/nous"
           gate="$GITHUB_WORKSPACE/.github/r10"
-          bash "$gate/install78.sh"
+          bash "$gate/install79.sh"
       - name: Verify all 6125 identities and require ML-DSA
         run: |
           set -euo pipefail
@@ -119,12 +122,12 @@ jobs:
           python -B -m pytest -q -Werror tests/ --tb=short -r fs --junitxml="$RUNNER_TEMP/full.xml"
           python -B "$gate/check75.py" "$RUNNER_TEMP"
           git diff --exit-code --quiet
-          test "$(git write-tree)" = f9e518e9c1a9f9f3f4f3e0a3de569479272df843
+          test "$(git write-tree)" = 0ec316d4efe9948b849a30b7a89f0f34134796d5
       - name: Retain reports
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-78-${{ matrix.python }}
+          name: r10-79-${{ matrix.python }}
           path: |
             ${{ runner.temp }}/full.xml
             ${{ runner.temp }}/verified.json
