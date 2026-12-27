@@ -1,4 +1,4 @@
-name: NOUS R10.71 full Ubuntu suite
+name: NOUS R10.75 Ubuntu compatibility
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -8,6 +8,14 @@ jobs:
   compare:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12', '3.13']
+        crypto: ['49.0.0', '51.0.1']
+    env:
+      PY_MINOR: ${{ matrix.python }}
+      CRYPTO: ${{ matrix.crypto }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -15,7 +23,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
-          python-version: '3.12'
+          python-version: ${{ matrix.python }}
       - name: Prepare pinned source
         run: |
           set -euo pipefail
@@ -79,33 +87,44 @@ jobs:
           git apply --index "$gate/NOUS_R10_70.patch"
           git diff --cached --check
           test "$(git write-tree)" = e43978e3adc91dd17e06146b07958443bb637978
+          echo "a7d9924d7092bfb120a4cb5bf2a34c22e0fc8a57f36d4e6f75b157ad0a51f292  $gate/NOUS_R10_72.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_72.patch"
+          test "$(git write-tree)" = 6e53cc9b563c7b2f9fb40d419e2d9a9b2632531d
+          echo "30a84a885aa14248e481ad9f68fb534b787e165ad42dabf470c2edb2eaba3365  $gate/NOUS_R10_73.patch" | sha256sum -c -
+          git apply --index "$gate/NOUS_R10_73.patch"
+          test "$(git write-tree)" = 777d775e920ec15fa2430a2281d1471d9c6cce13
+          git diff --cached --check
           git write-tree | tee "$RUNNER_TEMP/tree.txt"
           command -v rsync
           python -m venv "$RUNNER_TEMP/checkenv"
           py="$RUNNER_TEMP/checkenv/bin/python"
-          "$py" -m pip install --only-binary=:all: --require-hashes -r "$gate/full71.txt"
-          "$py" -m pip install --no-index --no-build-isolation --no-deps -e .
-          "$py" -m pip check
+          "$py" -m pip install --only-binary=:all: --require-hashes -r "$gate/lock75-${PY_MINOR/./}.txt" -r "$gate/lock75-${CRYPTO%%.*}.txt"
           echo "$RUNNER_TEMP/checkenv/bin" >> "$GITHUB_PATH"
-          "$py" -m pip freeze | tee "$RUNNER_TEMP/packages.txt"
-      - name: Verify all 6125 test identities and outcomes
+      - name: Install isolated trial wheel
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/nous"
+          gate="$GITHUB_WORKSPACE/.github/r10"
+          bash "$gate/trial75.sh"
+      - name: Verify all 6125 identities and require ML-DSA
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/nous"
           gate="$GITHUB_WORKSPACE/.github/r10"
           python -B -m pytest -q -Werror tests/ --tb=short -r fs --junitxml="$RUNNER_TEMP/full.xml"
-          python -B "$gate/check71.py" "$RUNNER_TEMP"
+          python -B "$gate/check75.py" "$RUNNER_TEMP"
           git diff --exit-code --quiet
-          test "$(git write-tree)" = e43978e3adc91dd17e06146b07958443bb637978
+          test "$(git write-tree)" = 777d775e920ec15fa2430a2281d1471d9c6cce13
       - name: Retain reports
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-71-ubuntu
+          name: r10-75-${{ matrix.python }}-${{ matrix.crypto }}
           path: |
             ${{ runner.temp }}/full.xml
             ${{ runner.temp }}/verified.json
             ${{ runner.temp }}/tree.txt
             ${{ runner.temp }}/packages.txt
+            ${{ runner.temp }}/environment.json
           retention-days: 7
           if-no-files-found: error

@@ -1,0 +1,38 @@
+diff --git a/tests/test_s189_mldsa_cosign.py b/tests/test_s189_mldsa_cosign.py
+index 53bebae64125c16d225c09fe06a72d86bbd655a3..35ff236206561831c19c27bcfff4410b19119d3b 100644
+--- a/tests/test_s189_mldsa_cosign.py
++++ b/tests/test_s189_mldsa_cosign.py
+@@ -3,7 +3,7 @@ NOUS S189 -- ML-DSA-44 (C2SP 0x06) cosignature core primitives.
+ 
+ Gamma Increment 1. Additive and availability-gated: ML-DSA support requires
+ cryptography >= 49 built against a PQC-enabled OpenSSL. On a runtime without
+-it (e.g. Server A on cryptography 46) the module is dark and this file SKIPS;
++it (e.g. Server A on cryptography 46) only the message layout test runs;
+ the Ed25519 leg is unaffected and an 0x06 line is ignored (not fatal) by the
+ Ed25519 verifier.
+ 
+@@ -21,6 +21,7 @@ import hashlib
+ import importlib.util
+ 
+ import pytest
++from cryptography.exceptions import UnsupportedAlgorithm
+ 
+ from continuity_cosign import (
+     count_verified_cosignatures,
+@@ -41,7 +42,7 @@ def _probe_mldsa() -> bool:
+         from cryptography.hazmat.primitives.asymmetric import mldsa
+         mldsa.MLDSA44PrivateKey.generate()
+         return True
+-    except Exception:
++    except UnsupportedAlgorithm:
+         return False
+ 
+ 
+@@ -89,7 +90,6 @@ def _envelope_with_line(line: str, root_b64: str = _ROOT_B64) -> str:
+     return f"{_ORIGIN}\n{_SIZE}\n{root_b64}\n\n{line}\n"
+ 
+ 
+-@needs_mldsa
+ def test_cosigned_message_byte_exact_kat() -> None:
+     msg = mldsa_cosigned_message(_NAME, _TS, _ORIGIN, _SIZE, _ROOT_HASH)
+     assert msg.hex() == _KAT_HEX
