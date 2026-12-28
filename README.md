@@ -326,7 +326,7 @@ Security issues should be reported via GitHub Security Advisories, not public is
 
 | Metric | Value |
 |---|---|
-| Tests | 6405 passing, floor 6404 (PYTEST_FLOOR enforced) |
+| Tests | 6357 passing, floor 6356 (PYTEST_FLOOR enforced) |
 | Regression | byte-identical harness, 0 baseline drift |
 | Shipped templates | 12 (`nous templates list`) |
 | Grammar | Lark LALR, bilingual EN+GR |
