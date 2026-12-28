@@ -1,0 +1,606 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 79416aa81b24d5a2aa406f8abdfc3de0848f9e8e..dd4f383f045a95207f7466e85e00332780621e9d 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -7,7 +7,7 @@
+ 
+ ### Changed
+ 
+-- The v14.0.1 candidate requires `cryptography==51.0.1`. Install in a
++- This candidate requires `cryptography==51.0.1`. Install in a
+   separate environment if other applications require an older version.
+   The offline ledger verifier still checks Ed25519 signatures only for
+   its operator and witness signing paths.
+@@ -35,6 +35,104 @@
+   live callbacks. Install `nous-lang[hot]` or `nous-lang[all]` to use
+   `nous run --hot`. See [hot reload](docs/HOT_RELOAD.md).
+ 
++- Generated JavaScript now passes the wake message to the first matching
++  listen and clears timed-out waiters. Full channels reject sends. The
++  built-in HTTP tools enforce a deadline and report errors to heal.
++  Automatic retries stop after a write, send or completed receive.
++- Duration literals use their declared units. Subsecond heartbeats can
++  increase call frequency and cost. Recompile from source to update timers.
++  Use an explicit cycle count for heartbeat-relative heal delays.
++- Compound conditions preserve every operand. Write chained comparisons as
++  two comparisons joined with &&.
++
++## [15.0.0]  <!-- __s522_changelog_v15_0_0__ -->
++
++### Changed  <!-- __s522_changelog_breaking_v1__ -->
++
++These can stop a program that ran on 14.0.0, or change what it does:
++
++- A listener acts on every message, not on every second one (see Fixed).
++  It runs up to twice as many cycles as on 14.0.0, so its model calls and
++  their cost can double.
++- Policies: a `block` or `abort_cycle` policy whose signal raises an error
++  now stops the action. 14.0.0 skipped the policy and the action went on.
++  If the policy engine itself fails, the action stops when such a policy
++  is declared for that gate. The error is written to the
++  `governance.intervention` event. An error in a policy with any other
++  action is written and the action proceeds.
++- `nous run --hot` needs Pyflakes, at startup and for every edit. Install
++  `nous-lang[hot]` or `nous-lang[all]`.
++- Hot reload refuses an edit it cannot apply whole, and the running
++  program keeps its souls: changed policies, changed message contracts, a
++  changed wake route, changed mitosis registrations, live clones, a
++  changed delivery mode and, with a policy declared, recording turned on
++  or off. 14.0.0 did not check for these, and dropped a changed policy
++  with no error.
++- Python generation stops on a `world.config` reference that is missing,
++  nested or not a scalar (see Fixed).
++- A field declared as `SoulRef` receives the sending soul's name as a
++  string when the value is `self` (see Fixed). Regenerate Python output to
++  pick this up.
++- A supervised local listener checks its budget before it takes a message
++  from the queue. A refused check leaves the message in the queue. 14.0.0
++  took the message first and dropped it. If the check itself raises, the
++  listener stops and waits for an explicit recovery request
++  (`listener_status`, `request_listener_recovery`). This holds for a
++  listener whose instinct starts with `let x = listen ...` on its one
++  source, in a program with no topology, recording or emotions.
++
++### Added  <!-- __s522_changelog_added_v1__ -->
++
++- Validator warnings, never errors, on a blocking policy: PL008, no gate
++  stops an action for it; PL009, its signal reads a name its gate does not
++  have; PL010, its world does not record.
++- `nous verify-coverage` prints `ENFORCEABLE` or `DECLARED ONLY` for each
++  blocking policy under its verdict. Verdicts and exit codes are unchanged.
++- The `hot` extra, which installs Pyflakes.
++
++### Fixed
++
++- A listener acts on the message that woke it. The runner took one message
++  to wake the soul and dropped it, and the instinct's `listen` took the
++  next, so a listener acted on every second message. The first `listen` of
++  a cycle on the wake channel now gets the message that woke it. This
++  holds for Python programs whose channels are local, also when generated
++  by an earlier release. A cycle that never reads its message says so in
++  the log. <!-- __s522_changelog_wake_message_v1__ -->
++- `nous diff --json` emits machine-readable results with or without
++  `--verdict`. The pull request report reads the same findings and
++  per-cycle estimates. Missing or invalid comparisons fail the check.
++  Added and removed files are listed separately from comparisons.
++
++- Python generation resolves declared scalar `world.config` values and
++  rejects missing or unsupported references. GateAlpha uses quoted action
++  strings, per-row filters and named handler arguments. Deeply nested
++  sends can supply a missing wake channel for a single local message type.
++- Python message fields declared as `SoulRef` now encode the sending soul's
++  instance name when the value is `self`. Clones use their assigned names.
++- Hot reload checks generated Python for undefined names before replacing
++  live callbacks. Install `nous-lang[hot]` or `nous-lang[all]` to use
++  `nous run --hot`. See [hot reload](docs/HOT_RELOAD.md).
++- Replay steps over the audit event of a policy that let its action
++  proceed. Such a log did not replay on 14.0.0.
++
++### Notes  <!-- __s522_changelog_why_major_v1__ -->
++
++- 15.0.0 is a major version because of the first list above. No command,
++  option or module is removed.
++- What a policy does not do, in 15.0.0 as before: policies are asked only
++  while the run is recorded (`replay` enabled, mode `record`); of the
++  three gates only `sense.invoke` stops its action. A memory field is
++  written before its policy is asked, and no generated program sends a
++  model call through a gate. PL008 and PL010 say so at compile time.
++- Listeners that still lose messages, in 15.0.0 as before: with a
++  `topology` a listener is not woken by the messages sent to it, and the
++  JavaScript target acts on every second one.
++- In-process queues are not durable: a restart loses what is queued.
++- The price table is 14.0.0's.
++- The test floor is 5976; the suite passes 5977.
++
++
+ ## [14.0.0]  <!-- __s520_changelog_v14_0_0__ -->
+ 
+ ### Added  <!-- __s520_changelog_evidence_report_v1__ -->
+diff --git a/README.md b/README.md
+index 63affa0933736f30cd5143bd78c06b65fd3064c3..c941e8a5d1c88d442995d959247165a7c5ed4116 100644
+--- a/README.md
++++ b/README.md
+@@ -10,7 +10,7 @@ An agentic programming language with end-to-end formal cost-bound verification,
+  | \ | |/ _ \| | | / ___|
+  |  \| | | | | | | \___ \
+  | |\  | |_| | |_| |___) |
+- |_| \_|\___/ \___/|____/   v14.0.1
++ |_| \_|\___/ \___/|____/   v15.0.0
+ ```
+ 
+ Author: Hlias Staurou (Hlia) | Project: Noosphere | GitHub: contrario/nous | Website: nous-lang.org
+@@ -322,11 +322,11 @@ NOUS is developed under a non-standard model: single maintainer, chat-driven, id
+ 
+ Security issues should be reported via GitHub Security Advisories, not public issues.
+ 
+-## Project checks and formats (v14.0.1 candidate)  <!-- __s323_readme_version_current_v1__ -->
++## Project checks and formats (v15.0.0 candidate)  <!-- __s323_readme_version_current_v1__ -->
+ 
+ | Metric | Value |
+ |---|---|
+-| Tests | Release minimum of 5725 passes (`PYTEST_FLOOR`) |
++| Tests | Release minimum of 5976 passes (`PYTEST_FLOOR`) |
+ | Regression | byte-identical harness, 0 baseline drift |
+ | Shipped templates | 12 (`nous templates list`) |
+ | Grammar | Lark LALR, bilingual EN+GR |
+@@ -350,6 +350,6 @@ The MIT License covers the source code. Trademark rights over "NOUS", "Noosphere
+ 
+ ## Changelog
+ 
+-See [CHANGELOG.md](CHANGELOG.md). Candidate v14.0.1 is unreleased.  <!-- __s323_readme_version_current_v1__ -->
++See [CHANGELOG.md](CHANGELOG.md). Candidate v15.0.0 is unreleased.  <!-- __s323_readme_version_current_v1__ -->
+ <!-- __session89_readme_freshen_v1__ -->
+ <!-- __s94_readme_v5_11_0_sync_v1__ -->
+diff --git a/_version.py b/_version.py
+index 7e8d7e1ba39d1a63eebc991566eb71921e4ccec6..331a35a56a6800b9f9878871640b3786bbb71808 100644
+--- a/_version.py
++++ b/_version.py
+@@ -14,8 +14,8 @@ installed metadata matches.
+ """
+ from __future__ import annotations
+ 
+-__version__: str = "14.0.1"  # __s520_release_v14_0_0__  # __s516_release_v13_0_0__  # __s510_release_v12_0_0__  # __s500_release_v11_0_0__  # __s485_release_v10_0_0__  # __s481_release_v9_0_0__  # __s431_release_v8_0_0__  # __s405_release_v7_0_0__  # __s402_release_v6_0_3__  # __s389_release_v6_0_2__  # __s382_release_v6_0_1__  # __s378_release_v6_0_0__  # __s369_release_v5_85_1__  # __s367_release_v5_85_0__  # __s366_release_v5_84_0__  # __s365_release_v5_83_0__  # __s364_release_v5_82_0__  # __s363_release_v5_81_0__  # __s361_release_v5_80_2__  # __s360_release_v5_80_1__  # __s358_release_v5_80_0__  # __s357_release_v5_79_0__  # __s259_release_v5_78_0__  # __s256_release_v5_77_0__  # __s245_release_v5_76_0__  # __s232_release_v5_75_0__  # __s229_release_v5_74_2__  # __s228_release_v5_74_1__  # __s221_release_v5_73_0__  # __s216_release_v5_72_0__  # __s211_release_v5_71_0__  # __s202_release_v5_70_0__  # __s183_release_v5_68_0__  # __s180_release_v5_67_0__  # __s175_release_v5_66_0__  # __s174_release_v5_65_0__  # __s171vsa_release_v5_64_0__  # __s170_leg8_release_v5_63_0__  # __s167_p3_release_v5_62_0__  # __s166_release_v5_61_0__  # __s163_release_v5_60_1__  # __s163_release_v5_60_0__  # __s162_release_v5_59_0__  # __s159_release_v5_58_0_version__  # __s158_release_v5_57_0_version__  # __s157_release_v5_56_0_version__  # __s156_u6_release_v5_55_0_version__  # __s155_u6_release_v5_54_0_version__  # __s154_u4b_release_v5_53_0_version__  # __s153_u2_6_release_v5_52_0_version__  # __s152_u5_release_v5_51_0_version__  # __s151_release_v5_50_0_version__  # __s150_release_v5_49_0_version__  # __s149_release_v5_48_0_version__  # __s148_release_v5_47_0_version__  # __s147_release_v5_46_0_version__  # __s146_release_v5_45_0_version__  # __s145_release_v5_44_0__  # __s144_release_v5_43_0__  # __s142_release_v5_42_0__  # __s141_release_v5_41_0__  # __s140_release_v5_40_0__  # __s138_release_v5_39_0__  # __s135_release_v5_38_0__  # __s134_release_v5_37_0__  # __s132_release_v5_36_0__  # __s127_release_v5_35_0__  # __s126_release_v5_34_0__  # __s125_release_v5_33_0__  # __s124_release_v5_32_0__  # __s122_release_v5_31_0__  # __s121_release_v5_30_0__  # __s120_release_v5_29_0__  # __s118_release_v5_28_0_version__  # __s116_release_v5_27_0_version__  # __s112_release_v5_26_1_version__  # __s112_release_v5_26_0_version__  # __session107_release_v5_25_0_version__  # __session106_release_v5_24_0_version__  # __session105_release_v5_23_0_version__  # __session105_release_v5_22_0_version__  # __session105_release_v5_21_0_version__  # __session104_release_v5_20_1_version__  # __session104_release_v5_20_0_version__  # __session104_release_v5_19_0_version__  # __session103_release_v5_18_0_version__  # __session102_release_v5_17_0_version__  # __session101_release_v5_16_0_version__  # __session101_release_v5_15_1_version__  # __session100_release_v5_15_0_version__  # __session98_release_v5_14_0_version__  # __session98_release_v5_13_1_version__  # __session97_release_v5_13_0_version__  # __session95_release_v5_12_0_version__  # __session93_release_v5_11_0_version__  # __session86_release_v5_8_1_version__  # __session86_release_v5_8_0_version__  # __session86_release_v5_7_1_version__  # __session85_release_v5_7_0_version__  # __session80_release_v5_3_0_version__  # __nous_aetherproof_release_530_prep_v1__  # __session81_release_v5_4_0_version__  # __session82_release_v5_5_0_version__  # __session88_release_v5_9_0_version__
+-__version_tuple__: tuple[int, int, int] = (14, 0, 1)  # __s520_tuple_v14_0_0__  # __s516_tuple_v13_0_0__  # __s510_tuple_v12_0_0__  # __s500_tuple_v11_0_0__  # __s485_tuple_v10_0_0__  # __s481_tuple_v9_0_0__  # __s431_tuple_v8_0_0__  # __s405_tuple_v7_0_0__  # __s402_tuple_v6_0_3__  # __s389_tuple_v6_0_2__  # __s382_tuple_v6_0_1__  # __s378_tuple_v6_0_0__  # __s369_tuple_v5_85_1__  # __s367_tuple_v5_85_0__  # __s366_tuple_v5_84_0__  # __s365_tuple_v5_83_0__  # __s364_tuple_v5_82_0__  # __s363_tuple_v5_81_0__  # __s360_tuple_v5_80_1__  # __s358_tuple_v5_80_0__  # __s357_tuple_v5_79_0__  # __s259_release_v5_78_0___tuple  # __s256_release_v5_77_0___tuple  # __s245_release_v5_76_0___tuple  # __s232_release_v5_75_0___tuple  # __s229_release_v5_74_2___tuple  # __s228_release_v5_74_1___tuple  # __s221_release_v5_73_0___tuple  # __s216_release_v5_72_0___tuple  # __s211_release_v5_71_0___tuple  # __s202_release_v5_70_0___tuple  # __s183_release_v5_68_0___tuple  # __s180_release_v5_67_0___tuple  # __s175_release_v5_66_0___tuple  # __s174_release_v5_65_0___tuple  # __s171vsa_release_v5_64_0___tuple  # __s170_leg8_release_v5_63_0___tuple  # __s167_p3_release_v5_62_0___tuple  # __s166_release_v5_61_0___tuple  # __s163_release_v5_60_1___tuple  # __s163_release_v5_60_0___tuple  # __s162_release_v5_59_0___tuple  # __s159_release_v5_58_0_tuple__  # __s158_release_v5_57_0_tuple__  # __s157_release_v5_56_0_tuple__  # __s156_u6_release_v5_55_0_tuple__  # __s155_u6_release_v5_54_0_tuple__  # __s154_u4b_release_v5_53_0_tuple__  # __s153_u2_6_release_v5_52_0_tuple__  # __s152_u5_release_v5_51_0_tuple__  # __s151_release_v5_50_0_tuple__  # __s150_release_v5_49_0_tuple__  # __s149_release_v5_48_0_tuple__  # __s148_release_v5_47_0_tuple__  # __s147_release_v5_46_0_tuple__  # __s146_release_v5_45_0_tuple__  # __s145_release_v5_44_0__  # __s144_release_v5_43_0__  # __s142_release_v5_42_0__  # __s141_release_v5_41_0__  # __s140_release_v5_40_0__  # __s138_release_v5_39_0__  # __s135_release_v5_38_0__  # __s134_release_v5_37_0__  # __s132_release_v5_36_0__  # __s127_release_v5_35_0__  # __s126_release_v5_34_0__  # __s125_release_v5_33_0__  # __s124_release_v5_32_0__  # __s122_release_v5_31_0__  # __s121_release_v5_30_0__  # __s120_release_v5_29_0__  # __s118_release_v5_28_0_tuple__  # __s116_release_v5_27_0_tuple__  # __s112_release_v5_26_1_tuple__  # __s112_release_v5_26_0_tuple__  # __session107_release_v5_25_0_tuple__  # __session106_release_v5_24_0_tuple__  # __session105_release_v5_23_0_tuple__  # __session105_release_v5_22_0_tuple__  # __session105_release_v5_21_0_tuple__  # __session104_release_v5_20_1_tuple__  # __session104_release_v5_20_0_tuple__  # __session104_release_v5_19_0_tuple__  # __session103_release_v5_18_0_version__  # __session102_release_v5_17_0_version__  # __session101_release_v5_16_0_version__  # __session101_release_v5_15_1_version__  # __session100_release_v5_15_0_version__  # __s361_version_tuple_v5_80_2__
++__version__: str = "15.0.0"  # __s522_release_v15_0_0__  # __s520_release_v14_0_0__  # __s516_release_v13_0_0__  # __s510_release_v12_0_0__  # __s500_release_v11_0_0__  # __s485_release_v10_0_0__  # __s481_release_v9_0_0__  # __s431_release_v8_0_0__  # __s405_release_v7_0_0__  # __s402_release_v6_0_3__  # __s389_release_v6_0_2__  # __s382_release_v6_0_1__  # __s378_release_v6_0_0__  # __s369_release_v5_85_1__  # __s367_release_v5_85_0__  # __s366_release_v5_84_0__  # __s365_release_v5_83_0__  # __s364_release_v5_82_0__  # __s363_release_v5_81_0__  # __s361_release_v5_80_2__  # __s360_release_v5_80_1__  # __s358_release_v5_80_0__  # __s357_release_v5_79_0__  # __s259_release_v5_78_0__  # __s256_release_v5_77_0__  # __s245_release_v5_76_0__  # __s232_release_v5_75_0__  # __s229_release_v5_74_2__  # __s228_release_v5_74_1__  # __s221_release_v5_73_0__  # __s216_release_v5_72_0__  # __s211_release_v5_71_0__  # __s202_release_v5_70_0__  # __s183_release_v5_68_0__  # __s180_release_v5_67_0__  # __s175_release_v5_66_0__  # __s174_release_v5_65_0__  # __s171vsa_release_v5_64_0__  # __s170_leg8_release_v5_63_0__  # __s167_p3_release_v5_62_0__  # __s166_release_v5_61_0__  # __s163_release_v5_60_1__  # __s163_release_v5_60_0__  # __s162_release_v5_59_0__  # __s159_release_v5_58_0_version__  # __s158_release_v5_57_0_version__  # __s157_release_v5_56_0_version__  # __s156_u6_release_v5_55_0_version__  # __s155_u6_release_v5_54_0_version__  # __s154_u4b_release_v5_53_0_version__  # __s153_u2_6_release_v5_52_0_version__  # __s152_u5_release_v5_51_0_version__  # __s151_release_v5_50_0_version__  # __s150_release_v5_49_0_version__  # __s149_release_v5_48_0_version__  # __s148_release_v5_47_0_version__  # __s147_release_v5_46_0_version__  # __s146_release_v5_45_0_version__  # __s145_release_v5_44_0__  # __s144_release_v5_43_0__  # __s142_release_v5_42_0__  # __s141_release_v5_41_0__  # __s140_release_v5_40_0__  # __s138_release_v5_39_0__  # __s135_release_v5_38_0__  # __s134_release_v5_37_0__  # __s132_release_v5_36_0__  # __s127_release_v5_35_0__  # __s126_release_v5_34_0__  # __s125_release_v5_33_0__  # __s124_release_v5_32_0__  # __s122_release_v5_31_0__  # __s121_release_v5_30_0__  # __s120_release_v5_29_0__  # __s118_release_v5_28_0_version__  # __s116_release_v5_27_0_version__  # __s112_release_v5_26_1_version__  # __s112_release_v5_26_0_version__  # __session107_release_v5_25_0_version__  # __session106_release_v5_24_0_version__  # __session105_release_v5_23_0_version__  # __session105_release_v5_22_0_version__  # __session105_release_v5_21_0_version__  # __session104_release_v5_20_1_version__  # __session104_release_v5_20_0_version__  # __session104_release_v5_19_0_version__  # __session103_release_v5_18_0_version__  # __session102_release_v5_17_0_version__  # __session101_release_v5_16_0_version__  # __session101_release_v5_15_1_version__  # __session100_release_v5_15_0_version__  # __session98_release_v5_14_0_version__  # __session98_release_v5_13_1_version__  # __session97_release_v5_13_0_version__  # __session95_release_v5_12_0_version__  # __session93_release_v5_11_0_version__  # __session86_release_v5_8_1_version__  # __session86_release_v5_8_0_version__  # __session86_release_v5_7_1_version__  # __session85_release_v5_7_0_version__  # __session80_release_v5_3_0_version__  # __nous_aetherproof_release_530_prep_v1__  # __session81_release_v5_4_0_version__  # __session82_release_v5_5_0_version__  # __session88_release_v5_9_0_version__
++__version_tuple__: tuple[int, int, int] = (15, 0, 0)  # __s522_tuple_v15_0_0__  # __s520_tuple_v14_0_0__  # __s516_tuple_v13_0_0__  # __s510_tuple_v12_0_0__  # __s500_tuple_v11_0_0__  # __s485_tuple_v10_0_0__  # __s481_tuple_v9_0_0__  # __s431_tuple_v8_0_0__  # __s405_tuple_v7_0_0__  # __s402_tuple_v6_0_3__  # __s389_tuple_v6_0_2__  # __s382_tuple_v6_0_1__  # __s378_tuple_v6_0_0__  # __s369_tuple_v5_85_1__  # __s367_tuple_v5_85_0__  # __s366_tuple_v5_84_0__  # __s365_tuple_v5_83_0__  # __s364_tuple_v5_82_0__  # __s363_tuple_v5_81_0__  # __s360_tuple_v5_80_1__  # __s358_tuple_v5_80_0__  # __s357_tuple_v5_79_0__  # __s259_release_v5_78_0___tuple  # __s256_release_v5_77_0___tuple  # __s245_release_v5_76_0___tuple  # __s232_release_v5_75_0___tuple  # __s229_release_v5_74_2___tuple  # __s228_release_v5_74_1___tuple  # __s221_release_v5_73_0___tuple  # __s216_release_v5_72_0___tuple  # __s211_release_v5_71_0___tuple  # __s202_release_v5_70_0___tuple  # __s183_release_v5_68_0___tuple  # __s180_release_v5_67_0___tuple  # __s175_release_v5_66_0___tuple  # __s174_release_v5_65_0___tuple  # __s171vsa_release_v5_64_0___tuple  # __s170_leg8_release_v5_63_0___tuple  # __s167_p3_release_v5_62_0___tuple  # __s166_release_v5_61_0___tuple  # __s163_release_v5_60_1___tuple  # __s163_release_v5_60_0___tuple  # __s162_release_v5_59_0___tuple  # __s159_release_v5_58_0_tuple__  # __s158_release_v5_57_0_tuple__  # __s157_release_v5_56_0_tuple__  # __s156_u6_release_v5_55_0_tuple__  # __s155_u6_release_v5_54_0_tuple__  # __s154_u4b_release_v5_53_0_tuple__  # __s153_u2_6_release_v5_52_0_tuple__  # __s152_u5_release_v5_51_0_tuple__  # __s151_release_v5_50_0_tuple__  # __s150_release_v5_49_0_tuple__  # __s149_release_v5_48_0_tuple__  # __s148_release_v5_47_0_tuple__  # __s147_release_v5_46_0_tuple__  # __s146_release_v5_45_0_tuple__  # __s145_release_v5_44_0__  # __s144_release_v5_43_0__  # __s142_release_v5_42_0__  # __s141_release_v5_41_0__  # __s140_release_v5_40_0__  # __s138_release_v5_39_0__  # __s135_release_v5_38_0__  # __s134_release_v5_37_0__  # __s132_release_v5_36_0__  # __s127_release_v5_35_0__  # __s126_release_v5_34_0__  # __s125_release_v5_33_0__  # __s124_release_v5_32_0__  # __s122_release_v5_31_0__  # __s121_release_v5_30_0__  # __s120_release_v5_29_0__  # __s118_release_v5_28_0_tuple__  # __s116_release_v5_27_0_tuple__  # __s112_release_v5_26_1_tuple__  # __s112_release_v5_26_0_tuple__  # __session107_release_v5_25_0_tuple__  # __session106_release_v5_24_0_tuple__  # __session105_release_v5_23_0_tuple__  # __session105_release_v5_22_0_tuple__  # __session105_release_v5_21_0_tuple__  # __session104_release_v5_20_1_tuple__  # __session104_release_v5_20_0_tuple__  # __session104_release_v5_19_0_tuple__  # __session103_release_v5_18_0_version__  # __session102_release_v5_17_0_version__  # __session101_release_v5_16_0_version__  # __session101_release_v5_15_1_version__  # __session100_release_v5_15_0_version__  # __s361_version_tuple_v5_80_2__
+ 
+ __all__ = ["__version__", "__version_tuple__"]
+ 
+diff --git a/runtime.py b/runtime.py
+index ac8d9f76dd2d6d1e9f2dc3308604f220a6db14f6..ede683a99832a564e5af32b8f9286214aa274cd1 100644
+--- a/runtime.py
++++ b/runtime.py
+@@ -322,6 +322,30 @@ class Channel:
+         return self._queue.qsize()
+ 
+ 
++class _WakeMessage:
++    """The message a runner took to wake a listener, kept for the first
++    listen of that cycle on the channel it came from. One holder a cycle,
++    shared by the tasks the instinct starts, so it is taken once.
++    # __s522_wake_message_v1__"""
++
++    __slots__ = ("channels", "name", "message", "waiting")
++
++    def __init__(self, channels: Any, name: str, message: Any) -> None:
++        self.channels = channels
++        self.name = name
++        self.message = message
++        self.waiting = True
++
++    def take(self) -> Any:
++        self.waiting = False
++        message, self.message = self.message, None
++        return message
++
++
++_WAKE_MESSAGE: contextvars.ContextVar[Optional[_WakeMessage]] = (
++    contextvars.ContextVar("nous_wake_message", default=None))
++
++
+ class ChannelRegistry:
+     """Thread-safe registry of named channels."""
+ 
+@@ -363,6 +387,10 @@ class ChannelRegistry:
+         await ch.send(message)
+ 
+     async def receive(self, name: str, timeout: Optional[float] = None) -> Any:
++        woke = _WAKE_MESSAGE.get()  # __s522_wake_message_v1__
++        if (woke is not None and woke.waiting
++                and woke.channels is self and woke.name == name):
++            return woke.take()
+         task = asyncio.current_task()
+         owner = self._delivery_owners.get(task) if task is not None else None
+         if owner is None:
+@@ -634,7 +662,7 @@ class SoulRunner:
+                 self._claims += 1
+                 task = asyncio.current_task() if deferred else None
+                 if task is None:
+-                    await self._process_listener_message(msg)
++                    await self._process_woken(channels, msg)
+                 else:
+                     previous = channels._delivery_owners.get(task)
+                     channels._delivery_owners[task] = self
+@@ -666,6 +694,20 @@ class SoulRunner:
+             return True
+         return await self._cost_tracker.pre_check(self.name, 500, 200, self._tier, self._model)  # __s365_p3_pre_check_call_v1__
+ 
++    async def _process_woken(self, channels: Any, msg: Any) -> None:
++        """Run a cycle whose instinct listens for itself: its first listen on
++        the wake channel gets the message that woke it."""
++        woke = _WakeMessage(channels, self._listen_channel or "", msg)
++        token = _WAKE_MESSAGE.set(woke)
++        try:
++            await self._process_listener_message(msg)
++        finally:
++            _WAKE_MESSAGE.reset(token)
++            if woke.waiting:
++                woke.take()
++                log.warning("Soul [%s]: the cycle did not read the message on "
++                            "[%s] that woke it", self.name, woke.name)
++
+     async def _process_listener_message(self, msg: Any) -> None:
+         _t0 = time.time()
+         if self._delivery is None:
+diff --git a/scripts/release.py b/scripts/release.py
+index fc29c28692c72b0c31d38287abd012dd13fd084a..33596a3e90adcc83fdbce4515aecdc9c555674d8 100644
+--- a/scripts/release.py
++++ b/scripts/release.py
+@@ -72,7 +72,7 @@ REPO_ROOT: Path = Path(__file__).resolve().parent.parent  # __s162_p1_portable_r
+ DIST_DIR: Path = REPO_ROOT / "dist"
+ TWINE_VENV: Path = Path("/tmp/upload_venv")
+ TEST_VENV: Path = Path("/tmp/release_test_venv")
+-PYTEST_FLOOR: int = 5725  # __s520_floor_5725_ci_portable__  # __s516_floor_5715_ci_portable__  # __s510_floor_5674_ci_portable__  # __s500_floor_5520_ci_portable__  # __s485_floor_5435_ci_portable__  # __s481_floor_5347_ci_portable__  # __s431_floor_3912_ci_portable__  # __s405_floor_3633_ci_portable__  # __s402_floor_3498_ci_portable__  # __s389_floor_3444_ci_portable__  # __s382_floor_3381_ci_portable__  # __s378_floor_3369_ci_portable__  # __s369_floor_3133_ci_portable__  # __s367_floor_3124_ci_portable__  # __s366_floor_3095_ci_portable__  # __s365_floor_3071_ci_portable__  # __s364_floor_3034_ci_portable__  # __s363_floor_2985_ci_portable__  # __s361_floor_2965_ci_portable__  # __s360_floor_2958_ci_portable__  # __s358_floor_2937_ci_portable__  # __s357_floor_2907_ci_portable__  # __s259_floor_2722_ci_portable__  # __s256_floor_2716_ci_portable__  # __s245_floor_2580_ci_portable__  # __s237_floor_2578_ci_portable__  # __s236_floor_2558_ci_portable__  # __s233_floor_2519_ci_portable__  # __s228_floor_2507_ci_portable__  # __s221_floor_2487_ci_portable__  # __s216_floor_2444_ci_portable__  # __s211_floor_2422_ci_portable__  # __s202_floor_2363_ci_portable__  # __s192_pce_floor_2327_ci_portable__  # __s183_continuity_floor_2211_ci_portable__  # __s181_attribution_reach_floor_2200_ci_portable__  # __s180_p5_checkpoint_verify_cli_floor_2190_ci_portable__  # __s179_p5_cosign_floor_2181_ci_portable__  # __s178_p3_checkpoint_leg_floor_2176_ci_portable__  # __s177_p2_continuity_cli_floor_2169__  # __s176_p2_continuity_floor_2154__  # __s175_p1b_floor_2126_ci_portable__  # __s175_g2_floor_2127__  # __s172_p2_floor_2125__  # __s172_p0b1_floor_2118__  # __s172_p0a_floor_2114__  # __s171_leg6c_floor_2109__  # __s171_leg4e_floor_2105__  # __s171_leg3_floor_2099__  # __s170_leg8_floor_2084__  # __s167_p3_floor_2052__  # __s166_floor_2045_ci_portable__  # __s166_floor_2046__  # __s163_floor_2019__  # __s163_floor_2020__  # __s159_u_floor_2003__  # __s158_u_floor_1981__  # __s157_u6_floor_1972__  # __s156_u6_floor_1930__  # __s155_u6_floor_1908__  # __s154_u4b_floor_1884__  # __s153_u2_6_floor_1862__  # __s152_u5_floor_1832__  # __s151_u5_floor_1817__  # __s151_u1_floor_1809__  # __s150_release_v5_49_0_floor__  # __s149_release_v5_48_0_floor__  # __s148_release_v5_47_0_floor__  # __s147_release_v5_46_0_floor__  # __s146_release_v5_45_0_floor__  # __s145_attestation_receipt_floor_v1__  # __s144_witnessed_run_trust_floor_v1__  # __s143_gated_kind_converse_floor_v1__  # __s142_release_v5_42_0_floor__  # __s141_release_v5_41_0_floor__  # __s140_release_v5_40_0_floor__  # __s138_release_v5_39_0_floor__  # __s135_release_v5_38_0_floor__  # __s134_release_v5_37_0_floor__  # __s132_release_v5_36_0_floor__  # __s127_release_v5_35_0_floor__  # __s126_release_v5_34_0_floor__  # __s125_release_v5_33_0_floor__  # __s124_release_v5_32_0_floor__  # __s123_boundary_pin_floor_v1__  # __s122_release_v5_31_0__  # __s121_release_v5_30_0__  # __s120_release_v5_29_0__  # __s118_release_v5_28_0_floor__  # __s116_release_v5_27_0_floor__  # __s114_coverage_floor_v1__  # __s112_release_v5_26_0_floor__  # __s107_phase1_consult_floor_v1__  # __s106_memory_cli_floor_v1__  # __nous_n2b_floor_v1__  # __nous_run_shas_floor_v1__  # __nous_trace_recorder_floor_v1__  # __phase2_stage8_at_most_floor_v1__  # __phase2_stage7b_leads_to_floor_v1__  # __phase2_stage7a_never_after_floor_v1__  # __phase2_decouple_floor_v1__  # __phase2_stage1_skeleton_floor_v1__  # __session98_release_floor_stage1_anchored_v1__  # __session98_release_floor_stage2_v1__  # __session98_release_floor_stage1_v1__  # __session98_release_floor_v1__  # __session97_release_floor_v1__  # __session96_release_floor_v1__  # __session95_release_v5_12_0_floor_v1__  # __session93_release_v5_11_0_floor_v1__  # __session86_release_v5_8_1_floor_v1__  # __session86_release_v5_8_0_floor_v1__  # __session86_release_v5_7_1_floor_v1__  # __session85_release_v5_7_0_floor_v1__  # __session77_release_v5_2_0_release_script__  # __diff_side_provenance_v1__  # __cost_cap_floor_bump_v1__ + __cost_cap_phase3a_floor_v1__ + __cost_cap_phase3b_floor_v1__ + __cost_cap_phase3c_floor_v1__ + __cost_cap_phase4_floor_v1__  # __session69_smt_currency_consistency_floor_v1__  # __phase5b_floor_v1__  # __session80_release_v5_3_0_release_script__  # __nous_aetherproof_release_530_packaging_v1__  # __session81_release_v5_4_0_release_script__  # __session82_release_v5_5_0_release_script__  # __session88_release_v5_9_0_floor_v1__  # __phase2_stage2_events_floor_v1__  # __phase2_stage3_seq_floor_v1__  # __phase2_stage4_seq_floor_v1__  # __phase2_stage5_seq_floor_v1__  # __phase2_stage5b_floor_v1__  # __phase2_stage6_floor_v1__
++PYTEST_FLOOR: int = 5976  # __s522_floor_5976_ci_portable__  # __s520_floor_5725_ci_portable__  # __s516_floor_5715_ci_portable__  # __s510_floor_5674_ci_portable__  # __s500_floor_5520_ci_portable__  # __s485_floor_5435_ci_portable__  # __s481_floor_5347_ci_portable__  # __s431_floor_3912_ci_portable__  # __s405_floor_3633_ci_portable__  # __s402_floor_3498_ci_portable__  # __s389_floor_3444_ci_portable__  # __s382_floor_3381_ci_portable__  # __s378_floor_3369_ci_portable__  # __s369_floor_3133_ci_portable__  # __s367_floor_3124_ci_portable__  # __s366_floor_3095_ci_portable__  # __s365_floor_3071_ci_portable__  # __s364_floor_3034_ci_portable__  # __s363_floor_2985_ci_portable__  # __s361_floor_2965_ci_portable__  # __s360_floor_2958_ci_portable__  # __s358_floor_2937_ci_portable__  # __s357_floor_2907_ci_portable__  # __s259_floor_2722_ci_portable__  # __s256_floor_2716_ci_portable__  # __s245_floor_2580_ci_portable__  # __s237_floor_2578_ci_portable__  # __s236_floor_2558_ci_portable__  # __s233_floor_2519_ci_portable__  # __s228_floor_2507_ci_portable__  # __s221_floor_2487_ci_portable__  # __s216_floor_2444_ci_portable__  # __s211_floor_2422_ci_portable__  # __s202_floor_2363_ci_portable__  # __s192_pce_floor_2327_ci_portable__  # __s183_continuity_floor_2211_ci_portable__  # __s181_attribution_reach_floor_2200_ci_portable__  # __s180_p5_checkpoint_verify_cli_floor_2190_ci_portable__  # __s179_p5_cosign_floor_2181_ci_portable__  # __s178_p3_checkpoint_leg_floor_2176_ci_portable__  # __s177_p2_continuity_cli_floor_2169__  # __s176_p2_continuity_floor_2154__  # __s175_p1b_floor_2126_ci_portable__  # __s175_g2_floor_2127__  # __s172_p2_floor_2125__  # __s172_p0b1_floor_2118__  # __s172_p0a_floor_2114__  # __s171_leg6c_floor_2109__  # __s171_leg4e_floor_2105__  # __s171_leg3_floor_2099__  # __s170_leg8_floor_2084__  # __s167_p3_floor_2052__  # __s166_floor_2045_ci_portable__  # __s166_floor_2046__  # __s163_floor_2019__  # __s163_floor_2020__  # __s159_u_floor_2003__  # __s158_u_floor_1981__  # __s157_u6_floor_1972__  # __s156_u6_floor_1930__  # __s155_u6_floor_1908__  # __s154_u4b_floor_1884__  # __s153_u2_6_floor_1862__  # __s152_u5_floor_1832__  # __s151_u5_floor_1817__  # __s151_u1_floor_1809__  # __s150_release_v5_49_0_floor__  # __s149_release_v5_48_0_floor__  # __s148_release_v5_47_0_floor__  # __s147_release_v5_46_0_floor__  # __s146_release_v5_45_0_floor__  # __s145_attestation_receipt_floor_v1__  # __s144_witnessed_run_trust_floor_v1__  # __s143_gated_kind_converse_floor_v1__  # __s142_release_v5_42_0_floor__  # __s141_release_v5_41_0_floor__  # __s140_release_v5_40_0_floor__  # __s138_release_v5_39_0_floor__  # __s135_release_v5_38_0_floor__  # __s134_release_v5_37_0_floor__  # __s132_release_v5_36_0_floor__  # __s127_release_v5_35_0_floor__  # __s126_release_v5_34_0_floor__  # __s125_release_v5_33_0_floor__  # __s124_release_v5_32_0_floor__  # __s123_boundary_pin_floor_v1__  # __s122_release_v5_31_0__  # __s121_release_v5_30_0__  # __s120_release_v5_29_0__  # __s118_release_v5_28_0_floor__  # __s116_release_v5_27_0_floor__  # __s114_coverage_floor_v1__  # __s112_release_v5_26_0_floor__  # __s107_phase1_consult_floor_v1__  # __s106_memory_cli_floor_v1__  # __nous_n2b_floor_v1__  # __nous_run_shas_floor_v1__  # __nous_trace_recorder_floor_v1__  # __phase2_stage8_at_most_floor_v1__  # __phase2_stage7b_leads_to_floor_v1__  # __phase2_stage7a_never_after_floor_v1__  # __phase2_decouple_floor_v1__  # __phase2_stage1_skeleton_floor_v1__  # __session98_release_floor_stage1_anchored_v1__  # __session98_release_floor_stage2_v1__  # __session98_release_floor_stage1_v1__  # __session98_release_floor_v1__  # __session97_release_floor_v1__  # __session96_release_floor_v1__  # __session95_release_v5_12_0_floor_v1__  # __session93_release_v5_11_0_floor_v1__  # __session86_release_v5_8_1_floor_v1__  # __session86_release_v5_8_0_floor_v1__  # __session86_release_v5_7_1_floor_v1__  # __session85_release_v5_7_0_floor_v1__  # __session77_release_v5_2_0_release_script__  # __diff_side_provenance_v1__  # __cost_cap_floor_bump_v1__ + __cost_cap_phase3a_floor_v1__ + __cost_cap_phase3b_floor_v1__ + __cost_cap_phase3c_floor_v1__ + __cost_cap_phase4_floor_v1__  # __session69_smt_currency_consistency_floor_v1__  # __phase5b_floor_v1__  # __session80_release_v5_3_0_release_script__  # __nous_aetherproof_release_530_packaging_v1__  # __session81_release_v5_4_0_release_script__  # __session82_release_v5_5_0_release_script__  # __session88_release_v5_9_0_floor_v1__  # __phase2_stage2_events_floor_v1__  # __phase2_stage3_seq_floor_v1__  # __phase2_stage4_seq_floor_v1__  # __phase2_stage5_seq_floor_v1__  # __phase2_stage5b_floor_v1__  # __phase2_stage6_floor_v1__
+ TEMPLATE_FOR_SMOKE: str = "sycophancy_guard"
+ _ALLOW_EXISTING_TAG: bool = False  # __NERVE_DISPATCH_RELEASE_ALLOW_EXISTING_TAG_v1__
+ # SCOPE IS A MEASURED CLAIM, NOT A DEFAULT.  __s258_pyflakes_scope_v1__
+diff --git a/tests/test_s146_keccak_lite.py b/tests/test_s146_keccak_lite.py
+index b4a76c12633ab217ef0afab70a475b466fa38ba3..c6e4948fa002c43acd56c26e0d3ff133024dc5cb 100644
+--- a/tests/test_s146_keccak_lite.py
++++ b/tests/test_s146_keccak_lite.py
+@@ -21,7 +21,8 @@ _KATS: list[tuple[bytes, str]] = [
+ ]
+ 
+ 
+-@pytest.mark.parametrize("data,expected", _KATS)
++@pytest.mark.parametrize("data,expected", _KATS,
++                         ids=["empty", "abc", "fox", "a200"])
+ def test_keccak256_known_answer_vectors(data: bytes, expected: str) -> None:
+     assert keccak256(data).hex() == expected
+ 
+diff --git a/tests/test_s522_hot_reload_policies.py b/tests/test_s522_hot_reload_policies.py
+index 9cf5d0701501fdfbf042420ab973291cadc700f5..c7c91144fde15d0398be5d6d5ccfdc199476852d 100644
+--- a/tests/test_s522_hot_reload_policies.py
++++ b/tests/test_s522_hot_reload_policies.py
+@@ -117,7 +117,8 @@ def test_recording_turned_on_or_off_beside_a_policy_refuses(
+     assert engine._reload_count == 0 and _blocked(rt) is before
+ 
+ 
+-@pytest.mark.parametrize("policies", ["", _policy()])
++@pytest.mark.parametrize("policies", ["", _policy()],
++                         ids=["none", "blocking"])
+ def test_the_same_policies_reload_and_stay_in_force(request, tmp_path, policies) -> None:
+     rt, engine, f = _start(request, tmp_path, _source(tmp_path, policies))
+     instinct = rt._runners[0]._instinct
+diff --git a/tests/test_s522_listener_wake_message.py b/tests/test_s522_listener_wake_message.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..f5577a3a49a048aed511c724d37fa9fcea275f10
+--- /dev/null
++++ b/tests/test_s522_listener_wake_message.py
+@@ -0,0 +1,273 @@
++"""S522: a listener acts on the message that woke it.
++
++On 14.0.0 the runner took a message to wake the soul and dropped it; the
++instinct's own listen then took the next one, so a listener acted on every
++second message. PR 3 mended one shape of listener. These tests hold every
++shape a program can take on one machine.  # __s522_wake_message_tests_v1__
++"""
++from __future__ import annotations
++
++import asyncio
++import logging
++import types
++from typing import Any
++
++import pytest
++
++from codegen import generate_python
++from parser import parse_nous
++from runtime import ChannelRegistry, SoulRunner, SoulWakeStrategy
++
++VALUES = [1, 2, 4, 8, 16, 32]
++CHANNEL = "Src_Note"
++
++SRC = """soul %s {
++    mind: deepseek-flash @ Tier3
++    instinct { speak Note(n: 0) }
++    heal { on timeout => retry(1, exponential) }
++}
++"""
++RECORD = """replay {
++        enabled: true
++        mode: record
++        path: "%s"
++    }
++    policy P {
++        kind: "sense.invoke"
++        signal: sense == "http_get"
++        weight: 1.0
++        action: block
++    }"""
++MOOD = "emotions { enabled: true }"
++
++
++def _source(world: str = "", soul: str = "", before: str = "",
++            second: bool = False) -> str:
++    return "\n".join([
++        "world Wake {\n    law CostCeiling = $0.10 per cycle\n"
++        "    heartbeat = 1s\n    %s\n}" % world,
++        "message Note { n: int }",
++        SRC % "Src", SRC % "Other" if second else "",
++        "soul Dst {\n    mind: deepseek-flash @ Tier3\n"
++        "    memory { got: int = 0\n total: int = 0 }\n    %s\n"
++        "    instinct {\n        %s\n        let x = listen Src::Note\n"
++        "        remember got += 1\n        remember total += x.n\n    }\n"
++        "    heal { on timeout => retry(1, exponential) }\n}" % (soul, before),
++        "nervous_system {\n    Src -> Dst\n    %s\n}"
++        % ("Other -> Dst" if second else ""),
++    ])
++
++
++def _drive(source: str) -> tuple[bool, int, int, int]:
++    """(PR 3's delivery in use, messages acted on, their sum, taken)."""
++    mod = types.ModuleType("generated_wake")
++    exec(compile(generate_python(parse_nous(source)), "g", "exec"),
++         mod.__dict__)
++
++    async def go() -> tuple[bool, int, int, int]:
++        rt = mod.build_runtime()
++        try:
++            runner = next(r for r in rt._runners if r.name == "Dst")
++            soul = runner._instinct.__self__
++            ch = await rt.channels.get(CHANNEL)
++            for n in VALUES:
++                await ch.send(mod.Note(n=n))
++            await _run(runner, rt.channels, lambda: not ch.pending)
++            return (runner._delivery is not None, soul.got, soul.total,
++                    ch._total_received)
++        finally:
++            if rt.replay_ctx.store is not None:
++                rt.replay_ctx.store.close()
++
++    return asyncio.run(go())
++
++
++async def _run(runner: SoulRunner, channels: Any, done: Any) -> None:
++    task = asyncio.create_task(runner.run(channels))
++    for _ in range(400):
++        await asyncio.sleep(0.005)
++        if done():
++            break
++    await asyncio.sleep(0.02)
++    runner.stop()
++    task.cancel()
++    await asyncio.gather(task, return_exceptions=True)
++
++
++@pytest.mark.parametrize("shape,delivery", [
++    ("plain", True), ("recorded", False), ("emotions", False),
++    ("two_sources", False), ("not_first", False),
++])
++def test_every_message_is_acted_on_once(tmp_path, shape, delivery) -> None:
++    source = _source(**{
++        "plain": {},
++        "recorded": {"world": RECORD % (tmp_path / "log.jsonl").as_posix()},
++        "emotions": {"soul": MOOD},
++        "two_sources": {"second": True},
++        "not_first": {"before": "let k = 1"},
++    }[shape])
++    assert _drive(source) == (delivery, len(VALUES), sum(VALUES), len(VALUES))
++
++
++def _runner(instinct: Any, name: str = "Dst") -> SoulRunner:
++    async def heal(exc: Exception) -> bool:
++        return True
++    return SoulRunner(name, SoulWakeStrategy.LISTENER, instinct, heal,
++                      listen_channel=CHANNEL, heartbeat_seconds=0.05)
++
++
++async def _filled(*names: str) -> tuple[ChannelRegistry, Any]:
++    channels = ChannelRegistry()
++    for name in names or (CHANNEL,):
++        for n in VALUES:
++            await channels.send(name, (name, n) if names else n)
++    return channels, await channels.get(CHANNEL)
++
++
++def test_a_second_listen_takes_the_next_message() -> None:
++    async def go() -> list[Any]:
++        channels, ch = await _filled()
++        seen: list[Any] = []
++
++        async def instinct() -> None:
++            seen.append((await channels.receive(CHANNEL),
++                         await channels.receive(CHANNEL)))
++        await _run(_runner(instinct), channels, lambda: not ch.pending)
++        return seen
++    assert asyncio.run(go()) == [(1, 2), (4, 8), (16, 32)]
++
++
++def test_a_listen_on_another_channel_is_not_given_the_message() -> None:
++    async def go() -> list[Any]:
++        channels, ch = await _filled(CHANNEL, "Other_Note")
++        seen: list[Any] = []
++
++        async def instinct() -> None:
++            seen.append(await channels.receive("Other_Note"))
++            seen.append(await channels.receive(CHANNEL))
++        await _run(_runner(instinct), channels, lambda: not ch.pending)
++        return seen
++    want = [(name, n) for n in VALUES for name in ("Other_Note", CHANNEL)]
++    assert asyncio.run(go()) == want
++
++
++def test_a_listen_on_another_registry_is_not_given_the_message() -> None:
++    async def go() -> list[Any]:
++        channels, ch = await _filled()
++        other = ChannelRegistry()
++        await other.send(CHANNEL, "other")
++        seen: list[Any] = []
++
++        async def instinct() -> None:
++            seen.append(await other.receive(CHANNEL, timeout=0.01))
++            seen.append(await channels.receive(CHANNEL))
++        await _run(_runner(instinct), channels, lambda: not ch.pending)
++        return seen[:4]
++    assert asyncio.run(go()) == ["other", 1, None, 2]
++
++
++def test_a_message_the_instinct_did_not_read_is_said_and_not_kept(
++        caplog) -> None:
++    async def go() -> list[Any]:
++        channels, ch = await _filled()
++        seen: list[Any] = []
++        cycles = iter(range(100))
++
++        async def instinct() -> None:
++            if next(cycles) % 2:
++                seen.append(await channels.receive(CHANNEL))
++        await _run(_runner(instinct), channels, lambda: not ch.pending)
++        return seen
++    with caplog.at_level(logging.WARNING, logger="nous.runtime"):
++        assert asyncio.run(go()) == [2, 8, 32]
++    said = [r.getMessage() for r in caplog.records
++            if "did not read" in r.getMessage()]
++    assert len(said) == 3 and CHANNEL in said[0] and "Dst" in said[0]
++
++
++def test_an_instinct_that_raises_before_it_reads_leaves_nothing_behind(
++        caplog) -> None:
++    async def go() -> list[Any]:
++        channels, ch = await _filled()
++        seen: list[Any] = []
++        cycles = iter(range(100))
++
++        async def instinct() -> None:
++            if next(cycles) == 0:
++                raise ValueError("before the listen")
++            seen.append(await channels.receive(CHANNEL))
++        await _run(_runner(instinct), channels, lambda: not ch.pending)
++        return seen
++    with caplog.at_level(logging.WARNING, logger="nous.runtime"):
++        assert asyncio.run(go()) == VALUES[1:]
++    assert sum("did not read" in r.getMessage() for r in caplog.records) == 1
++
++
++def test_tasks_of_one_instinct_take_the_message_once() -> None:
++    async def go() -> list[Any]:
++        channels, ch = await _filled()
++        seen: list[Any] = []
++
++        async def instinct() -> None:
++            seen.extend(await asyncio.gather(channels.receive(CHANNEL),
++                                             channels.receive(CHANNEL)))
++        await _run(_runner(instinct), channels, lambda: not ch.pending)
++        return seen
++    assert sorted(asyncio.run(go())) == VALUES
++
++
++def test_a_task_left_from_a_cycle_does_not_take_its_message_later() -> None:
++    async def go() -> Any:
++        channels = ChannelRegistry()
++        await channels.send(CHANNEL, "woke")
++        go_on = asyncio.Event()
++        left: list[asyncio.Task] = []
++
++        async def late() -> Any:
++            await go_on.wait()
++            return await channels.receive(CHANNEL, timeout=0.01)
++
++        async def instinct() -> None:
++            left.append(asyncio.create_task(late()))
++        await _run(_runner(instinct), channels, lambda: bool(left))
++        go_on.set()
++        return await left[0]
++    assert asyncio.run(go()) is None
++
++
++def test_two_listeners_of_one_channel_share_the_messages() -> None:
++    async def go() -> list[Any]:
++        channels, ch = await _filled()
++        seen: list[Any] = []
++
++        def reader() -> Any:
++            async def instinct() -> None:
++                seen.append(await channels.receive(CHANNEL))
++                await asyncio.sleep(0)
++            return instinct
++        await asyncio.gather(*(
++            _run(_runner(reader(), name), channels, lambda: not ch.pending)
++            for name in ("A", "B")))
++        return seen
++    assert sorted(asyncio.run(go())) == VALUES
++
++
++def test_a_cycle_run_inside_another_leaves_the_outer_message() -> None:
++    async def go() -> list[Any]:
++        channels = ChannelRegistry()
++        await channels.send(CHANNEL, "inner")
++        seen: list[Any] = []
++
++        async def inside() -> None:
++            seen.append(await channels.receive(CHANNEL, timeout=0.01))
++        inner = _runner(inside)
++
++        async def outside() -> None:
++            await inner._run_listener_cycle(channels)
++            seen.append(await channels.receive("Up_Note", timeout=0.01))
++        outer = _runner(outside, "Outer")
++        outer._listen_channel = "Up_Note"
++        await channels.send("Up_Note", "outer")
++        await outer._run_listener_cycle(channels)
++        return seen
++    assert asyncio.run(go()) == ["inner", "outer"]
+diff --git a/website/.well-known/nous/verifier-registry.json b/website/.well-known/nous/verifier-registry.json
+index 834bd7cfe71b5765c097edaa92aea975d19c829d..e56e57491ce592cb75116213090ac497231e82ff 100644
+--- a/website/.well-known/nous/verifier-registry.json
++++ b/website/.well-known/nous/verifier-registry.json
+@@ -1 +1 @@
+-{"entries":[{"nous_version":"10.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"7309594805a5d46d9bc1ec8c5462be2cce5fc4db71a6cab8f20d68eb072369e5"},{"nous_version":"11.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"7309594805a5d46d9bc1ec8c5462be2cce5fc4db71a6cab8f20d68eb072369e5"},{"nous_version":"12.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"7309594805a5d46d9bc1ec8c5462be2cce5fc4db71a6cab8f20d68eb072369e5"},{"nous_version":"13.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"7309594805a5d46d9bc1ec8c5462be2cce5fc4db71a6cab8f20d68eb072369e5"},{"nous_version":"14.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"7309594805a5d46d9bc1ec8c5462be2cce5fc4db71a6cab8f20d68eb072369e5"},{"nous_version":"5.47.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"8acd4f6385f745e315d64f505531afb7d68edf8bfe7444bec437882e9b03853d"},{"nous_version":"5.56.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"8acd4f6385f745e315d64f505531afb7d68edf8bfe7444bec437882e9b03853d"},{"nous_version":"5.75.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.76.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.77.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.78.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.79.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.80.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.80.1","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.80.2","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.81.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.82.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.83.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.84.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.85.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.85.1","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"6.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"6.0.1","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"6.0.2","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"6.0.3","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"7.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"8.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"8f104d01ceec7761976f91aec6498b7c6b2efd013ed7cdbde1d95059ad237a82"},{"nous_version":"9.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"7309594805a5d46d9bc1ec8c5462be2cce5fc4db71a6cab8f20d68eb072369e5"},{"nous_version":"10.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"2bb475216ac5c73a3336b78a20be67b6a7b07ccac35dc7394ad4f1b45c2c5c9e"},{"nous_version":"11.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"2bb475216ac5c73a3336b78a20be67b6a7b07ccac35dc7394ad4f1b45c2c5c9e"},{"nous_version":"12.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"2bb475216ac5c73a3336b78a20be67b6a7b07ccac35dc7394ad4f1b45c2c5c9e"},{"nous_version":"13.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"2bb475216ac5c73a3336b78a20be67b6a7b07ccac35dc7394ad4f1b45c2c5c9e"},{"nous_version":"14.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"2bb475216ac5c73a3336b78a20be67b6a7b07ccac35dc7394ad4f1b45c2c5c9e"},{"nous_version":"5.47.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"5aebc03f890354852fb01cad93be9c3aa0fb4b7d540fdb1f15d91c2632e5152b"},{"nous_version":"5.56.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"5aebc03f890354852fb01cad93be9c3aa0fb4b7d540fdb1f15d91c2632e5152b"},{"nous_version":"5.75.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.76.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.77.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.78.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.79.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.80.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.80.1","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.80.2","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.81.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.82.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.83.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.84.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.85.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.85.1","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"6.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"6.0.1","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"6.0.2","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"6.0.3","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"7.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"8.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"fe429fb9370db34dc09c903ce691e73edb3aa83a9b9d604a640be99fade3f3ad"},{"nous_version":"9.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"2bb475216ac5c73a3336b78a20be67b6a7b07ccac35dc7394ad4f1b45c2c5c9e"},{"nous_version":"10.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"56dd8c8ca4731019102f7a692766717972740f0ed37a4a10cc5c77ae3461b1d8"},{"nous_version":"11.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"56dd8c8ca4731019102f7a692766717972740f0ed37a4a10cc5c77ae3461b1d8"},{"nous_version":"12.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"56dd8c8ca4731019102f7a692766717972740f0ed37a4a10cc5c77ae3461b1d8"},{"nous_version":"13.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"56dd8c8ca4731019102f7a692766717972740f0ed37a4a10cc5c77ae3461b1d8"},{"nous_version":"14.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"56dd8c8ca4731019102f7a692766717972740f0ed37a4a10cc5c77ae3461b1d8"},{"nous_version":"5.47.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"03fe70e0de5bf53972dec48f19a3e6c3809deed71465a086f3db86b576c08ee7"},{"nous_version":"5.56.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"03fe70e0de5bf53972dec48f19a3e6c3809deed71465a086f3db86b576c08ee7"},{"nous_version":"5.75.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.76.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.77.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.78.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.79.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.80.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.80.1","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.80.2","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.81.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.82.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.83.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.84.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.85.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.85.1","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"6.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"6.0.1","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"6.0.2","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"6.0.3","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"7.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"8.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"7fb3afa35a1fba74eb535b3614a962c3458e3f7025b4984a409bfca7701485ef"},{"nous_version":"9.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"56dd8c8ca4731019102f7a692766717972740f0ed37a4a10cc5c77ae3461b1d8"},{"nous_version":"10.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"86920eb6709c2b989207e784565ce5d8f2baa79505f18a1e2becf669a19c7f8f"},{"nous_version":"11.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"86920eb6709c2b989207e784565ce5d8f2baa79505f18a1e2becf669a19c7f8f"},{"nous_version":"12.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"86920eb6709c2b989207e784565ce5d8f2baa79505f18a1e2becf669a19c7f8f"},{"nous_version":"13.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"86920eb6709c2b989207e784565ce5d8f2baa79505f18a1e2becf669a19c7f8f"},{"nous_version":"14.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"86920eb6709c2b989207e784565ce5d8f2baa79505f18a1e2becf669a19c7f8f"},{"nous_version":"5.47.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"51a00548a1c033d648e4c7f18e55ad5427cbdbde1943a4d40c89485b2c3d833b"},{"nous_version":"5.56.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"51a00548a1c033d648e4c7f18e55ad5427cbdbde1943a4d40c89485b2c3d833b"},{"nous_version":"5.75.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.76.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.77.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.78.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.79.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.80.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.80.1","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.80.2","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.81.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.82.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.83.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.84.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.85.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.85.1","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"6.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"6.0.1","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"6.0.2","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"6.0.3","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"7.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"8.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"03dc71e2cdf5e17f44da040299c4621033acb20d8f8cf5977e928508ef602f5d"},{"nous_version":"9.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"86920eb6709c2b989207e784565ce5d8f2baa79505f18a1e2becf669a19c7f8f"},{"nous_version":"10.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"c8ba2d41ce2c6f7c374181b6b50d23caa4b5f0a2b11144ec6d60d9ce49997f0f"},{"nous_version":"11.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"c8ba2d41ce2c6f7c374181b6b50d23caa4b5f0a2b11144ec6d60d9ce49997f0f"},{"nous_version":"12.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"c8ba2d41ce2c6f7c374181b6b50d23caa4b5f0a2b11144ec6d60d9ce49997f0f"},{"nous_version":"13.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"c8ba2d41ce2c6f7c374181b6b50d23caa4b5f0a2b11144ec6d60d9ce49997f0f"},{"nous_version":"14.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"c8ba2d41ce2c6f7c374181b6b50d23caa4b5f0a2b11144ec6d60d9ce49997f0f"},{"nous_version":"5.47.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"b545c22c79ed8cd2ef3d2c4873f451c1dabbd88eed614514f5aa2b4227dafa9f"},{"nous_version":"5.56.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"b545c22c79ed8cd2ef3d2c4873f451c1dabbd88eed614514f5aa2b4227dafa9f"},{"nous_version":"5.75.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.76.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.77.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.78.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.79.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.80.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.80.1","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.80.2","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.81.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.82.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.83.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.84.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.85.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.85.1","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"6.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"6.0.1","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"6.0.2","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"6.0.3","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"7.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"8.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"7e300dfbe5728b06062a3cd768b38a78675bc38f88979f59ca058bc56cc79924"},{"nous_version":"9.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"c8ba2d41ce2c6f7c374181b6b50d23caa4b5f0a2b11144ec6d60d9ce49997f0f"},{"nous_version":"10.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"0d38e89299c922df1b11c0a4a5298e5461f67d110ab838bd3ff863a7bb381259"},{"nous_version":"11.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"0d38e89299c922df1b11c0a4a5298e5461f67d110ab838bd3ff863a7bb381259"},{"nous_version":"12.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"0d38e89299c922df1b11c0a4a5298e5461f67d110ab838bd3ff863a7bb381259"},{"nous_version":"13.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"0d38e89299c922df1b11c0a4a5298e5461f67d110ab838bd3ff863a7bb381259"},{"nous_version":"14.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"0d38e89299c922df1b11c0a4a5298e5461f67d110ab838bd3ff863a7bb381259"},{"nous_version":"5.47.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"f7447c658df21a4e9d38c21e60c59aa02accd0fc8e1843172dabc818f994d989"},{"nous_version":"5.56.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"f7447c658df21a4e9d38c21e60c59aa02accd0fc8e1843172dabc818f994d989"},{"nous_version":"5.75.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.76.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.77.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.78.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.79.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.80.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.80.1","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.80.2","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.81.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.82.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.83.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.84.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.85.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.85.1","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"6.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"6.0.1","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"6.0.2","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"6.0.3","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"7.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"8.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"ad2f704cb0cb6e5594db51885a7935eb7d6c69afa3877170912138de224f9e2b"},{"nous_version":"9.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"0d38e89299c922df1b11c0a4a5298e5461f67d110ab838bd3ff863a7bb381259"},{"nous_version":"10.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"02b23d480b0b1bda05b994296e49a11fad3a3c12dd153a983d2605abc10d0117"},{"nous_version":"11.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"02b23d480b0b1bda05b994296e49a11fad3a3c12dd153a983d2605abc10d0117"},{"nous_version":"12.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"02b23d480b0b1bda05b994296e49a11fad3a3c12dd153a983d2605abc10d0117"},{"nous_version":"13.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"02b23d480b0b1bda05b994296e49a11fad3a3c12dd153a983d2605abc10d0117"},{"nous_version":"14.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"02b23d480b0b1bda05b994296e49a11fad3a3c12dd153a983d2605abc10d0117"},{"nous_version":"5.47.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"be75feb120b181fb76a9f1f8a20958de3a603d7a8cecbce7f87cb69807987094"},{"nous_version":"5.56.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"be75feb120b181fb76a9f1f8a20958de3a603d7a8cecbce7f87cb69807987094"},{"nous_version":"5.75.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.76.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.77.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.78.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.79.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.80.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.80.1","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.80.2","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.81.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.82.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.83.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.84.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.85.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.85.1","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"6.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"6.0.1","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"6.0.2","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"6.0.3","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"7.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"8.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"8c5edb1aa345349f12d5662398d427ce8c4fdab5b7d5e69360e572263210ee32"},{"nous_version":"9.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"02b23d480b0b1bda05b994296e49a11fad3a3c12dd153a983d2605abc10d0117"}],"registry_schema":1,"rekor_anchor":{"body_b64":"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl8yNTYiLCJkaWdlc3QiOiJ3aGhNM0hWR1AySUVjY2hOMXF3RlFWUk82VHR2U0xmMWxuNXkrKzJQWUhJPSJ9LCJzaWduYXR1cmUiOnsiY29udGVudCI6Ik1FVUNJRFQvSGNQOTVFUnNuNDdXR0xMb1FLVkRzUWVkbWZHR2gxcG9SV2tyU0V0d0FpRUFyL2duVFM1aENtNGgwNkFpc0dnTU5QU2VISUhBdFh6RGk2VWZ5YVhETW0wPSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VDRFNBX1AyNTZfU0hBXzI1NiIsInB1YmxpY0tleSI6eyJyYXdCeXRlcyI6Ik1Ga3dFd1lIS29aSXpqMENBUVlJS29aSXpqMERBUWNEUWdBRWIrRHZNSFRHQUtRTnRVSWM4YTB6YUo2a3loWGphOE5adVpTUzVXRmY4bCtBNW5Xd2c4Mko1WmlNMVFqUW53VFo5eW51dlluQXlKd2h6by9QZmlHYzhBPT0ifX19fX19","checkpoint_envelope":"log2025-1.rekor.sigstore.dev\n362847046\nk9wZ0Xt8VZQk1ifIzWp31YBbB3jgU7a8/x8vT+p0pvA=\n\n\u2014 log2025-1.rekor.sigstore.dev zxGZFSgGctWmZDJ41ozYYZWRaDNJKJyoXjUZVKCGQKockivDFmSq7r2qh58oEDZxTJA6L9mR9ef5b8Vw5zbT9+oDlwE=\n\u2014 krabbel.ct.ipng.ch SxDb2AAAAABrKm0rTKvLMibzRfsU8j6EyW/Fi4wwikxUtijWIsAady6HlKGlCuLLbO2Bhr+IG6r5rKvind7nK7p/4zrTl2tuDDqgCw==\n\u2014 witness.stagemole.eu Z/euoAAAAABrKm0rPQXfHXL3Xc37+pRkr+roUYQ502RUVgu5X4Xl4AC81+fQsAHkuIctPaxqQa/xo86HVvhtPOHHB2fsrOlbPRd/Aw==\n\u2014 staging.witness.transparency.goog/ring-any-bells LhqNyQAAAABrKm0rJTcwkAZSLM4eg/LzoFR2eUyfdXaJrS1Ethl1PZeu+7MGGqVQ1plLwbcuKYRfBFvVzsiftyh01ZdkxNicwgZLBQ==\n\u2014 witness.navigli.sunlight.geomys.org o+AP4gAAAABrKm0rjQC8PZDaGf1Jh2jeW9BH0kxfNUqvsdamNLC2ZUReaGC2Y8o5YkvcWbA/5N674SBEIG/N+IpDND08zfpjI/77CQ==\n","inclusion_proof_hashes":["RLMhU8g8VhDKmNOZ9JWE5JTexQQ25MMuIkr33n2T0Ck=","zmjzjmXTAyZDQbjJUkIhTeuKslG4ogUWisxe970QvEY=","TuFnyIt5xCWxRz15XPhmI4ijt7cNz/4Rw5jS4M4iQCY=","ebbWJ/nZ711J3jHayVsFCUl+K1JHQDOES5c4uQ8Ju88=","Pku+plJChXnkbnjwKHgM94Zx+CZ1ogDsOaWpBMY1fWc=","4ys65FYCrZ+shOqFIuoYd69lArJCB65gmSrbyaeHBj4=","hgz/klppujutZ5B2VCSu/05Xi9OTeES4ath7X9n/jho=","8L7HwzLdYrb3b64shjbWWmYAy08hlAScL5spo2vzO58=","5XgygdTl7u06qcdFe9ijgWLGbw+K9jD9J4QcBDWxNCc=","tbWl5DkI6J7QC1rEsdJ00dJQ8bwk+TGPNPfEtEcLwoc=","+ueTZ7WRRgULOz6N3mRFbIP9tAvh/UGVy+x/mYZUMyU=","s6yhjRYxcn35DOV5YqC5v1XIcusze8eSNDmo2RbSKO4=","Kn26+ziMXU/UL8NxHAhVgT7vyMQL7jcMeb7zNooPEYU=","ZDqN9KqEGxFFhBgXve0y8V/htILUZqE0ns6oY6Fcovk=","F53/GC8l/MY8lNoM2Kkoiy1+EGDMnSZAXOWHZtkCRfU=","trJ50XL+/wNysVIOcwVKOcErxNzncHssASPBff6f6B8=","Zeh/yo1kKNwv738jJna1kdxs4hIpySCyoQ6KU935uD0=","Ud7BCCqDsNdSr/aITha7edXDgu9kHenDBWJpFSVbh10="],"log_id":"zxGZFVvd0FEmjR8WrFwMdcAJ9vtaY/QXf44Y1wUeP6A=","log_index":362846836,"rekor_api_version":2},"signature":{"public_key_b64":"cDpi1vlquPoXHKsWMowN01UQOigIZHSvmm9AkgzZlcQ=","signature_b64":"GNyxos0ptq3En/qOpTnkpnN06G+9TFzDhZBgNILz8xtDe5RjQeXc7x33EqCv5B7fn4rIy7b7BxAJxSyT0rnoCA=="},"verifier_pins":[{"public_key_b64":"XJVP2Veoj7m5WYdn3ilbZicFIB/v4g0iJgmZRLuFKKY=","verifier_id":"https://nous-lang.org/vsa/verifier/v1"}]}
++{"entries":[{"nous_version":"10.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"7309594805a5d46d9bc1ec8c5462be2cce5fc4db71a6cab8f20d68eb072369e5"},{"nous_version":"11.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"7309594805a5d46d9bc1ec8c5462be2cce5fc4db71a6cab8f20d68eb072369e5"},{"nous_version":"12.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"7309594805a5d46d9bc1ec8c5462be2cce5fc4db71a6cab8f20d68eb072369e5"},{"nous_version":"13.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"7309594805a5d46d9bc1ec8c5462be2cce5fc4db71a6cab8f20d68eb072369e5"},{"nous_version":"14.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"7309594805a5d46d9bc1ec8c5462be2cce5fc4db71a6cab8f20d68eb072369e5"},{"nous_version":"15.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"7309594805a5d46d9bc1ec8c5462be2cce5fc4db71a6cab8f20d68eb072369e5"},{"nous_version":"5.47.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"8acd4f6385f745e315d64f505531afb7d68edf8bfe7444bec437882e9b03853d"},{"nous_version":"5.56.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"8acd4f6385f745e315d64f505531afb7d68edf8bfe7444bec437882e9b03853d"},{"nous_version":"5.75.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.76.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.77.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.78.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.79.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.80.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.80.1","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.80.2","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.81.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.82.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.83.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.84.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.85.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"5.85.1","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"6.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"6.0.1","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"6.0.2","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"6.0.3","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"7.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"668f22fe773076097f4b73f1fcf53fd36fb7a7c6ce71e3c99c7bc4cb51287b62"},{"nous_version":"8.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"8f104d01ceec7761976f91aec6498b7c6b2efd013ed7cdbde1d95059ad237a82"},{"nous_version":"9.0.0","template_name":"VERIFY_OFFLINE_PY","template_sha256":"7309594805a5d46d9bc1ec8c5462be2cce5fc4db71a6cab8f20d68eb072369e5"},{"nous_version":"10.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"2bb475216ac5c73a3336b78a20be67b6a7b07ccac35dc7394ad4f1b45c2c5c9e"},{"nous_version":"11.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"2bb475216ac5c73a3336b78a20be67b6a7b07ccac35dc7394ad4f1b45c2c5c9e"},{"nous_version":"12.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"2bb475216ac5c73a3336b78a20be67b6a7b07ccac35dc7394ad4f1b45c2c5c9e"},{"nous_version":"13.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"2bb475216ac5c73a3336b78a20be67b6a7b07ccac35dc7394ad4f1b45c2c5c9e"},{"nous_version":"14.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"2bb475216ac5c73a3336b78a20be67b6a7b07ccac35dc7394ad4f1b45c2c5c9e"},{"nous_version":"15.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"2bb475216ac5c73a3336b78a20be67b6a7b07ccac35dc7394ad4f1b45c2c5c9e"},{"nous_version":"5.47.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"5aebc03f890354852fb01cad93be9c3aa0fb4b7d540fdb1f15d91c2632e5152b"},{"nous_version":"5.56.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"5aebc03f890354852fb01cad93be9c3aa0fb4b7d540fdb1f15d91c2632e5152b"},{"nous_version":"5.75.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.76.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.77.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.78.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.79.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.80.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.80.1","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.80.2","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.81.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.82.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.83.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.84.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.85.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"5.85.1","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"6.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"6.0.1","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"6.0.2","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"6.0.3","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"7.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"0adb91f20b3f2cddab24469d2e5664c84f43a70afebb920be3f1df9f35caf51a"},{"nous_version":"8.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"fe429fb9370db34dc09c903ce691e73edb3aa83a9b9d604a640be99fade3f3ad"},{"nous_version":"9.0.0","template_name":"VERIFY_OFFLINE_PY_BUNDLE","template_sha256":"2bb475216ac5c73a3336b78a20be67b6a7b07ccac35dc7394ad4f1b45c2c5c9e"},{"nous_version":"10.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"56dd8c8ca4731019102f7a692766717972740f0ed37a4a10cc5c77ae3461b1d8"},{"nous_version":"11.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"56dd8c8ca4731019102f7a692766717972740f0ed37a4a10cc5c77ae3461b1d8"},{"nous_version":"12.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"56dd8c8ca4731019102f7a692766717972740f0ed37a4a10cc5c77ae3461b1d8"},{"nous_version":"13.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"56dd8c8ca4731019102f7a692766717972740f0ed37a4a10cc5c77ae3461b1d8"},{"nous_version":"14.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"56dd8c8ca4731019102f7a692766717972740f0ed37a4a10cc5c77ae3461b1d8"},{"nous_version":"15.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"56dd8c8ca4731019102f7a692766717972740f0ed37a4a10cc5c77ae3461b1d8"},{"nous_version":"5.47.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"03fe70e0de5bf53972dec48f19a3e6c3809deed71465a086f3db86b576c08ee7"},{"nous_version":"5.56.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"03fe70e0de5bf53972dec48f19a3e6c3809deed71465a086f3db86b576c08ee7"},{"nous_version":"5.75.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.76.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.77.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.78.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.79.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.80.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.80.1","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.80.2","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.81.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.82.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.83.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.84.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.85.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"5.85.1","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"6.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"6.0.1","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"6.0.2","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"6.0.3","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"7.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"a0e0b83a422ad81f5aee7ac3f35ae4f42a1b891b92f151567ffa94206542ca8d"},{"nous_version":"8.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"7fb3afa35a1fba74eb535b3614a962c3458e3f7025b4984a409bfca7701485ef"},{"nous_version":"9.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN","template_sha256":"56dd8c8ca4731019102f7a692766717972740f0ed37a4a10cc5c77ae3461b1d8"},{"nous_version":"10.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"86920eb6709c2b989207e784565ce5d8f2baa79505f18a1e2becf669a19c7f8f"},{"nous_version":"11.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"86920eb6709c2b989207e784565ce5d8f2baa79505f18a1e2becf669a19c7f8f"},{"nous_version":"12.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"86920eb6709c2b989207e784565ce5d8f2baa79505f18a1e2becf669a19c7f8f"},{"nous_version":"13.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"86920eb6709c2b989207e784565ce5d8f2baa79505f18a1e2becf669a19c7f8f"},{"nous_version":"14.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"86920eb6709c2b989207e784565ce5d8f2baa79505f18a1e2becf669a19c7f8f"},{"nous_version":"15.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"86920eb6709c2b989207e784565ce5d8f2baa79505f18a1e2becf669a19c7f8f"},{"nous_version":"5.47.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"51a00548a1c033d648e4c7f18e55ad5427cbdbde1943a4d40c89485b2c3d833b"},{"nous_version":"5.56.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"51a00548a1c033d648e4c7f18e55ad5427cbdbde1943a4d40c89485b2c3d833b"},{"nous_version":"5.75.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.76.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.77.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.78.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.79.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.80.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.80.1","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.80.2","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.81.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.82.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.83.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.84.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.85.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"5.85.1","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"6.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"6.0.1","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"6.0.2","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"6.0.3","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"7.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"f2d32237122279a194158e8acdf0e9c40c4873eb67077e814ab8d6cb785ca907"},{"nous_version":"8.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"03dc71e2cdf5e17f44da040299c4621033acb20d8f8cf5977e928508ef602f5d"},{"nous_version":"9.0.0","template_name":"VERIFY_OFFLINE_PY_CHAIN_BUNDLE","template_sha256":"86920eb6709c2b989207e784565ce5d8f2baa79505f18a1e2becf669a19c7f8f"},{"nous_version":"10.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"c8ba2d41ce2c6f7c374181b6b50d23caa4b5f0a2b11144ec6d60d9ce49997f0f"},{"nous_version":"11.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"c8ba2d41ce2c6f7c374181b6b50d23caa4b5f0a2b11144ec6d60d9ce49997f0f"},{"nous_version":"12.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"c8ba2d41ce2c6f7c374181b6b50d23caa4b5f0a2b11144ec6d60d9ce49997f0f"},{"nous_version":"13.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"c8ba2d41ce2c6f7c374181b6b50d23caa4b5f0a2b11144ec6d60d9ce49997f0f"},{"nous_version":"14.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"c8ba2d41ce2c6f7c374181b6b50d23caa4b5f0a2b11144ec6d60d9ce49997f0f"},{"nous_version":"15.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"c8ba2d41ce2c6f7c374181b6b50d23caa4b5f0a2b11144ec6d60d9ce49997f0f"},{"nous_version":"5.47.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"b545c22c79ed8cd2ef3d2c4873f451c1dabbd88eed614514f5aa2b4227dafa9f"},{"nous_version":"5.56.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"b545c22c79ed8cd2ef3d2c4873f451c1dabbd88eed614514f5aa2b4227dafa9f"},{"nous_version":"5.75.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.76.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.77.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.78.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.79.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.80.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.80.1","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.80.2","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.81.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.82.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.83.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.84.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.85.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"5.85.1","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"6.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"6.0.1","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"6.0.2","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"6.0.3","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"7.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"1bfc696864cb56c2060e495030b6b864753489cb71a2f9d23bfc3aa83d56e71b"},{"nous_version":"8.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"7e300dfbe5728b06062a3cd768b38a78675bc38f88979f59ca058bc56cc79924"},{"nous_version":"9.0.0","template_name":"VERIFY_OFFLINE_PY_COVERAGE","template_sha256":"c8ba2d41ce2c6f7c374181b6b50d23caa4b5f0a2b11144ec6d60d9ce49997f0f"},{"nous_version":"10.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"0d38e89299c922df1b11c0a4a5298e5461f67d110ab838bd3ff863a7bb381259"},{"nous_version":"11.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"0d38e89299c922df1b11c0a4a5298e5461f67d110ab838bd3ff863a7bb381259"},{"nous_version":"12.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"0d38e89299c922df1b11c0a4a5298e5461f67d110ab838bd3ff863a7bb381259"},{"nous_version":"13.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"0d38e89299c922df1b11c0a4a5298e5461f67d110ab838bd3ff863a7bb381259"},{"nous_version":"14.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"0d38e89299c922df1b11c0a4a5298e5461f67d110ab838bd3ff863a7bb381259"},{"nous_version":"15.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"0d38e89299c922df1b11c0a4a5298e5461f67d110ab838bd3ff863a7bb381259"},{"nous_version":"5.47.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"f7447c658df21a4e9d38c21e60c59aa02accd0fc8e1843172dabc818f994d989"},{"nous_version":"5.56.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"f7447c658df21a4e9d38c21e60c59aa02accd0fc8e1843172dabc818f994d989"},{"nous_version":"5.75.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.76.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.77.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.78.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.79.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.80.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.80.1","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.80.2","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.81.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.82.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.83.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.84.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.85.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"5.85.1","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"6.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"6.0.1","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"6.0.2","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"6.0.3","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"7.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"68b74f979bb74083d39567489824a851ec24cc37c259b9037b8d83ea4d10f046"},{"nous_version":"8.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"ad2f704cb0cb6e5594db51885a7935eb7d6c69afa3877170912138de224f9e2b"},{"nous_version":"9.0.0","template_name":"VERIFY_OFFLINE_PY_FARKAS","template_sha256":"0d38e89299c922df1b11c0a4a5298e5461f67d110ab838bd3ff863a7bb381259"},{"nous_version":"10.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"02b23d480b0b1bda05b994296e49a11fad3a3c12dd153a983d2605abc10d0117"},{"nous_version":"11.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"02b23d480b0b1bda05b994296e49a11fad3a3c12dd153a983d2605abc10d0117"},{"nous_version":"12.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"02b23d480b0b1bda05b994296e49a11fad3a3c12dd153a983d2605abc10d0117"},{"nous_version":"13.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"02b23d480b0b1bda05b994296e49a11fad3a3c12dd153a983d2605abc10d0117"},{"nous_version":"14.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"02b23d480b0b1bda05b994296e49a11fad3a3c12dd153a983d2605abc10d0117"},{"nous_version":"15.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"02b23d480b0b1bda05b994296e49a11fad3a3c12dd153a983d2605abc10d0117"},{"nous_version":"5.47.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"be75feb120b181fb76a9f1f8a20958de3a603d7a8cecbce7f87cb69807987094"},{"nous_version":"5.56.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"be75feb120b181fb76a9f1f8a20958de3a603d7a8cecbce7f87cb69807987094"},{"nous_version":"5.75.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.76.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.77.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.78.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.79.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.80.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.80.1","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.80.2","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.81.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.82.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.83.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.84.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.85.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"5.85.1","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"6.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"6.0.1","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"6.0.2","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"6.0.3","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"7.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"7940305499404909096ee6616ba1ca929bd0459b719a3dc4040832aaf3667b21"},{"nous_version":"8.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"8c5edb1aa345349f12d5662398d427ce8c4fdab5b7d5e69360e572263210ee32"},{"nous_version":"9.0.0","template_name":"VERIFY_OFFLINE_PY_WITH_REKOR","template_sha256":"02b23d480b0b1bda05b994296e49a11fad3a3c12dd153a983d2605abc10d0117"}],"registry_schema":1,"rekor_anchor":{"body_b64":"eyJhcGlWZXJzaW9uIjoiMC4wLjIiLCJraW5kIjoiaGFzaGVkcmVrb3JkIiwic3BlYyI6eyJoYXNoZWRSZWtvcmRWMDAyIjp7ImRhdGEiOnsiYWxnb3JpdGhtIjoiU0hBMl8yNTYiLCJkaWdlc3QiOiJVbWZuZjY2NjlrdWdjMEppVDJQamwrZWdzeU16bWkvTFFQd3haMFRucnVvPSJ9LCJzaWduYXR1cmUiOnsiY29udGVudCI6Ik1FVUNJUURSdVB5VVBQRXBnbkZGL2x2Y3g3dXU1RXJlNWR6dDZTUHFPZ0cvMEpJa0lnSWdMQjFjaGlySktWbTgvc1RYeHBDNnN0TXFZbE9qV21NRER6QVlKTWxFWDBrPSIsInZlcmlmaWVyIjp7ImtleURldGFpbHMiOiJQS0lYX0VDRFNBX1AyNTZfU0hBXzI1NiIsInB1YmxpY0tleSI6eyJyYXdCeXRlcyI6Ik1Ga3dFd1lIS29aSXpqMENBUVlJS29aSXpqMERBUWNEUWdBRWxWbitjazJjU1pjOEpUYlBBRTIza3dQbThiKzVHWWgzQ3Npb2lESHVROVl3RFNwOUZLYjU2dTdhak5Ec1RZSmwvN0dnekxpYXdsNFRJcVZxV3pEUWJBPT0ifX19fX19","checkpoint_envelope":"log2025-1.rekor.sigstore.dev\n426541013\n+qo6H6lXPjJefsaYZ/LNfYyAkVjXvb11PyBy7xsEv60=\n\n\u2014 log2025-1.rekor.sigstore.dev zxGZFWG0t1QzZxDDtaEgCIR7nT2D37VBAgYSoawqHvep2A+SPl+rpbDe1wDPXYqCqKVhFoCobspHaZoj0Yf6k7zeAAg=\n\u2014 witness.navigli.sunlight.geomys.org o+AP4gAAAABrMiMelqa2CzI+dzpLs7ZwRDxazukNkzUQ3WJlsMwK+mmlvYqpnaR0AuIsPtc0qX/v62rG4188R+dhxy/XYlN91e7NCg==\n\u2014 witness.stagemole.eu Z/euoAAAAABrMiMeOrVFEn32gQaifvEnuG2Of7JHHtnVMH/cLcletDbjOPvbo+m+EGdkTGqvgGEWw7iMKJfzpv3C1ctOJpeFiXnDDg==\n\u2014 krabbel.ct.ipng.ch SxDb2AAAAABrMiMeZAt1shAA8dYCcAetLhMopYPRjI0ZyDpJ1yYInwqXSyqEiVm5Z1NjtODfZf1/4/K+ss1YfE43YAOuz631YXG8Bw==\n\u2014 staging.witness.transparency.goog/ring-any-bells LhqNyQAAAABrMiMe/arv8bF23yfjWtoP1co22+XfvKJbRYw2z1LJECSF6psvqB2/tNv9nOO2yMQSUyw4DQtRgnv3WW6c4JXexPhcCA==\n","inclusion_proof_hashes":["WBHgNUqIuqnfdtNbXEjShIS7AD3MqKiLX+HTuY3f4Lg=","v91kJ7ydRY1krV4PPtc9p5ptsnizJiL7oiMdBTpdxIc=","VSrG7t9tW/Du3t1cvOnpCMG0wuoWIoiQnjnT7HdkFZc=","c82Qu0o59Z/JxgTifHMVewVT3lxqhjRGVMesn4DV3Qw=","fqgH3ArdokLUiI3q9E/eI1OuXmtlEIaosWJSFZH7yio=","pnTeLZ61Wg0YKMh/49mfcEMtuRZRSJqCrOBaS+P+EOE=","aHF5yQmyfun74bNnJhIDXlTSVhU1h/5r2BXlVy/u0E8=","+Pq0nlGi01j0qQoNnqDWo6DIA7ZxPoDO0ltydTMgnsE=","d8mWLSaSCThOl9oJnlCVe/qtXDPZ1cBC+k+vJve3eDQ=","IEttHit+bYumZ4wTMXQ2roLQJCR2jHeuqM7gL65V7UI=","zqexiZG1scgsuFLgHpsZZ2B4916V+7u8vGHnfVHsUYU=","CxwvnEW13vYxi5rcb5AHoymmrg8AjnvAqksrNsrBxnA=","hEL0WHFqQW6lUhny0NKpcTN/FfYXYqTNExgDdcmoOKc=","L/AjKgzVWnrsqMS81lsa9gLhrf/yuvQoXalpAXXDRmE=","8X+z+ypmgZLLF2xaPj1V+9buLTN0UAZVX3sEXR7deUk=","WXq796k1RS2rUQJwsRCko3Y4pHP0Rb9iadQx3tNAtCU=","VCABARpm5DCdYsU3k2sxJjhU7KNWxwds/k9JtTMU26E=","o464UJlRpmseV0aqEyHvZlxgqULxZvBC5VUFuD/SYoo=","vof0Sb8VHjw41PftVQbDchSd84RQTq30MgK9jIV5EjE=","NQMzKTobTJdY7EmZcuTsHscvi88h9lNrGUR0WN/R8zs=","G/PifLq7UK7bnkfoxYTIONIbzJlIBvTwcAnsDBvwkWw=","Ud7BCCqDsNdSr/aITha7edXDgu9kHenDBWJpFSVbh10="],"log_id":"zxGZFVvd0FEmjR8WrFwMdcAJ9vtaY/QXf44Y1wUeP6A=","log_index":426540008,"rekor_api_version":2},"signature":{"public_key_b64":"cDpi1vlquPoXHKsWMowN01UQOigIZHSvmm9AkgzZlcQ=","signature_b64":"fFvVGUdygVwj3d9dF0eYgMxxJ43xsObp1mAulMQ5DpPOgVmvoz1rWbg/8rL208ppy+b+Q9Qjok1/Brs1M38+CQ=="},"verifier_pins":[{"public_key_b64":"XJVP2Veoj7m5WYdn3ilbZicFIB/v4g0iJgmZRLuFKKY=","verifier_id":"https://nous-lang.org/vsa/verifier/v1"}]}
+diff --git a/website/.well-known/nous/verifier-registry.json.sha256 b/website/.well-known/nous/verifier-registry.json.sha256
+index 7906140b369784435ed97bb000b6537c3bc31f74..c1d43f142cc91e6508eb1510480f757ab756c8bb 100644
+--- a/website/.well-known/nous/verifier-registry.json.sha256
++++ b/website/.well-known/nous/verifier-registry.json.sha256
+@@ -1 +1 @@
+-61bbc22d40a4055f7f6d2ddd94206b82b3e661a82f45130668a578ddeca841c3  verifier-registry.json
++19fecd70c2ecee569d3359c1c6d6a3e728cc2cbbaf730ce6848790d5cd5cd803  verifier-registry.json
+diff --git a/website/docs/index.html b/website/docs/index.html
+index cd112c94436eb9e1faeb12e0d3c5a0fcaf771a66..240a6327b01c6d57fe270419a4bde1a8d4c9efa7 100644
+--- a/website/docs/index.html
++++ b/website/docs/index.html
+@@ -1826,8 +1826,8 @@ for m in result.fired:
+ 
+ <!-- TESTS -->
+ <div class="doc-section" id="tests">
+-<h2>Test Suites — 5726 Tests</h2><!-- __s520_docs_tests_5726__ -->
+-<p>Full suite: 5726 tests passing (PYTEST_FLOOR 5725).<!-- __s520_docs_count_5726__ --> The table below lists representative suites; the floor is enforced per release and is monotone non-decreasing.</p>
++<h2>Test Suites — 5977 Tests</h2><!-- __s522_docs_tests_5977__ -->
++<p>Full suite: 5977 tests passing (PYTEST_FLOOR 5976).<!-- __s522_docs_count_5977__ --> The table below lists representative suites; the floor is enforced per release and is monotone non-decreasing.</p>
+ <table class="doc-table">
+ <thead><tr><th>Suite</th><th>Tests</th><th>Coverage</th></tr></thead>
+ <tbody>
+diff --git a/website/index.html b/website/index.html
+index ddb7cd6b4c5d116009b21c34135d24dd923c222d..0fe7a33e23e94f52651fecbfa4dc66e1a01e837b 100644
+--- a/website/index.html
++++ b/website/index.html
+@@ -361,7 +361,7 @@ img{max-width:100%;display:block}
+ <!-- STATS -->
+ <div class="container" style="padding-bottom:40px">
+   <div class="stats-bar"><!-- __hero_governance_v1__ -->
+-    <div class="stat"><div class="stat-num" data-target="5725">0</div><!-- __s172_p2_hero_story__ __s520_hero_5725__ __s516_hero_5715__ __s510_hero_5674__ __s500_hero_5520__ __s485_hero_5435__ __s481_hero_5347__ __s431_hero_3912__ __s405_hero_3633__ __s402_hero_3498__ __s389_hero_3444__ __s382_hero_3381__ __s378_hero_3369__ __s369_hero_3133__ __s367_hero_3124__ __s366_hero_3095__ __s365_hero_3071__ __s364_hero_3034__ __s363_hero_2985__ __s361_hero_2965__ __s360_hero_2958__ __s358_hero_2937__ __s357_hero_2907__ __s259_hero_2722__ __s256_hero_2716__ __s245_hero_2580__ __s237_hero_2578__ __s236_hero_2558__ __s233_hero_2519__ __s228_hero_2507__ __s221_hero_2487__ __s216_hero_2444__ __s211_hero_2422__ __s202_hero_2363__ __s192_hero_2327__ __s183_hero_2211__ __s179_hero_2181__ --><div class="stat-label">Tests Passing</div></div><!-- __s175_web_v5_66_0_hero__ __s159_web_v5_58_0_hero__ __s158_web_v5_57_0_hero__ __s157_web_v5_56_0_hero__ __s156_web_v5_55_0_hero__ __s155_web_v5_54_0_hero__ __s154_web_v5_53_0_hero__ __s153_web_v5_52_0_hero__ __s152_web_v5_51_0_hero__ __s151_web_v5_50_0_hero__ __s150_web_v5_49_0_hero__ __s149_web_v5_48_0_hero__ __s148_web_v5_47_0_hero__ __s147_web_v5_46_0_hero__ __s146_web_v5_45_0_hero__ __s145_web_v5_44_0__ __s144_web_v5_43_0__ __s142_web_v5_42_0__ __s141_web_v5_41_0__ __s140_web_v5_40_0__ --><!-- __s138_web_v5_39_0__ --><!-- __s135_web_v5_38_0__ --><!-- __s134_web_v5_37_0__ --><!-- __s129_homepage_v5_35_0__ --><!-- __s126_release_v5_34_0__ --><!-- __s122_release_v5_31_0__ --><!-- __s121_release_v5_30_0__ --><!-- __s120_web_v5_29_0__ --><!-- __s118_hero_stat_1133_v1__ -->
++    <div class="stat"><div class="stat-num" data-target="5976">0</div><!-- __s172_p2_hero_story__ __s522_hero_5976__ __s520_hero_5725__ __s516_hero_5715__ __s510_hero_5674__ __s500_hero_5520__ __s485_hero_5435__ __s481_hero_5347__ __s431_hero_3912__ __s405_hero_3633__ __s402_hero_3498__ __s389_hero_3444__ __s382_hero_3381__ __s378_hero_3369__ __s369_hero_3133__ __s367_hero_3124__ __s366_hero_3095__ __s365_hero_3071__ __s364_hero_3034__ __s363_hero_2985__ __s361_hero_2965__ __s360_hero_2958__ __s358_hero_2937__ __s357_hero_2907__ __s259_hero_2722__ __s256_hero_2716__ __s245_hero_2580__ __s237_hero_2578__ __s236_hero_2558__ __s233_hero_2519__ __s228_hero_2507__ __s221_hero_2487__ __s216_hero_2444__ __s211_hero_2422__ __s202_hero_2363__ __s192_hero_2327__ __s183_hero_2211__ __s179_hero_2181__ --><div class="stat-label">Tests Passing</div></div><!-- __s175_web_v5_66_0_hero__ __s159_web_v5_58_0_hero__ __s158_web_v5_57_0_hero__ __s157_web_v5_56_0_hero__ __s156_web_v5_55_0_hero__ __s155_web_v5_54_0_hero__ __s154_web_v5_53_0_hero__ __s153_web_v5_52_0_hero__ __s152_web_v5_51_0_hero__ __s151_web_v5_50_0_hero__ __s150_web_v5_49_0_hero__ __s149_web_v5_48_0_hero__ __s148_web_v5_47_0_hero__ __s147_web_v5_46_0_hero__ __s146_web_v5_45_0_hero__ __s145_web_v5_44_0__ __s144_web_v5_43_0__ __s142_web_v5_42_0__ __s141_web_v5_41_0__ __s140_web_v5_40_0__ --><!-- __s138_web_v5_39_0__ --><!-- __s135_web_v5_38_0__ --><!-- __s134_web_v5_37_0__ --><!-- __s129_homepage_v5_35_0__ --><!-- __s126_release_v5_34_0__ --><!-- __s122_release_v5_31_0__ --><!-- __s121_release_v5_30_0__ --><!-- __s120_web_v5_29_0__ --><!-- __s118_hero_stat_1133_v1__ -->
+     <div class="stat"><div class="stat-num" data-target="7">0</div><div class="stat-label">Verification Categories</div></div>
+     <div class="stat"><div class="stat-num" data-target="0">0</div><div class="stat-label">Vendor Trust</div></div>
+     <div class="stat"><div class="stat-num" data-target="1">0</div><div class="stat-label">Library to Verify</div></div>

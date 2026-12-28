@@ -1,4 +1,4 @@
-name: NOUS R10.92 unreleased version check
+name: NOUS R10.93 unreleased version check
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -112,6 +112,10 @@ jobs:
           git apply --index "$gate/after81.patch"
           test "$(git write-tree)" = d83660cebe5452b63c1b5c9386e5b76eafdde6d0
           git diff --cached --check
+          echo "cf07c0491d04100a98ece57dd56dc52336e5a2aef539419839fb29f0d33df96f  $gate/after92.patch" | sha256sum -c -
+          git apply --index "$gate/after92.patch"
+          test "$(git write-tree)" = d7d8b6bd1ce6ee39fa8a5f7445b69ae5c5e246b4
+          git diff --cached --check
           git write-tree | tee "$RUNNER_TEMP/tree.txt"
           command -v rsync
           python -m venv "$RUNNER_TEMP/checkenv"
@@ -123,21 +127,21 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/nous"
           gate="$GITHUB_WORKSPACE/.github/r10"
-          bash "$gate/install92.sh"
-      - name: Verify all 6389 identities and require ML-DSA
+          bash "$gate/install93.sh"
+      - name: Verify all 6403 identities and require ML-DSA
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/nous"
           gate="$GITHUB_WORKSPACE/.github/r10"
           python -B -m pytest -q -Werror tests/ --tb=short -r fs --junitxml="$RUNNER_TEMP/full.xml"
-          python -B "$gate/check92.py" "$RUNNER_TEMP"
+          python -B "$gate/check93.py" "$RUNNER_TEMP"
           git diff --exit-code --quiet
-          test "$(git write-tree)" = d83660cebe5452b63c1b5c9386e5b76eafdde6d0
+          test "$(git write-tree)" = d7d8b6bd1ce6ee39fa8a5f7445b69ae5c5e246b4
       - name: Retain reports
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-92-${{ matrix.python }}
+          name: r10-93-${{ matrix.python }}
           path: |
             ${{ runner.temp }}/full.xml
             ${{ runner.temp }}/verified.json
