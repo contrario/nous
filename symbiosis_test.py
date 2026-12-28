@@ -7,8 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
-from typing import Any, Optional
+from typing import Any
 
 try:
     from pydantic import BaseModel, Field
@@ -16,12 +15,7 @@ except ImportError:
     BaseModel = object
     def Field(**kw): return kw.get('default')
 
-from runtime import (
-    NousRuntime, SoulRunner, SoulWakeStrategy,
-    CircuitBreakerTripped, CostTracker, SenseCache,
-    ChannelRegistry, SenseExecutor, DistributedRuntime,
-)
-from symbiosis_engine import SymbiosisEngine, BondConfig
+from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
 
 log = logging.getLogger('nous.runtime')
 
@@ -53,6 +47,7 @@ class Soul_Scout:
     def __init__(self, runtime: NousRuntime) -> None:
         self.name = "Scout"
         self._runtime = runtime
+        self._mood = None
         self.model = "deepseek-v4-flash"
         self.tier = "Tier0A"
         self.senses = ['http_get']
@@ -66,20 +61,22 @@ class Soul_Scout:
     async def instinct(self) -> None:
         """Instinct cycle for Scout"""
         self.discovered += 1
-        data = await self._sense("http_get", url="https://api.github.com/zen")
+        await self._sense("http_get", url="https://api.github.com/zen")
         await self._runtime.channels.send("Scout_ScanData", ScanData(url="test", score=0.95))
 
     async def heal(self, error: Exception) -> bool:
         error_type = type(error).__name__.lower()
         if error_type == "error" or "error" in str(error).lower():
+            _recovered = False
             for _retry in range(1):
                 await asyncio.sleep(1)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
-            return True
+            return _recovered
         log.warning(f'{self.name}: unhandled error: {error}')
         return False
 
@@ -89,6 +86,7 @@ class Soul_Analyst:
     def __init__(self, runtime: NousRuntime) -> None:
         self.name = "Analyst"
         self._runtime = runtime
+        self._mood = None
         self.model = "deepseek-v4-flash"
         self.tier = "Tier0A"
         self.senses = []
@@ -108,14 +106,16 @@ class Soul_Analyst:
     async def heal(self, error: Exception) -> bool:
         error_type = type(error).__name__.lower()
         if error_type == "error" or "error" in str(error).lower():
+            _recovered = False
             for _retry in range(1):
                 await asyncio.sleep(1)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
-            return True
+            return _recovered
         log.warning(f'{self.name}: unhandled error: {error}')
         return False
 
@@ -125,6 +125,7 @@ class Soul_Reporter:
     def __init__(self, runtime: NousRuntime) -> None:
         self.name = "Reporter"
         self._runtime = runtime
+        self._mood = None
         self.model = "deepseek-v4-flash"
         self.tier = "Tier0B"
         self.senses = []
@@ -141,14 +142,16 @@ class Soul_Reporter:
     async def heal(self, error: Exception) -> bool:
         error_type = type(error).__name__.lower()
         if error_type == "error" or "error" in str(error).lower():
+            _recovered = False
             for _retry in range(1):
                 await asyncio.sleep(1)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
-            return True
+            return _recovered
         log.warning(f'{self.name}: unhandled error: {error}')
         return False
 
@@ -161,6 +164,7 @@ def build_runtime() -> NousRuntime:
         heartbeat_seconds=HEARTBEAT_SECONDS,
         cost_ceiling=COST_CEILING,
     )
+    rt._message_contracts = (('ScanData', (('url', 'str', None), ('score', 'float', None))), ('Summary', (('text', 'str', None),)))
 
     _soul_scout = Soul_Scout(rt)
     rt.add_soul(SoulRunner(
@@ -171,6 +175,7 @@ def build_runtime() -> NousRuntime:
         listen_channel=None,
         heartbeat_seconds=HEARTBEAT_SECONDS,
         tier="Tier0A",
+        model="deepseek-v4-flash",
     ))
 
     _soul_analyst = Soul_Analyst(rt)
@@ -182,6 +187,7 @@ def build_runtime() -> NousRuntime:
         listen_channel="Scout_ScanData",
         heartbeat_seconds=HEARTBEAT_SECONDS,
         tier="Tier0A",
+        model="deepseek-v4-flash",
     ))
 
     _soul_reporter = Soul_Reporter(rt)
@@ -193,6 +199,7 @@ def build_runtime() -> NousRuntime:
         listen_channel="Analyst_Summary",
         heartbeat_seconds=HEARTBEAT_SECONDS,
         tier="Tier0B",
+        model="deepseek-v4-flash",
     ))
 
     return rt

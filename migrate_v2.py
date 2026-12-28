@@ -8,10 +8,9 @@ state dicts → memory, LLM clients → mind, queues → routes.
 from __future__ import annotations
 
 import ast
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 
 MODEL_PATTERNS: dict[str, tuple[str, str]] = {
@@ -331,7 +330,6 @@ class PythonAnalyzer(ast.NodeVisitor):
     def _parse_main_body(self, node: ast.AST) -> None:
         var_to_class: dict[str, str] = {}
         queue_vars: set[str] = set()
-        assignments: dict[str, str] = {}
 
         for stmt in ast.walk(node):
             if isinstance(stmt, ast.Assign):
@@ -466,7 +464,7 @@ def generate_nous(result: MigrationResult) -> str:
 
     lines.append(f"# {world_name}.nous — Auto-migrated from {result.source_file.name}")
     lines.append(f"# Detected: {len(result.souls)} souls, {len(result.routes)} routes")
-    lines.append(f"# Review all generated code before use")
+    lines.append("# Review all generated code before use")
     lines.append("")
 
     lines.append(f"world {world_name} {{")
@@ -608,7 +606,7 @@ def print_migration_report(result: MigrationResult) -> None:
     print(f"Env vars:   {len(result.env_vars)}")
 
     if result.souls:
-        print(f"\nDetected Souls:")
+        print("\nDetected Souls:")
         for s in result.souls:
             wake = "LISTENER" if s.has_queue_get else "HEARTBEAT"
             model_info = f"{s.model} @ {s.tier}" if s.model else "undetected"
@@ -619,12 +617,12 @@ def print_migration_report(result: MigrationResult) -> None:
                 print(f"    memory: {len(s.memory_fields)} fields")
 
     if result.routes:
-        print(f"\nDetected Routes:")
+        print("\nDetected Routes:")
         for r in result.routes:
             print(f"  {_to_pascal(r.source)} -> {_to_pascal(r.target)}")
 
     if result.warnings:
-        print(f"\nWarnings:")
+        print("\nWarnings:")
         for w in result.warnings:
             print(f"  ⚠ {w}")
 

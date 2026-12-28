@@ -7,10 +7,8 @@ Marked offline (no network); the signer is a local UDS process.
 from __future__ import annotations
 
 import os
-import socket
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 import pytest

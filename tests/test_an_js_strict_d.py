@@ -289,10 +289,8 @@ def test_d_strict(fams, tmp_path, fam, label, apply, kind, check,
 
 
 def _tb_check():
-    import conformance_verifier as cv
-    import tb_check
-    tb_check.loads = getattr(cv, "loads", None)  # the stand-in base gets the region's loads
-    return tb_check
+    from verifier_fragments import load_fragment
+    return load_fragment("tb_check")
 
 
 def _refused_call(exc, label, mutation, key):

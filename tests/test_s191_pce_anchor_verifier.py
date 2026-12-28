@@ -27,10 +27,8 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import importlib.util
 import io
 import json
-import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -159,19 +157,17 @@ def test_relational_same_token_is_post_hoc(tmp_path):
 
 
 def test_relational_two_real_tokens_matches_ordering(tmp_path):
-    need = ("token.der", "data.bin", "v2ts_token.der", "v2ts_sig.der")
-    if not all(_have(n) for n in need):
-        pytest.skip("second real-token fixture pair not present")
     ns = _load_embed()
-    v2_ok, _t, _e = ns["_pa_verify_rfc3161"](
-        _fx("v2ts_token.der"), _fx("v2ts_sig.der")
-    )
-    if not v2_ok:
-        pytest.skip("v2ts token does not verify over v2ts_sig (not a pair)")
+    token, signature = _fx("v2ts_token.der"), _fx("v2ts_sig.der")
+    verify = ns["_pa_verify_rfc3161"]
+    assert not verify(token, signature)[0]
+    ns["_PA_KNOWN_TSA_ROOT_CERTS"].append(_fx("v2ts_root.pem").decode("ascii"))
+    ok, _, errors = verify(token, signature)
+    assert ok, errors
     data = _fx("data.bin")
     manifest = _dossier(
         tmp_path, data, _fx("token.der"),
-        tlog_token=_fx("v2ts_token.der"), tlog_leaf_sig=_fx("v2ts_sig.der"),
+        tlog_token=token, tlog_leaf_sig=signature,
     )
     rc, verdict = _run(ns, tmp_path, manifest)
     assert rc == 0

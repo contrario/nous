@@ -24,7 +24,6 @@ from decimal import Decimal
 from pathlib import Path
 from textwrap import dedent
 
-import pytest
 import tomllib
 
 from cli_prices import (

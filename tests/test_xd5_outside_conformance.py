@@ -24,7 +24,6 @@ import sys
 import types
 from pathlib import Path
 
-import pytest
 
 import cli_conformance as CC
 import conformance_verifier as CV

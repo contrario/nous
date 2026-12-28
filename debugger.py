@@ -6,18 +6,17 @@ Breakpoints, memory inspection, channel tracing.
 """
 from __future__ import annotations
 
-import asyncio
 import json
-import readline
 import sys
 import time
 from dataclasses import dataclass, field
+from importlib import import_module
 from pathlib import Path
 from typing import Any, Optional
 
 from ast_nodes import (
-    NousProgram, SoulNode, LetNode, RememberNode, SpeakNode,
-    GuardNode, SenseCallNode, SleepNode, IfNode, ForNode,
+    NousProgram, LetNode, RememberNode, SpeakNode, GuardNode, SenseCallNode, SleepNode,
+    IfNode, ForNode,
 )
 
 
@@ -116,6 +115,11 @@ class NousDebugger:
     """Interactive debugger for NOUS programs."""
 
     def __init__(self, program: NousProgram) -> None:
+        try:
+            import_module("readline")
+        except ModuleNotFoundError as exc:
+            if exc.name != "readline":
+                raise
         self.program = program
         self.runtime = DebugRuntime(program)
         self.running = True
@@ -126,9 +130,9 @@ class NousDebugger:
         print(f"\n═══ NOUS Debugger — {world_name} ═══")
         print(f"Souls: {', '.join(self.soul_order)}")
         print(f"Messages: {', '.join(m.name for m in self.program.messages)}")
-        print(f"\nCommands: step(s), continue(c), break(b), memory(m),")
-        print(f"          channels(ch), watch(w), locals(l), souls, quit(q)")
-        print(f"          inject <channel> <json>  — inject message into channel")
+        print("\nCommands: step(s), continue(c), break(b), memory(m),")
+        print("          channels(ch), watch(w), locals(l), souls, quit(q)")
+        print("          inject <channel> <json>  — inject message into channel")
         print()
 
         try:
@@ -175,7 +179,7 @@ class NousDebugger:
                             return
 
             if not self.runtime.step_mode:
-                print(f"\n═══ All souls completed one cycle ═══")
+                print("\n═══ All souls completed one cycle ═══")
                 if not self._prompt():
                     return
 
@@ -196,7 +200,7 @@ class NousDebugger:
             args_str = ", ".join(f"{k}: {self._expr_summary(v)}" for k, v in (stmt.args.items() if isinstance(stmt.args, dict) else []))
             print(f"{prefix} sense {stmt.tool_name}({args_str})")
         elif isinstance(stmt, SleepNode):
-            print(f"{prefix} sleep {stmt.cycles} cycle")
+            print(f"{prefix} sleep {stmt.duration}")
         elif isinstance(stmt, IfNode):
             print(f"{prefix} if {self._expr_summary(stmt.condition)} {{ {len(stmt.then_body)} stmts }}")
         elif isinstance(stmt, ForNode):
@@ -251,9 +255,9 @@ class NousDebugger:
         elif isinstance(stmt, GuardNode):
             result = self._eval_expr(stmt.condition, state)
             if not result:
-                print(f"       → GUARD FAILED — skipping rest of instinct")
+                print("       → GUARD FAILED — skipping rest of instinct")
             else:
-                print(f"       → guard passed")
+                print("       → guard passed")
 
     def _eval_expr(self, expr: Any, state: SoulState) -> Any:
         if expr is None:
@@ -360,7 +364,7 @@ class NousDebugger:
             elif kind == "world_ref":
                 return f"world.{expr.get('path')}"
             elif kind == "inline_if":
-                return f"if ... {{ ... }} else {{ ... }}"
+                return "if ... { ... } else { ... }"
             elif kind == "not":
                 return f"!{self._expr_summary(expr.get('operand'))}"
             elif kind == "soul_field":

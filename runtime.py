@@ -67,7 +67,7 @@ def runtime_pricing() -> Any:
     return _RUNTIME_PRICING
 
 
-def resolve_soul_price(model: str, table: Optional[Any] = None) -> SoulPrice:
+def _priced_entry(model: str, table: Optional[Any]) -> tuple[str, Any, str]:
     from pricing import lifecycle_status, staleness_status
     source = table if table is not None else runtime_pricing()
     try:
@@ -86,12 +86,17 @@ def resolve_soul_price(model: str, table: Optional[Any] = None) -> SoulPrice:
             "per_hour", model, "is billed per hour, not per token"
         )
     stale, _stale_msg = staleness_status(entry, under_smt=False)
-    if entry.pricing_model == "free":
-        return SoulPrice(model, canonical, 0.0, 0.0, 1.0, stale)
-    if entry.input_per_1m is None or entry.output_per_1m is None:
+    if entry.pricing_model != "free" and (entry.input_per_1m is None or entry.output_per_1m is None):
         raise UnpriceableSoulModel(
             "unpriceable", model, "has no per-token prices in the pricing table"
         )
+    return canonical, entry, stale
+
+
+def resolve_soul_price(model: str, table: Optional[Any] = None) -> SoulPrice:
+    canonical, entry, stale = _priced_entry(model, table)
+    if entry.pricing_model == "free":
+        return SoulPrice(model, canonical, 0.0, 0.0, 1.0, stale)
     return SoulPrice(
         model=model,
         canonical=canonical,
@@ -100,6 +105,22 @@ def resolve_soul_price(model: str, table: Optional[Any] = None) -> SoulPrice:
         reasoning_multiplier=float(entry.reasoning_token_multiplier),
         staleness=stale,
     )
+
+
+def estimate_call_cost(est_input: int, est_output: int, tier: str, model: Optional[str]) -> float:
+    if model is None:
+        tier_info = TIER_COSTS.get(tier, TIER_COSTS["Tier1"])
+        return (
+            (est_input / 1000) * tier_info["input_per_1k"]
+            + (est_output / 1000) * tier_info["output_per_1k"]
+        )
+    _, entry, _ = _priced_entry(model, None)
+    if entry.pricing_model == "free":
+        return 0.0
+    return float((
+        est_input * entry.input_per_1m
+        + est_output * entry.output_per_1m * entry.reasoning_token_multiplier
+    ) / 1_000_000)
 
 
 class CircuitBreakerTripped(Exception):
@@ -169,18 +190,7 @@ class CostTracker:
         tier: str,
         model: Optional[str] = None,
     ) -> bool:
-        if model is None:
-            tier_info = TIER_COSTS.get(tier, TIER_COSTS["Tier1"])
-            est_cost = (
-                (est_input / 1000) * tier_info["input_per_1k"]
-                + (est_output / 1000) * tier_info["output_per_1k"]
-            )
-        else:
-            price = resolve_soul_price(model)
-            est_cost = (
-                (est_input / 1000) * price.cost_per_1k_in
-                + (est_output / 1000) * price.cost_per_1k_out * price.reasoning_multiplier
-            )
+        est_cost = estimate_call_cost(est_input, est_output, tier, model)
         async with self._lock:
             return (self._spent + est_cost) <= self._ceiling
 
@@ -343,6 +353,7 @@ class ChannelRegistry:
         self, default_maxsize: int = 100, trace_ctx: Optional[Any] = None
     ) -> None:  # __s105_u2_chan_record_v1__
         self._channels: dict[str, Channel] = {}
+        self._cross_routes: dict[tuple[str, str, str], tuple[Channel, type, type]] = {}
         self._delivery_owners: dict[asyncio.Task, SoulRunner] = {}
         self._default_maxsize = default_maxsize
         self._lock = asyncio.Lock()
@@ -354,11 +365,24 @@ class ChannelRegistry:
                 self._channels[name] = Channel(name, self._default_maxsize)
             return self._channels[name]
 
-    async def send(self, name: str, message: Any) -> None:
+    async def send_cross(self, route: tuple[str, str, str], message: Any) -> None:
+        if route not in self._cross_routes:
+            raise RuntimeError(f"Unbound cross-world route: {route}")
+        channel, source, target = self._cross_routes[route]
+        if type(message) is not source:
+            raise TypeError("Unexpected cross-world message class")
+        parcel = target.model_validate(message.model_dump(mode="python"), strict=True)
+        self._record_send(message)
+        await channel.send(parcel)
+
+    def _record_send(self, message: Any) -> None:
         if self._trace_ctx is not None:  # __s105_u2_chan_record_v1__
             self._trace_ctx.record_message(  # __s118_u1_ctxvar_readsite_v1__
                 _ACTIVE_SOUL.get(), 0, action=type(message).__name__
             )
+
+    async def send(self, name: str, message: Any) -> None:
+        self._record_send(message)
         ch = await self.get(name)
         await ch.send(message)
 
@@ -454,6 +478,7 @@ class SoulRunner:
         self._delivery = delivery_fn
         self._supervisor: Optional[_ListenerSupervisor] = None
         self._direct_running = False
+        self._raise_unhandled = False
         self._channel_wait: Optional[asyncio.Task] = None
         self._claims = 0
         self._active_deliveries = 0
@@ -535,6 +560,8 @@ class SoulRunner:
                 if not recovered:
                     log.critical(f"Soul [{self.name}]: unrecoverable, stopping")
                     self._alive = False
+                    if self._raise_unhandled:
+                        raise
 
         log.info(f"Soul [{self.name}]: stopped after {self._cycle_count} cycles")
 
@@ -1042,7 +1069,7 @@ class NousRuntime:
     def register_sense(self, name: str, func: Callable[..., Coroutine[Any, Any, Any]]) -> None:
         self.sense_executor.register_tool(name, func)
 
-    async def run(self) -> None:
+    async def run(self, *, install_signal_handlers: bool = True) -> None:
         if self._runner_group is not None:
             raise RuntimeError("runtime already running")
         log.info(f"═══ NOUS Runtime v2 — {self.world_name} ═══")
@@ -1052,15 +1079,16 @@ class NousRuntime:
         for r in self._runners:
             log.info(f"    [{r.name}] strategy={r.wake_strategy}")
 
-        loop = asyncio.get_running_loop()
-        for sig_name in ("SIGINT", "SIGTERM"):
-            try:
-                loop.add_signal_handler(
-                    getattr(signal, sig_name),
-                    self._handle_shutdown,
-                )
-            except (NotImplementedError, AttributeError):
-                pass
+        if install_signal_handlers:
+            loop = asyncio.get_running_loop()
+            for sig_name in ("SIGINT", "SIGTERM"):
+                try:
+                    loop.add_signal_handler(
+                        getattr(signal, sig_name),
+                        self._handle_shutdown,
+                    )
+                except (NotImplementedError, AttributeError):
+                    pass
 
         for runner in self._runners:
             if self._immune_engine and runner._immune_engine is None:
@@ -1109,7 +1137,7 @@ class NousRuntime:
         finally:
             self._runner_group = None
             await self.sense_executor.close()
-            log.info(f"═══ NOUS Runtime shutdown complete ═══")
+            log.info("═══ NOUS Runtime shutdown complete ═══")
 
     async def _heartbeat_cost_reset(self) -> None:
         while not self._shutdown.is_set():
@@ -1309,7 +1337,7 @@ class DistributedRuntime(NousRuntime):
         finally:
             await self._dist_registry.stop()
             await self.sense_executor.close()
-            log.info(f"═══ NOUS Distributed Runtime shutdown complete ═══")
+            log.info("═══ NOUS Distributed Runtime shutdown complete ═══")
 
     async def shutdown(self) -> None:
         self._handle_shutdown()

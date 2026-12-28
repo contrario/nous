@@ -43,9 +43,9 @@ soul Searcher {
         for result in web {
             guard result.relevance > 0.6
             speak Finding(title: result.title, summary: result.snippet, relevance: result.relevance, source_url: result.url, source: self)
+            remember sources_found += 1
         }
         remember queries_processed += 1
-        remember sources_found += web.length
     }
 
     dna {

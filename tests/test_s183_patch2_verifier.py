@@ -5,7 +5,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
 
 from continuity_checkpoint import (
     build_continuity_checkpoint,

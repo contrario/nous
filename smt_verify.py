@@ -21,7 +21,7 @@ from __future__ import annotations
 # __session64_smt_margin_v1__
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal
 from fractions import Fraction  # __s402_cost_bound_display_v1__
@@ -146,12 +146,10 @@ def _solver_version() -> str:
 
 
 def _ratnum_to_decimal(v) -> Decimal:
-    """Convert z3 RatNumRef / IntNumRef to exact Decimal.
+    """Convert z3 RatNumRef / IntNumRef to Decimal.
 
-    z3 stores rationals as (num, den) integer pairs. We rebuild the
-    exact Decimal via Fraction; no float passes through.
+    Decimal division uses the active context for non-terminating ratios.
     """
-    from fractions import Fraction
     try:
         n = v.numerator_as_long()
         d = v.denominator_as_long()
@@ -733,7 +731,7 @@ def format_verdict(
         ce = result.counterexample
         assert ce is not None
         lines.append(
-            f"REFUTED: SMT solver found a counterexample."
+            "REFUTED: SMT solver found a counterexample."
         )
         lines.append("")
         lines.append("Per-soul cost breakdown:")
@@ -774,8 +772,8 @@ def format_verdict(
             )
         else:
             lines.append(
-                f"  2. max_ticks reduction insufficient; even 1 tick "
-                f"exceeds cap"
+                "  2. max_ticks reduction insufficient; even 1 tick "
+                "exceeds cap"
             )
         if ce.largest_contributor:
             lines.append(

@@ -15,7 +15,6 @@ import sys
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
 
 log = logging.getLogger("nous.pkg")
 

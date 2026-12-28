@@ -40,31 +40,31 @@ def main() -> None:
 
     print("═══ Test 1: Known question (from lattice) ═══\n")
     r1 = engine.think("What is the Sun?", use_oracle=True)
-    print(f"  Q: What is the Sun?")
+    print("  Q: What is the Sun?")
     print(f"  A: {r1.response[:200]}")
     print(f"  Oracle used: {r1.oracle_used} | Score: {r1.top_score:.3f} | {r1.elapsed_ms:.1f}ms\n")
 
     print("═══ Test 2: Unknown question (oracle needed) ═══\n")
     r2 = engine.think("What is quantum entanglement?", use_oracle=True)
-    print(f"  Q: What is quantum entanglement?")
+    print("  Q: What is quantum entanglement?")
     print(f"  A: {r2.response[:300]}")
     print(f"  Oracle used: {r2.oracle_used} | Score: {r2.top_score:.3f} | {r2.elapsed_ms:.1f}ms\n")
 
     print("═══ Test 3: Same question again (should use lattice now) ═══\n")
     r3 = engine.think("What is quantum entanglement?", use_oracle=True)
-    print(f"  Q: What is quantum entanglement?")
+    print("  Q: What is quantum entanglement?")
     print(f"  A: {r3.response[:300]}")
     print(f"  Oracle used: {r3.oracle_used} | Score: {r3.top_score:.3f} | {r3.elapsed_ms:.1f}ms\n")
 
     print("═══ Test 4: Related question (should partially know) ═══\n")
     r4 = engine.think("How does entanglement relate to quantum computing?", use_oracle=True)
-    print(f"  Q: How does entanglement relate to quantum computing?")
+    print("  Q: How does entanglement relate to quantum computing?")
     print(f"  A: {r4.response[:300]}")
     print(f"  Oracle used: {r4.oracle_used} | Score: {r4.top_score:.3f} | {r4.elapsed_ms:.1f}ms\n")
 
     print("═══ Test 5: Greek question (oracle needed) ═══\n")
     r5 = engine.think("Τι είναι η τεχνητή νοημοσύνη;", use_oracle=True)
-    print(f"  Q: Τι είναι η τεχνητή νοημοσύνη;")
+    print("  Q: Τι είναι η τεχνητή νοημοσύνη;")
     print(f"  A: {r5.response[:300]}")
     print(f"  Oracle used: {r5.oracle_used} | Score: {r5.top_score:.3f} | {r5.elapsed_ms:.1f}ms\n")
 

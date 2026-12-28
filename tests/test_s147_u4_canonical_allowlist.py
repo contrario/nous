@@ -8,7 +8,6 @@ import _pricing_evidence as _pe  # __fg_s427_i_pricing_evidence_v1__
 import base64
 import hashlib
 import json
-import zipfile
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey

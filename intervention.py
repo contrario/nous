@@ -24,6 +24,7 @@ Actions (v4.7.0):
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -77,12 +78,12 @@ def _config_reads_as_literal(path: str, config: Any) -> bool:
     literal; any other world reference stops the generation. A test holds
     it to NousCodeGen._world_config_literal.  # __s522_world_config_v1__"""
     prefix, _, key = path.partition(".")
-    if prefix != "config" or not isinstance(config, dict) or key not in config:
+    if prefix != "config" or not key or "." in key or not isinstance(config, dict) or key not in config:
         return False
     value = config[key]
     if isinstance(value, str):
         return len(value) >= 2 and value[0] == value[-1] == '"'
-    return type(value) in (int, bool, float)
+    return type(value) in (int, bool) or (type(value) is float and math.isfinite(value))
 
 
 def _signal_names(expr: Any, config: Any = None) -> set[str]:

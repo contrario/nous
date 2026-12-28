@@ -35,7 +35,6 @@ import pytest
 from parser import parse_nous
 from coverage_farkas import (
     BUNDLE_FRAGMENT,
-    DISJUNCT_BOUND,
     FarkasError,
     check_serialized_bundle,
     serialize_auto,
@@ -43,7 +42,6 @@ from coverage_farkas import (
     serialize_system,
 )
 from coverage_minilang import (
-    MinilangError,
     bundle_cert_keys,
     derive_disjunct_constraints,
     ml_scan_blocking_signals,

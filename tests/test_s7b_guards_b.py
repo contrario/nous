@@ -22,7 +22,9 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 )
 
 from conformance_verifier import StrictJsonError
-from test_s97_certificate import pricing  # noqa: F401  (fixture)
+import test_s97_certificate as certificate
+
+pricing = certificate.pricing
 
 pytestmark = pytest.mark.usefixtures("dated_shipped_prices")
 

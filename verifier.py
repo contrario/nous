@@ -36,12 +36,8 @@ if TYPE_CHECKING:  # __s189_vr003_pricing_typeonly_v1__
     from smt_emit import SMTSpec  # __s402_cost_bound_display_v1__
 
 from ast_nodes import (
-    NousProgram, SoulNode, WorldNode, MessageNode,
-    NervousSystemNode, RouteNode, MatchRouteNode,
-    FanInNode, FanOutNode, FeedbackNode,
-    LetNode, RememberNode, SpeakNode, GuardNode,
-    SenseCallNode, SleepNode, IfNode, ForNode,
-    LawCost, TopologyNode,
+    NousProgram, SoulNode, MessageNode, LetNode, RememberNode, SpeakNode, SenseCallNode,
+    IfNode, ForNode, LawCost,
 )
 
 
@@ -180,9 +176,8 @@ class VerificationResult:
         tverified = len([i for i in _affirm if getattr(i, "tier", "PROVEN") == VerificationTier.VERIFIED])
         testimated = len([i for i in _affirm if getattr(i, "tier", "PROVEN") == VerificationTier.ESTIMATED])
         treported = len([i for i in _affirm if getattr(i, "tier", "PROVEN") == VerificationTier.REPORTED])
-        proven_count = tproven
         total = len(self.items)
-        lines.append(f"\n  ══════════════════════════════════════")
+        lines.append("\n  ══════════════════════════════════════")
         status = "VERIFIED" if self.ok else "FAILED"
         lines.append(f"  {status}: {tproven} proven, {tverified} verified, {testimated} estimated, {treported} reported, {warn_count} warnings, {err_count} errors ({total} checks)")
         return "\n".join(lines)

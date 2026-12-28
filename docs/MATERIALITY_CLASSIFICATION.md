@@ -15,13 +15,19 @@ carries it inside the Annex IV dossier as a sha-pinned adjacent sidecar
 (`materiality.json`), so an offline auditor re-derives the verdict's integrity
 years later with cryptography and standard libraries alone.
 
-The classifier compares two builds by behavioral diff and emits `minor` or
-`material`:
+The behavioral diff classifies changes using a finite percentage threshold
+(default 10.0).
 
-  - `material` when any of: a soul is removed, a message is removed, a CRITICAL
-    diff item is present, or the absolute total cost delta percent meets or
-    exceeds the threshold (default 10.0).
-  - `minor` otherwise.
+- `material` applies when a soul or message is removed, a CRITICAL finding
+  exists, or the absolute cost change meets or exceeds the threshold.
+- `minor` requires a known cost comparison and no material trigger.
+- `indeterminate` applies when pricing is incomplete and no independent
+  material trigger exists. It appears in `nous diff --verdict` only.
+
+When a price is missing, `cost_delta_pct` is null. An independent material
+finding still supports a signed `material` classification. The optional
+`--materiality-against` producer refuses an indeterminate classification
+or a non-finite threshold before signing. It leaves existing files untouched.
 
 The verdict document is canonical JSON (sorted keys, compact separators) with
 fields `verdict`, `threshold_pct`, `cost_delta_pct`, `reasons`, `route`,

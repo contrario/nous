@@ -15,8 +15,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from governance_lint import (
     GovernanceLinter,
-    LintIssue,
-    LintReport,
     lint_cli,
     render_json,
     render_text,

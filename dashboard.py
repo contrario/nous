@@ -6,15 +6,10 @@ Start: python3 dashboard.py [--port 8080]
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
-import os
-import sys
 import time
 from http.server import HTTPServer, BaseHTTPRequestHandler
-from pathlib import Path
-from threading import Thread
 from typing import Any
 
 from ast_nodes import NousProgram
@@ -375,7 +370,7 @@ def start_dashboard(source_path: str, port: int = 8080) -> None:
     print(f"ΝΟΥΣ Dashboard — {world_name}")
     print(f"  http://localhost:{port}")
     print(f"  http://0.0.0.0:{port}")
-    print(f"  Ctrl+C to stop\n")
+    print("  Ctrl+C to stop\n")
 
     try:
         server.serve_forever()

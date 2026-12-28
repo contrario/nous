@@ -35,7 +35,7 @@ from conformance_verifier import loads as _s7b_loads  # __s7b_a_guard_v1__
 import base64
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Literal, Optional
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -698,9 +698,6 @@ import hashlib  # __nous_conformance_certificate_v1__
 import json as _json_cert  # __nous_conformance_certificate_v1__
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator  # __nous_conformance_certificate_v1__
-from cryptography.hazmat.primitives.asymmetric.ed25519 import (  # __nous_conformance_certificate_v1__
-    Ed25519PrivateKey,
-)
 from cryptography.hazmat.primitives.serialization import (  # __nous_conformance_certificate_v1__
     Encoding,
     PublicFormat,
@@ -978,8 +975,6 @@ def load_certificate(path: str) -> ConformanceCertificate:  # __nous_conformance
 # Lib-level verification API used by the public /v1/verify-conformance
 # endpoint and by any caller that has the JSON in hand (no paths required).
 
-from typing import Literal as _Literal
-
 
 class CertificateCheck(BaseModel):
     """One named verification step + human-readable detail.
@@ -1032,7 +1027,7 @@ class CertificateVerificationResult(BaseModel):
     whose signature passed (else None).
     """
     model_config = ConfigDict(strict=True, extra="forbid")
-    spec_version: _Literal["verify-conformance/v2"] = "verify-conformance/v2"  # __apig2_outside_v1__
+    spec_version: Literal["verify-conformance/v2"] = "verify-conformance/v2"  # __apig2_outside_v1__
     parsed: bool
     signature: CertificateCheck
     verdict_consistency: CertificateCheck
@@ -1043,7 +1038,7 @@ class CertificateVerificationResult(BaseModel):
     anchor: Optional[AnchorCheck] = None
     conformant: Optional[bool] = None
     solver_verdict: Optional[str] = None
-    verdict: _Literal["PASS", "FAIL", "INCONCLUSIVE", "OUTSIDE", "MALFORMED"]
+    verdict: Literal["PASS", "FAIL", "INCONCLUSIVE", "OUTSIDE", "MALFORMED"]
     errors: list[str] = Field(default_factory=list)
 
 
@@ -1205,7 +1200,7 @@ def verify_certificate_from_json(
         return _malformed("cert_json is not a JSON object")
 
     try:
-        cert = ConformanceCertificate.model_validate(
+        ConformanceCertificate.model_validate(
             {k: v for k, v in cert_doc.items() if k != "signature"}
         )
     except Exception as exc:

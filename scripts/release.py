@@ -611,10 +611,27 @@ def phase_build() -> tuple[Path, Path]:
     return whl[0], sdist[0]
 
 
+def _check_wheel_sources(archive: zipfile.ZipFile) -> None:
+    templates = list((REPO_ROOT / "templates").glob("*.nous"))
+    packages = list((REPO_ROOT / "stdlib").glob("*/main.nous"))
+    if len(templates) != 12 or len(packages) != 5:
+        raise ReleaseError("expected 12 templates and 5 standard library packages in source")
+    paths = templates + packages + [p.with_name("nous.toml") for p in packages]
+    expected = {p.relative_to(REPO_ROOT).as_posix(): p for p in paths}
+    actual = [n for n in archive.namelist()
+              if n.endswith(".nous") or (n.startswith("stdlib/") and n.endswith("/nous.toml"))]
+    if sorted(actual) != sorted(expected):
+        raise ReleaseError(
+            f"wheel source inventory differs: missing={sorted(expected.keys() - set(actual))}, "
+            f"extra={sorted(set(actual) - expected.keys())}, duplicates={len(actual) - len(set(actual))}"
+        )
+    for name, path in expected.items():
+        if not path.is_file() or archive.read(name) != path.read_bytes():
+            raise ReleaseError(f"wheel source differs from checkout: {name}")
+
+
 def phase_wheel_gate(whl: Path, version: str) -> None:
     print("\n[7/10] WHEEL CONTENT GATE")
-    z = zipfile.ZipFile(whl)
-    names = z.namelist()
     required: list[str] = ["_version.py", "nous.lark", "grammar_data.py",
                             "skill_md.py", "dossier_spec.py",
                             "cli_dossier_spec.py",
@@ -688,19 +705,18 @@ def phase_wheel_gate(whl: Path, version: str) -> None:
                                 "annex_iv_map.py",  # __s135_annex_iv_map_wheelgate_v1__  # __s105_compiled_trace_wheelgate_v1__ __s105_trace_anchor_wheelgate_v1__ __s105_memory_entry_wheelgate_v1__ __s105_memory_keyring_wheelgate_v1__ __s105_memory_store_wheelgate_v1__ __s105_memory_index_wheelgate_v1__  # __phase2_stage6_wheelgate_v1__
                                 "aevolver.py",  # __pkg001_s475_wheelgate_v1__
                                 "nous_migrate_config.py"]
-    missing: list[str] = [r for r in required if not any(n.endswith(r) for n in names)]
-    if missing:
-        raise ReleaseError(f"wheel missing files: {missing}")
-    n_templates: int = sum(1 for n in names if n.endswith(".nous"))
-    EXPECTED_TEMPLATES: int = 12  # __session67_template_count_v1__
-    if n_templates != EXPECTED_TEMPLATES:
-        raise ReleaseError(f"expected {EXPECTED_TEMPLATES} templates in wheel, got {n_templates}")
-    meta_path: str = next(n for n in names if n.endswith("METADATA"))
-    meta: str = z.read(meta_path).decode()
-    expected: str = f"Version: {version}"
-    if expected not in meta:
-        raise ReleaseError(f"wheel METADATA missing {expected!r}")
-    print(f"  OK: _version.py + nous.lark + grammar_data + {EXPECTED_TEMPLATES} templates + Version={version}")
+    with zipfile.ZipFile(whl) as z:
+        names = z.namelist()
+        missing: list[str] = [r for r in required if not any(n.endswith(r) for n in names)]
+        if missing:
+            raise ReleaseError(f"wheel missing files: {missing}")
+        _check_wheel_sources(z)
+        meta_path: str = next(n for n in names if n.endswith("METADATA"))
+        meta: str = z.read(meta_path).decode()
+        expected: str = f"Version: {version}"
+        if expected not in meta:
+            raise ReleaseError(f"wheel METADATA missing {expected!r}")
+        print(f"  OK: _version.py + nous.lark + grammar_data + 12 templates + 5 standard library packages + Version={version}")
 
 
 def phase_install_smoke(whl: Path, version: str) -> None:

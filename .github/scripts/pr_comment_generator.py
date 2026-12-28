@@ -1,5 +1,6 @@
 """Compare committed NOUS inputs and emit a bounded Markdown report for CI."""
 from collections import Counter
+from enum import Enum
 import html
 import json
 import math
@@ -13,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
-from behavioral_diff import BehavioralDiffResult, CostProjection, DiffItem, Severity
+from behavioral_diff import BehavioralDiffResult, CostProjection, DiffItem, Severity, display_price
 
 
 def unique(pairs):
@@ -43,13 +44,20 @@ def decode(raw):
     cost = data["cost"]
     if not isinstance(cost["per_soul"], list):
         raise ValueError("Expected per-soul projections")
+    missing = {item.message for item in result.items
+               if item.category == "cost" and item.severity == Severity.WARN}
     for row in cost["per_soul"]:
         if not isinstance(row["soul"], str) or not row["soul"]:
             raise ValueError("Invalid soul")
+        for side in ("old", "new"):
+            if row[side] is None and f"Soul {row['soul']}: {side} price unavailable" not in missing:
+                raise ValueError("Missing pricing diagnostic")
         result.cost_projections.append(CostProjection(row["soul"], row["old"], row["new"]))
     for row in [cost, *cost["per_soul"]]:
         for key, value in row.items():
             if key in ("per_soul", "soul"):
+                continue
+            if value is None:
                 continue
             if type(value) not in (int, float) or not math.isfinite(value):
                 raise ValueError("Invalid cost")
@@ -71,6 +79,62 @@ def compare(old, new):
     return proc.stdout if proc.returncode == 0 else None
 
 
+class Diagnostic(Enum):
+    REPAIRED = "baseline syntax invalid, candidate static checks passed"
+    INVALID = "candidate syntax invalid"
+    BOTH = "both revisions have invalid syntax"
+    VALIDATION = "baseline syntax invalid, candidate validation failed"
+    TYPE = "baseline syntax invalid, candidate type check failed"
+    GENERATION = "baseline syntax invalid, candidate generation check failed"
+
+
+def inspect_sources(old, new):
+    from lark.exceptions import UnexpectedInput
+    from parser import parse_nous_file
+
+    try:
+        parse_nous_file(old)
+    except UnexpectedInput:
+        baseline_invalid = True
+    else:
+        baseline_invalid = False
+    try:
+        program = parse_nous_file(new)
+    except UnexpectedInput:
+        return Diagnostic.BOTH if baseline_invalid else Diagnostic.INVALID
+    if not baseline_invalid:
+        return None
+
+    from codegen import CodegenSemanticError, assert_no_undefined_names, generate_python
+    from typechecker import typecheck_program
+    from validator import validate_program
+
+    if not validate_program(program).ok:
+        return Diagnostic.VALIDATION
+    if not typecheck_program(program).ok:
+        return Diagnostic.TYPE
+    try:
+        source = generate_python(program)
+        compile(source, str(new), "exec")
+        assert_no_undefined_names(source, str(new), required=True)
+    except (CodegenSemanticError, SyntaxError):
+        return Diagnostic.GENERATION
+    return Diagnostic.REPAIRED
+
+
+def diagnose(old, new):
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(Path(__file__).resolve()), "--diagnose", str(old), str(new)],
+            capture_output=True, text=True, timeout=30,
+        )
+    except (OSError, UnicodeError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode:
+        return None
+    return Diagnostic.__members__.get(proc.stdout.strip())
+
+
 def changes(repo, base, head):
     def git(*args):
         return subprocess.check_output(["git", "-C", str(repo), *args])
@@ -90,6 +154,8 @@ def changes(repo, base, head):
                 old.write_bytes(git("cat-file", "blob", before))
                 new.write_bytes(git("cat-file", "blob", after))
                 output = compare(old, new)
+                if output is None:
+                    output = diagnose(old, new)
             yield path.decode(errors="backslashreplace"), status, output
 
 
@@ -108,6 +174,10 @@ def report(entries):
             counts[kind] += 1
             details.append(f"- {label} {kind}, no paired comparison")
             continue
+        if status == "M" and isinstance(raw, Diagnostic):
+            counts["failed"] += 1
+            details.append(f"- {label} {raw.value}, no semantic comparison")
+            continue
         try:
             if status != "M" or not raw:
                 raise ValueError("Missing comparison")
@@ -116,9 +186,11 @@ def report(entries):
             counts["failed"] += 1
             details.append(f"- {label} comparison failed or invalid output")
             continue
+        if result.total_delta is None:
+            counts["unpriced"] += 1
         counts["compared"] += 1
         details.append(f"- {label} estimated USD per cycle "
-                       f"{result.total_old_cost:.6f} to {result.total_new_cost:.6f}")
+                       f"{display_price(result.total_old_cost)} to {display_price(result.total_new_cost)}")
         for field in ("souls_added", "souls_removed", "souls_modified", "messages_added", "messages_removed"):
             if names := getattr(result, field):
                 details.append(f"  - {field.replace('_', ' ')} {literal(', '.join(names))}")
@@ -126,9 +198,11 @@ def report(entries):
             counts[item.severity.value] += 1
             details.append(f"  - {item.severity.value} {literal(item.category)} "
                            f"{literal(item.message)} {literal(item.detail) if item.detail else ''}".rstrip())
-    ok = bool(details) and not counts["failed"]
+    ok = bool(details) and not counts["failed"] and not counts["unpriced"]
     title = "Incomplete" if not ok else ("Compared" if counts["compared"] else "Inventory only")
     summary = ", ".join(f"{counts[k]} {k}" for k in ("compared", "added", "removed", "failed"))
+    if counts["unpriced"]:
+        summary += f", {counts['unpriced']} with incomplete pricing"
     findings = ", ".join(f"{counts[s.value]} {s.value}" for s in reversed(Severity))
     body = f"## NOUS Behavioral Diff | {title}\n\n{summary}\n\nFindings in compared files: {findings}\n\n"
     for line in details:
@@ -140,6 +214,11 @@ def report(entries):
 
 
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--diagnose":
+        result = inspect_sources(Path(sys.argv[2]), Path(sys.argv[3]))
+        if result is not None:
+            print(result.name)
+        return 0
     try:
         body, ok = report(changes(ROOT, sys.argv[1], sys.argv[2]))
     except (OSError, ValueError, subprocess.CalledProcessError):

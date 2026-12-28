@@ -11,7 +11,7 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional
+from typing import Any
 
 log = logging.getLogger("nous.consciousness")
 
@@ -247,7 +247,7 @@ class ConsciousnessEngine:
                 lines.append(f"  Weaknesses:  {', '.join(model.weaknesses)}")
             if model.last_insight:
                 lines.append(f"  Insight:     {model.last_insight}")
-            lines.append(f"  Goals:")
+            lines.append("  Goals:")
             for g in goals:
                 icon = "✓" if g.achieved else "○"
                 bar_len = 15

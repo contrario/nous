@@ -25,7 +25,6 @@ import json
 import sys
 from pathlib import Path
 
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LINT_PATH = REPO_ROOT / "scripts" / "claim_lint.py"

@@ -1,12 +1,12 @@
-"""test_replay_e2e.py — end-to-end deterministic replay proof."""
+"""test_replay_e2e.py — end-to-end deterministic replay check."""
 from __future__ import annotations
 
 import asyncio
 import json
-import os
 import sys
 import tempfile
 from pathlib import Path
+from types import ModuleType
 
 THIS = Path(__file__).resolve()
 ROOT = THIS.parent.parent
@@ -18,7 +18,6 @@ from codegen import NousCodeGen  # type: ignore
 
 
 NOUS_SOURCE = THIS.parent / "test_replay_e2e.nous"
-JSONL_PATH = Path("/tmp/nous_replay_e2e.jsonl")
 
 
 GREEN = "\033[32m"
@@ -39,32 +38,17 @@ def step(msg: str) -> None:
     print(f"{CYAN}[STEP]{RESET} {msg}")
 
 
-def compile_world(source_path: Path) -> Path:
-    program = parse_nous_file(source_path)
+def compile_world(log: Path, mode: str) -> ModuleType:
+    program = parse_nous_file(NOUS_SOURCE)
+    assert program.world and program.world.replay
+    program.world.replay.path = str(log)
+    if mode == "record":
+        assert program.world.replay.mode == "record"
+    else:
+        program.world.replay.mode = mode
     generated = NousCodeGen(program).generate()
-    tmp = Path(tempfile.mkstemp(prefix="gen_replay_e2e_", suffix=".py")[1])
-    tmp.write_text(generated, encoding="utf-8")
-    return tmp
-
-
-def compile_world_with_mode(source_path: Path, mode: str) -> Path:
-    """Re-parse the source and flip replay.mode, then compile."""
-    program = parse_nous_file(source_path)
-    assert program.world and program.world.replay, "source has no replay block"
-    program.world.replay.mode = mode
-    generated = NousCodeGen(program).generate()
-    tmp = Path(tempfile.mkstemp(prefix=f"gen_replay_e2e_{mode}_", suffix=".py")[1])
-    tmp.write_text(generated, encoding="utf-8")
-    return tmp
-
-
-def load_module(pyfile: Path, mod_name: str):
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(mod_name, pyfile)
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[mod_name] = mod
-    spec.loader.exec_module(mod)
+    mod = ModuleType(f"gen_replay_e2e_{mode}")
+    exec(compile(generated, mod.__name__, "exec", dont_inherit=True), mod.__dict__)
     return mod
 
 
@@ -103,16 +87,12 @@ class CallCounter:
 async def run_cycles(rt_mod, counter: CallCounter, n_cycles: int,
                      preferred_soul: str = "Ticker") -> None:
     rt = rt_mod.build_runtime()
-    rt.sense_executor.register_tool("counter_tick", counter.tool)
-    soul_cls = find_soul_class(rt_mod, preferred_name=preferred_soul)
-    soul = soul_cls(rt)
-    for _ in range(n_cycles):
-        await soul.instinct()
-    if hasattr(rt, "replay_ctx") and hasattr(rt.replay_ctx, "close"):
-        try:
-            rt.replay_ctx.close()
-        except Exception:
-            pass
+    with rt.replay_ctx.store:
+        rt.sense_executor.register_tool("counter_tick", counter.tool)
+        soul_cls = find_soul_class(rt_mod, preferred_name=preferred_soul)
+        soul = soul_cls(rt)
+        for _ in range(n_cycles):
+            await soul.instinct()
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -133,109 +113,93 @@ def assert_event_kinds(events: list[dict], expected_kinds: list[str]) -> None:
 
 
 def main() -> int:
-    if JSONL_PATH.exists():
-        JSONL_PATH.unlink()
+    with tempfile.TemporaryDirectory(prefix="nous_b_") as temp:
+        return run_scenario(Path(temp) / "events.jsonl")
 
-    # ───── STEP 1: compile world in RECORD mode ─────
+
+def run_scenario(log: Path) -> int:
     step("compile test_replay_e2e.nous (mode=record) → Python")
-    gen_path = compile_world(NOUS_SOURCE)
-    try:
-        mod = load_module(gen_path, "gen_replay_e2e_record")
-        green(f"generated + loaded: {gen_path.name}")
+    mod = compile_world(log, "record")
+    # ───── STEP 2: RECORD mode, 3 cycles ─────
+    step("RECORD: 3 cycles with counter tool")
+    counter = CallCounter()
+    asyncio.run(run_cycles(mod, counter, 3))
+    assert counter.n == 3, f"expected 3 real sense calls, got {counter.n}"
+    green(f"3 real sense executions (values: {counter.values})")
 
-        # ───── STEP 2: RECORD mode, 3 cycles ─────
-        step("RECORD: 3 cycles with counter tool")
-        counter = CallCounter()
-        asyncio.run(run_cycles(mod, counter, 3))
-        assert counter.n == 3, f"expected 3 real sense calls, got {counter.n}"
-        green(f"3 real sense executions (values: {counter.values})")
+    # ───── STEP 3: inspect event log ─────
+    step("inspect event log")
+    assert log.exists(), f"event log not written: {log}"
+    events = read_jsonl(log)
+    assert len(events) >= 12, f"expected >=12 events (3 cycles × 4+), got {len(events)}"
+    green(f"{len(events)} events written")
 
-        # ───── STEP 3: inspect event log ─────
-        step("inspect event log")
-        assert JSONL_PATH.exists(), f"event log not written: {JSONL_PATH}"
-        events = read_jsonl(JSONL_PATH)
-        assert len(events) >= 12, f"expected >=12 events (3 cycles × 4+), got {len(events)}"
-        green(f"{len(events)} events written")
+    assert_event_kinds(
+        events,
+        ["cycle.start", "sense.invoke", "sense.result",
+         "memory.write", "cycle.end"],
+    )
+    green("all expected event kinds present")
 
-        assert_event_kinds(
-            events,
-            ["cycle.start", "sense.invoke", "sense.result",
-             "memory.write", "cycle.end"],
-        )
-        green("all expected event kinds present")
+    starts = [e for e in events if e["kind"] == "cycle.start"]
+    ends = [e for e in events if e["kind"] == "cycle.end"]
+    assert len(starts) == 3, f"expected 3 cycle.start, got {len(starts)}"
+    assert len(ends) == 3, f"expected 3 cycle.end, got {len(ends)}"
+    green("3 cycle.start + 3 cycle.end")
 
-        starts = [e for e in events if e["kind"] == "cycle.start"]
-        ends = [e for e in events if e["kind"] == "cycle.end"]
-        assert len(starts) == 3, f"expected 3 cycle.start, got {len(starts)}"
-        assert len(ends) == 3, f"expected 3 cycle.end, got {len(ends)}"
-        green("3 cycle.start + 3 cycle.end")
+    mw = [e for e in events if e["kind"] == "memory.write"]
+    assert len(mw) == 6, f"expected 6 memory.write events, got {len(mw)}"
+    fields = sorted({e["data"]["field"] for e in mw})
+    assert fields == ["last_value", "ticks"], f"unexpected fields: {fields}"
+    green("6 memory.write events (ticks + last_value × 3 cycles)")
 
-        mw = [e for e in events if e["kind"] == "memory.write"]
-        assert len(mw) == 6, f"expected 6 memory.write events, got {len(mw)}"
-        fields = sorted({e["data"]["field"] for e in mw})
-        assert fields == ["last_value", "ticks"], f"unexpected fields: {fields}"
-        green("6 memory.write events (ticks + last_value × 3 cycles)")
-
-        # Hash chain integrity
-        step("verify hash chain integrity on recorded log")
-        from replay_store import EventStore  # type: ignore
-        st = EventStore.open(JSONL_PATH, mode="replay")
+    # Hash chain integrity
+    step("verify hash chain integrity on recorded log")
+    from replay_store import EventStore  # type: ignore
+    with EventStore.open(log, mode="replay") as st:
         ok, bad_seq, reason = st.verify()
-        st.close()
-        assert ok, f"chain broken at seq={bad_seq}: {reason}"
-        green("hash chain intact")
+    assert ok, f"chain broken at seq={bad_seq}: {reason}"
+    green("hash chain intact")
 
-        # ───── STEP 4: REPLAY mode, 0 real calls ─────
-        step("compile test_replay_e2e.nous (mode=replay) → Python")
-        gen_replay_path = compile_world_with_mode(NOUS_SOURCE, "replay")
-        try:
-            mod2 = load_module(gen_replay_path, "gen_replay_e2e_replay")
-            green(f"generated + loaded: {gen_replay_path.name}")
-
-            step("REPLAY: 3 cycles, real sense must NOT fire")
-            replay_counter = CallCounter()
-            asyncio.run(run_cycles(mod2, replay_counter, 3))
-            assert replay_counter.n == 0, (
-                f"REPLAY ISOLATION BROKEN — real tool fired {replay_counter.n} times"
-            )
-            green("0 real sense executions during replay — values came from event log")
-        finally:
-            gen_replay_path.unlink(missing_ok=True)
-
-        # ───── STEP 5: tamper detection ─────
-        step("TAMPER: mutate event 5 in place, expect chain break")
-        raw = JSONL_PATH.read_bytes()
-        lines = raw.splitlines(keepends=True)
-        assert len(lines) >= 6, "not enough events to tamper"
-        target = json.loads(lines[4].decode("utf-8"))
-        if isinstance(target.get("data"), dict):
-            for k in list(target["data"]):
-                v = target["data"][k]
-                if isinstance(v, str):
-                    target["data"][k] = "X" + v
-                    break
-                if isinstance(v, (int, float)):
-                    target["data"][k] = v + 999999
-                    break
-        lines[4] = (json.dumps(target, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
-        tampered_path = JSONL_PATH.with_suffix(".tampered.jsonl")
-        tampered_path.write_bytes(b"".join(lines))
-        from replay_store import EventStore as ES2  # type: ignore
-        st2 = ES2.open(tampered_path, mode="replay")
+    # ───── STEP 4: REPLAY mode, 0 real calls ─────
+    step("compile test_replay_e2e.nous (mode=replay) → Python")
+    mod2 = compile_world(log, "replay")
+    step("REPLAY: 3 cycles, real sense must NOT fire")
+    replay_counter = CallCounter()
+    asyncio.run(run_cycles(mod2, replay_counter, 3))
+    assert replay_counter.n == 0, (
+        f"REPLAY ISOLATION BROKEN — real tool fired {replay_counter.n} times"
+    )
+    green("0 real sense executions during replay — values came from event log")
+    # ───── STEP 5: tamper detection ─────
+    step("TAMPER: mutate event 5 in place, expect chain break")
+    raw = log.read_bytes()
+    lines = raw.splitlines(keepends=True)
+    assert len(lines) >= 6, "not enough events to tamper"
+    target = json.loads(lines[4].decode("utf-8"))
+    if isinstance(target.get("data"), dict):
+        for k in list(target["data"]):
+            v = target["data"][k]
+            if isinstance(v, str):
+                target["data"][k] = "X" + v
+                break
+            if isinstance(v, (int, float)):
+                target["data"][k] = v + 999999
+                break
+    lines[4] = (json.dumps(target, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
+    tampered_path = log.with_suffix(".tampered.jsonl")
+    tampered_path.write_bytes(b"".join(lines))
+    with EventStore.open(tampered_path, mode="replay") as st2:
         ok2, bad_seq2, reason2 = st2.verify()
-        st2.close()
-        tampered_path.unlink(missing_ok=True)
-        assert not ok2, "tamper went undetected — chain still verifies"
-        green(f"tamper detected at seq={bad_seq2}: {reason2}")
+    assert not ok2, "tamper went undetected — chain still verifies"
+    green(f"tamper detected at seq={bad_seq2}: {reason2}")
 
-        print()
-        print(f"{GREEN}================================================{RESET}")
-        print(f"{GREEN}PHASE B E2E TEST — ALL GREEN{RESET}")
-        print(f"{GREEN}================================================{RESET}")
-        return 0
+    print()
+    print(f"{GREEN}================================================{RESET}")
+    print(f"{GREEN}PHASE B E2E TEST — ALL GREEN{RESET}")
+    print(f"{GREEN}================================================{RESET}")
+    return 0
 
-    finally:
-        gen_path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

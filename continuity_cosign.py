@@ -285,10 +285,10 @@ def append_cosignature(
 
 # --- ML-DSA-44 (C2SP 0x06) cosignature -----------------------------------
 # __s189_mldsa_cosign_v1__
-# Additive and availability-gated. ML-DSA requires cryptography >= 49 built
-# against a PQC-enabled OpenSSL; Server A on 46.x does not have it, so these
-# functions raise CosignatureError there and the Ed25519 leg above is
-# unaffected. An 0x06 line is ignored (not fatal) by the Ed25519 verifier
+# ML-DSA-44 needs the mldsa module and a supporting backend. The module
+# arrived in cryptography 47. OpenSSL support followed in 48 (OpenSSL 3.5+).
+# Message encoding remains available independently of key generation.
+# The Ed25519 verifier ignores an 0x06 line
 # because its key id will not match cosig_key_id (0x04). The ML-DSA-44 signed
 # message is a structured cosigned_message (NOT the Ed25519 text message); it
 # binds the cosigner name, the log origin, the tree size, and the root hash.
@@ -309,9 +309,9 @@ def _load_mldsa():
         from cryptography.hazmat.primitives.asymmetric import mldsa
     except ImportError as exc:
         raise CosignatureError(
-            "ML-DSA-44 cosignatures require cryptography >= 49 built against a "
-            "PQC-enabled OpenSSL; the mldsa module is unavailable: " + str(exc)
-        )
+            "ML-DSA-44 cosignatures require the cryptography mldsa module "
+            "and a supporting backend. Module import failed: " + str(exc)
+        ) from exc
     return mldsa
 
 

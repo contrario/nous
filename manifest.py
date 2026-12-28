@@ -37,8 +37,6 @@ import base64
 import json
 import os
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from decimal import Decimal
 from pathlib import Path
 from typing import Optional, TYPE_CHECKING
 
@@ -52,6 +50,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 from cryptography.exceptions import InvalidSignature
 
 from smt_verify import VerifyResult
+from rekor_anchor import RekorAnchor
 
 
 MANIFEST_SCHEMA_VERSION: str = "1.0"
@@ -571,7 +570,6 @@ def parse_manifest_json_with_anchor(
     three elements match :func:`parse_manifest_json` exactly.
     """
     # __nous_aetherproof_parse_with_anchor_v1__
-    from rekor_anchor import RekorAnchor as _RekorAnchor
     doc = json.loads(text)
     anchor_block = doc.pop("transparency_log", None)
     sig_block = doc.pop("signature")
@@ -618,9 +616,9 @@ def parse_manifest_json_with_anchor(
         codegen_sha256=doc.get("codegen_sha256"),  # __s156_u1_codegen_roundtrip_anchor_v1__
         cost_farkas_sha256=doc.get("cost_farkas_sha256"),  # __s168_cost_farkas_roundtrip_anchor_v1__
     )
-    anchor: "_RekorAnchor | None" = None
+    anchor: "RekorAnchor | None" = None
     if anchor_block is not None:
-        anchor = _RekorAnchor.from_manifest_block(anchor_block)
+        anchor = RekorAnchor.from_manifest_block(anchor_block)
     return m, sig, pub, anchor
 
 

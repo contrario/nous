@@ -865,3 +865,28 @@ def test_b_vsa_cost_post(tmp_path, mutation):
     rc, so, se = v3c._run(b, "verify_vsa_offline.py",
                           ["--expect-signer", pin])
     A._assert_refused(rc, so, se, "cost.farkas.json", mutation, key)
+
+
+@pytest.mark.usefixtures("dated_shipped_prices")
+def test_v2_pce_duplicate_receipt_key(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+    import rekor_verify_v2
+    import test_v2_evidence as evidence
+    from _v3pin import manifest_signer_args
+
+    original = evidence._anchor_doc
+
+    def duplicate(digest):
+        raw = json.dumps(original(digest)).encode()
+        return b'{"anchored_pce_sha256":"duplicate",' + raw[1:]
+
+    monkeypatch.setattr(evidence, "_anchor_doc", duplicate)
+    monkeypatch.setattr(rekor_verify_v2, "_verify_pce_receipt", lambda *args: None)
+    out = evidence._emit(tmp_path, monkeypatch, receipt=True)
+    proc = subprocess.run(
+        [sys.executable, "-I", str(out / "verify_offline.py"), *manifest_signer_args(out)],
+        text=True, capture_output=True, timeout=30)
+    A._assert_refused(proc.returncode, proc.stdout, proc.stderr, "pce.anchor.json",
+                      "dup_top", "anchored_pce_sha256")
+    assert "PCE_ANCHOR_VERDICT_JSON" not in proc.stdout

@@ -27,7 +27,7 @@ from ast_nodes import (
     EvolutionNode, MutateBlockNode, MutateStrategyNode,
     PerceptionNode, PerceptionRuleNode, PerceptionTriggerNode,
     PerceptionActionNode, LetNode, RememberNode, SpeakNode,
-    ListenNode, GuardNode, SenseCallNode, SleepNode, IfNode, ForNode,
+    GuardNode, SenseCallNode, SleepNode, IfNode, ForNode,
     Tier, TopologyNode, ServerNode, MitosisNode, ImmuneSystemNode,
     DreamSystemNode, DreamMindNode, CustomSenseNode, EmotionsNode, ReplayConfigNode,
 )
@@ -123,6 +123,9 @@ class NousTransformer(Transformer):
     def int_lit(self, items: list) -> Any:
         return items[0]
 
+    def signed_number(self, items: list) -> int | float:
+        return -items[1] if items[0] == "-" else items[1]
+
     def float_lit(self, items: list) -> Any:
         return items[0]
 
@@ -193,15 +196,18 @@ class NousTransformer(Transformer):
     def not_expr(self, items: list) -> dict:
         return {"kind": "not", "operand": items[0]}
 
+    @staticmethod
+    def _logical_chain(items: list, op: str) -> Any:
+        result = items[0]
+        for operand in items[1:]:
+            result = {"kind": "binop", "op": op, "left": result, "right": operand}
+        return result
+
     def or_expr(self, items: list) -> Any:
-        if len(items) == 1:
-            return items[0]
-        return {"kind": "binop", "op": "||", "left": items[0], "right": items[1]}
+        return self._logical_chain(items, "||")
 
     def and_expr(self, items: list) -> Any:
-        if len(items) == 1:
-            return items[0]
-        return {"kind": "binop", "op": "&&", "left": items[0], "right": items[1]}
+        return self._logical_chain(items, "&&")
 
     def compare_expr(self, items: list) -> Any:
         if len(items) == 1:
@@ -769,28 +775,14 @@ class NousTransformer(Transformer):
         return LetNode(name=bind_name, value={"kind": "sense_call", "tool": tool, "args": args if isinstance(args, dict) else {}})
 
     def sleep_stmt(self, items: list) -> SleepNode:
-        s = self._strip(items)
-        dur = str(s[0])
-        import re
-        m = re.match(r"(\d+)", dur)
-        return SleepNode(cycles=int(m.group(1)) if m else 1)
+        return SleepNode(duration=self._strip(items)[0])
+
+    def if_body(self, items: list) -> list:
+        return list(items)
 
     def if_stmt(self, items: list) -> IfNode:
-        cond = items[0]
-        then_body: list[Any] = []
-        else_body: list[Any] = []
-        collecting_else = False
-        for item in items[1:]:
-            if isinstance(item, Token) and str(item) == "else":
-                collecting_else = True
-                continue
-            if isinstance(item, Token):
-                continue
-            if collecting_else:
-                else_body.append(item)
-            else:
-                then_body.append(item)
-        return IfNode(condition=cond, then_body=then_body, else_body=else_body)
+        return IfNode(condition=items[0], then_body=items[1],
+                      else_body=items[2] if len(items) == 3 else [])
 
     def for_stmt(self, items: list) -> ForNode:
         s = self._strip(items)
@@ -845,10 +837,8 @@ class NousTransformer(Transformer):
         return HealActionNode(strategy=HealStrategy.ALERT, params={"channel": items[0]})
 
     def heal_sleep(self, items: list) -> HealActionNode:
-        dur = str(items[0])
-        import re
-        m = re.match(r"(\d+)", dur)
-        return HealActionNode(strategy=HealStrategy.SLEEP, params={"cycles": int(m.group(1)) if m else 1})
+        key = "cycles" if isinstance(items[0], int) else "duration"
+        return HealActionNode(strategy=HealStrategy.SLEEP, params={key: items[0]})
 
     def heal_action(self, items: list) -> Any:
         return items[0]
@@ -1164,16 +1154,27 @@ class NousTransformer(Transformer):
                 host = parts[0]
             except ValueError:
                 pass
+        import re
+
         souls: list[str] = []
         config: dict = {}
+        assigned = False
         for item in s[2:]:
-            if isinstance(item, dict):
-                if "souls" in item:
-                    val = item["souls"]
-                    if isinstance(val, list):
-                        souls = [str(v) for v in val]
-                else:
-                    config.update(item)
+            if not isinstance(item, dict):
+                continue
+            if "souls" not in item:
+                config.update(item)
+                continue
+            if assigned:
+                raise ValueError(f"duplicate souls field on server {name}")
+            assigned = True
+            value = item["souls"]
+            values = value if isinstance(value, list) else [value]
+            pattern = _get_parser().get_terminal("NAME").pattern.to_regexp()
+            for soul in values:
+                if not isinstance(soul, str) or not re.fullmatch(pattern, soul):
+                    raise ValueError(f"expected a name or list of names for souls on server {name}")
+                souls.append(soul)
         return ServerNode(name=name, host=host, port=port, souls=souls, config=config)
 
     def topology_decl(self, items: list) -> "TopologyNode":

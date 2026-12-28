@@ -12,7 +12,6 @@ import ast
 import importlib
 import importlib.machinery
 import os
-import stat
 import sys
 import types
 from pathlib import Path

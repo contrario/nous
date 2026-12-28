@@ -45,7 +45,7 @@ soul Watcher {
         price_history: string = ""
     }
     instinct {
-        let data = sense http_get(url: "https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT")
+        sense http_get(url: "https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT")
         remember last_price = 0.0
         remember ticks_collected = ticks_collected + 1
         speak PriceSnapshot(symbol: "BTCUSDT", price: last_price, volume: 0.0, change_pct: 0.0, timestamp: "now")

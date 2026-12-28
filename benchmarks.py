@@ -231,15 +231,15 @@ def print_report(result: BenchResult) -> None:
             print(f"    ✗ {r}")
     elif BASELINE_PATH.exists():
         print()
-        print(f"  \033[32m✓ No regressions detected\033[0m")
+        print("  \033[32m✓ No regressions detected\033[0m")
 
     all_ok = all(s.ok for s in result.stages)
     no_regress = len(result.regressions) == 0
     print()
     if all_ok and no_regress:
-        print(f"  \033[32m✓ BENCH PASS\033[0m")
+        print("  \033[32m✓ BENCH PASS\033[0m")
     else:
-        print(f"  \033[31m✗ BENCH FAIL\033[0m")
+        print("  \033[31m✗ BENCH FAIL\033[0m")
 
 
 def bench_cli(file: str, save_bl: bool = False, json_out: bool = False, runs: int = 50) -> int:

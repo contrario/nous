@@ -16,7 +16,6 @@ Covers:
 from __future__ import annotations
 
 import json
-import os
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -29,7 +28,6 @@ from ast_nodes import (
     CostCap, MindNode, NousProgram, SoulNode, TokensDecl, WorldNode,
 )
 from manifest import (
-    Manifest,
     load_or_create_keypair,
     manifest_from_verify,
     manifest_json,

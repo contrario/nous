@@ -367,3 +367,17 @@ The gap, stated honestly:
     that routes a material change toward the envelope-binding leg.
   - `docs/ENVELOPE_LEDGER.md` -- the append-only envelope ledger and its permanent
     witness origin (non-equivocation of the committed history).
+
+### Rekor v2 dossier verification
+
+For a signed PCE receipt, the v2 builder checks the inner Rekor entry and
+the RFC 3161 token over the exact bytes of `pce.json` before submitting the
+build. The standalone verifier repeats these checks using its pinned keys.
+The build entry has a separate timestamp over its leaf signature. A supplied
+build entry must verify before the verifier reports a temporal result.
+
+Without a build timestamp the result is `anchored-absolute`. Strictly earlier
+envelope time yields `anchored`. Equal or later time yields `post-hoc`, an
+observation that callers must read separately from the integrity exit code.
+With `--allow-unanchored`, an absent build entry still requires the signed
+PCE receipt to verify whenever the manifest declares one.

@@ -7,12 +7,12 @@ Does NOT modify any existing Noosphere files — read-only analysis + codegen.
 """
 from __future__ import annotations
 
-import json
 import logging
+import shlex
 from pathlib import Path
 from typing import Any, Optional
 
-from ast_nodes import NousProgram, SoulNode, MindNode, Tier
+from ast_nodes import NousProgram
 
 log = logging.getLogger("nous.bridge")
 
@@ -106,7 +106,7 @@ class NoosphereBridge:
                 self.available_agents.append(f.stem)
             log.info(f"Found {len(self.available_agents)} agents in Noosphere")
 
-    def analyze(self) -> str:
+    def analyze(self, source: Optional[Path] = None) -> str:
         lines: list[str] = []
         lines.append("═══ NOUS ↔ Noosphere Bridge Analysis ═══")
         lines.append("")
@@ -143,8 +143,6 @@ class NoosphereBridge:
         lines.append("")
 
         lines.append("── Tier Cost Analysis ──")
-        total_min = 0.0
-        total_max = 0.0
         for soul in self.program.souls:
             if soul.mind:
                 tier_info = TIER_MAP.get(soul.mind.tier.value, {})
@@ -161,18 +159,20 @@ class NoosphereBridge:
             lines.append(f"\n  Budget law: {cost_law.name} = ${cost_law.expr.amount}/cycle")
         lines.append("")
 
-        lines.append("── Integration Commands ──")
-        lines.append(f"  nous compile gate_alpha.nous -o /opt/aetherlang_agents/nous/output/gate_alpha.py")
-        lines.append(f"  nous run gate_alpha.nous")
-        lines.append(f"  nous evolve gate_alpha.nous --cycles 5 --save")
-        lines.append("")
+        if source is not None and str(source).isprintable():
+            path = str(source.absolute())
+            lines.append("── Integration Commands (POSIX shell) ──")
+            for command in (["compile", path], ["run", path],
+                            ["evolve", path, "--cycles", "5", "--save"]):
+                lines.append("  " + shlex.join(["nous", *command]))
+            lines.append("")
 
         if missing > 0:
             lines.append("── Missing Tools (need implementation) ──")
             for sense in sorted(all_senses):
                 if not self._find_tool(sense):
                     lines.append(f"  Create: /opt/aetherlang_agents/tools/{sense}.py")
-                    lines.append(f"    async def execute(self, **kwargs) -> ToolResult: ...")
+                    lines.append("    async def execute(self, **kwargs) -> ToolResult: ...")
             lines.append("")
 
         lines.append("═══ Bridge Analysis Complete ═══")
@@ -221,8 +221,8 @@ class NoosphereBridge:
             f"model: {config['model']}",
             f"provider: {config['provider']}",
             f"tier: {config['tier']}",
-            f"",
-            f"tools:",
+            "",
+            "tools:",
         ]
         for tool in config["tools"]:
             lines.append(f"  - {tool}")

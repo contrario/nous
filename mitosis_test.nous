@@ -15,7 +15,7 @@ message Alert {
 }
 
 soul Scanner {
-    mind: claude-sonnet @ Tier0A
+    mind: claude-sonnet-4-6 @ Tier0A
     senses: [http_get]
     memory {
         scan_count: int = 0
@@ -40,7 +40,7 @@ soul Scanner {
 }
 
 soul Analyzer {
-    mind: deepseek-v3 @ Tier1
+    mind: deepseek-flash @ Tier1
     senses: [http_post]
     memory {
         analyzed: int = 0
@@ -64,7 +64,7 @@ soul Analyzer {
 }
 
 soul Reporter {
-    mind: llama-8b @ Cerebras
+    mind: deepseek-flash @ Tier1
     senses: [http_post]
     memory {
         reports_sent: int = 0

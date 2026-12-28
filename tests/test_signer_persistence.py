@@ -10,6 +10,7 @@ import json
 import subprocess
 import sys
 import time
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -139,16 +140,16 @@ def test_audit_log_records_rejects(tmp_path):
 def test_single_session_second_hello_refused(tmp_path):
     proc, sock = _spawn(tmp_path, tmp_path / "rt.pem", tmp_path / "s.state")
     try:
-        c = UdsSignerClient(sock)  # first HELLO in __init__
-        # manually send a second HELLO on the same connection
-        import struct as _st, json as _js
-        b = _js.dumps({"_hello": True}).encode()
-        c._conn.sendall(_st.pack(">I", len(b)) + b)
-        # read the refusal
-        hdr = c._conn.recv(4)
-        (n,) = _st.unpack(">I", hdr)
-        resp = _js.loads(c._conn.recv(n).decode())
-        assert "err" in resp and "one session per connection" in resp["err"]
+        with closing(UdsSignerClient(sock)) as c:
+            # manually send a second HELLO on the same connection
+            import struct as _st, json as _js
+            b = _js.dumps({"_hello": True}).encode()
+            c._conn.sendall(_st.pack(">I", len(b)) + b)
+            # read the refusal
+            hdr = c._conn.recv(4)
+            (n,) = _st.unpack(">I", hdr)
+            resp = _js.loads(c._conn.recv(n).decode())
+            assert "err" in resp and "one session per connection" in resp["err"]
     finally:
         proc.terminate(); proc.wait()
 

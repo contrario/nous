@@ -29,7 +29,6 @@ Marker: __session69_codegen_topology_xfail_v1__
 """
 from __future__ import annotations
 
-import pytest
 
 from ast_nodes import (
     NousProgram,

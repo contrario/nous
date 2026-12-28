@@ -7,8 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
-from typing import Any, Optional
+from typing import Any
 
 try:
     from pydantic import BaseModel, Field
@@ -16,11 +15,7 @@ except ImportError:
     BaseModel = object
     def Field(**kw): return kw.get('default')
 
-from runtime import (
-    NousRuntime, SoulRunner, SoulWakeStrategy,
-    CircuitBreakerTripped, CostTracker, SenseCache,
-    ChannelRegistry, SenseExecutor, DistributedRuntime,
-)
+from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
 from immune_engine import ImmuneEngine, ImmuneConfig
 
 log = logging.getLogger('nous.runtime')
@@ -51,6 +46,7 @@ class Soul_DataMutant:
     def __init__(self, runtime: NousRuntime) -> None:
         self.name = "DataMutant"
         self._runtime = runtime
+        self._mood = None
         self.model = "deepseek-v4-flash"
         self.tier = "Tier1"
         self.senses = ['bad_data_source']
@@ -64,22 +60,24 @@ class Soul_DataMutant:
     async def instinct(self) -> None:
         """Instinct cycle for DataMutant"""
         raw = await self._sense("bad_data_source", )
-        price = raw.get(price)
+        price = raw.get("price")
         clean = price.strip()
         self.attempts += 1
-        await self._runtime.channels.send("DataMutant_CleanData", CleanData(key=btc, value=clean, valid=True))
+        await self._runtime.channels.send("DataMutant_CleanData", CleanData(key="btc", value=clean, valid=True))
 
     async def heal(self, error: Exception) -> bool:
         error_type = type(error).__name__.lower()
-        if error_type == "timeout" or "timeout" in str(error).lower():
+        if isinstance(error, TimeoutError) or error_type == "timeout" or "timeout" in str(error).lower():
+            _recovered = False
             for _retry in range(2):
                 await asyncio.sleep(2 ** _retry)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
-            return True
+            return _recovered
         log.warning(f'{self.name}: unhandled error: {error}')
         return False
 
@@ -92,6 +90,7 @@ def build_runtime() -> NousRuntime:
         heartbeat_seconds=HEARTBEAT_SECONDS,
         cost_ceiling=COST_CEILING,
     )
+    rt._message_contracts = (('CleanData', (('key', 'string', None), ('value', 'float', None), ('valid', 'bool', 'True'))),)
 
     _soul_datamutant = Soul_DataMutant(rt)
     rt.add_soul(SoulRunner(
@@ -102,6 +101,7 @@ def build_runtime() -> NousRuntime:
         listen_channel=None,
         heartbeat_seconds=HEARTBEAT_SECONDS,
         tier="Tier1",
+        model="deepseek-v4-flash",
     ))
 
 

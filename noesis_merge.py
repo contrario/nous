@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import sys
 import time
 from pathlib import Path
@@ -75,7 +74,7 @@ def main() -> None:
         only_a = len(set(atoms_a.keys()) - set(atoms_b.keys()))
         only_b = len(set(atoms_b.keys()) - set(atoms_a.keys()))
         both = len(set(atoms_a.keys()) & set(atoms_b.keys()))
-        print(f"\n  DRY RUN:")
+        print("\n  DRY RUN:")
         print(f"    Only in local:  {only_a}")
         print(f"    Only in remote: {only_b}")
         print(f"    In both:        {both}")
@@ -94,7 +93,7 @@ def main() -> None:
         print(f"  ERROR: {stats['error']}")
         sys.exit(1)
 
-    print(f"\n  Results:")
+    print("\n  Results:")
     print(f"    Only from local:  {stats['a_only']}")
     print(f"    Only from remote: {stats['b_only']}")
     print(f"    Both (local won): {stats['both_a_wins']}")

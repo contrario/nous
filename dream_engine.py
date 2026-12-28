@@ -15,8 +15,8 @@ import hashlib
 import logging
 import os
 import time
-from dataclasses import dataclass, field
-from typing import Any, Callable, Coroutine, Optional
+from dataclasses import dataclass
+from typing import Any, Optional
 
 import httpx
 

@@ -27,11 +27,10 @@ async def run_self_compile(
     compiler_nous: Optional[str] = None,
 ) -> dict[str, Any]:
     from parser import parse_nous_file
-    from codegen import generate_python
     from validator import validate_program
     from typechecker import typecheck_program
     from compiler_senses import (
-        tool_file_read, tool_file_write, tool_nous_parse,
+        tool_file_write, tool_nous_parse,
         tool_nous_validate, tool_nous_typecheck, tool_nous_codegen,
     )
 
@@ -39,25 +38,25 @@ async def run_self_compile(
 
     compiler_path = Path(compiler_nous or Path(__file__).parent / "compiler.nous")
     if not compiler_path.exists():
-        return {"ok": False, "error": f"compiler.nous not found at {compiler_path}"}
+        return {"ok": False, "error": f"Compiler not found at {compiler_path}"}
 
-    print(f"[1/5] Parsing compiler.nous...")
+    print(f"[1/5] Parsing {compiler_path}...")
     try:
         compiler_program = parse_nous_file(compiler_path)
     except Exception as e:
-        return {"ok": False, "error": f"Failed to parse compiler.nous: {e}"}
+        return {"ok": False, "error": f"Failed to parse {compiler_path}: {e}"}
 
     world_name = compiler_program.world.name if compiler_program.world else "Unknown"
     print(f"      World: {world_name} | {len(compiler_program.souls)} souls")
 
-    print(f"[2/5] Validating compiler...")
+    print("[2/5] Validating compiler...")
     vresult = validate_program(compiler_program)
     if not vresult.ok:
         errors = [str(e) for e in vresult.errors]
         return {"ok": False, "error": f"Compiler validation failed: {errors}"}
-    print(f"      Validation PASS")
+    print("      Validation PASS")
 
-    print(f"[3/5] Type checking compiler...")
+    print("[3/5] Type checking compiler...")
     tresult = typecheck_program(compiler_program)
     tc_status = "PASS" if tresult.ok else f"{len(tresult.errors)} errors"
     print(f"      Type check {tc_status}")
@@ -141,8 +140,15 @@ async def _compile_single(
     out_name = source_path.stem + "_selfcompiled" + suffix
     out_path = out_dir / out_name
 
-    written_raw = await write_fn(path=str(out_path), content=gen["code"])
-    written = json.loads(written_raw) if isinstance(written_raw, str) else written_raw
+    try:
+        written_raw = await write_fn(path=str(out_path), content=gen["code"])
+        written = json.loads(written_raw) if isinstance(written_raw, str) else written_raw
+    except (OSError, ValueError) as exc:
+        return {"path": str(source_path), "ok": False, "error": f"Write: {exc}", "stage": "write"}
+    if not isinstance(written, dict) or written.get("ok") is not True:
+        detail = written.get("error") if isinstance(written, dict) else None
+        return {"path": str(source_path), "ok": False, "stage": "write",
+                "error": f"Write: {detail or 'invalid writer response'}"}
 
     return {
         "path": str(source_path),

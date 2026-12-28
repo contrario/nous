@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """tests/test_inject_message.py -- Phase G Layer 2.5: inject_message E2E tests."""
 # __inject_message_tests_v1__
-import json
 import os
 import sys
 import tempfile
@@ -161,7 +160,7 @@ def test_05_codegen_no_inject_configs_without():
 
 def test_06_intervention_engine_returns_inject_data():
     """InterventionEngine returns inject data in outcome."""
-    from intervention import InterventionEngine, InterventionOutcome
+    from intervention import InterventionEngine
     from risk_engine import RiskRule
 
     rules = [
@@ -225,7 +224,6 @@ def test_07_intervention_engine_no_inject_backward_compat():
 
 def test_08_replay_context_injects_message():
     """ReplayContext modifies messages in-place on inject_message."""
-    import asyncio
     from replay_store import EventStore
     from replay_runtime import ReplayContext
     from intervention import InterventionEngine
@@ -324,7 +322,6 @@ def test_10_regression_no_inject_codegen_unchanged():
 # __inject_message_rehash_tests_v1__
 def test_11_llm_request_event_has_post_inject_hash():
     """On inject_message, llm.request event data contains post-inject metadata."""
-    import asyncio
     import json as _json
     import hashlib as _hashlib
     from replay_store import EventStore
@@ -397,7 +394,6 @@ def test_11_llm_request_event_has_post_inject_hash():
 
 def test_12_no_inject_no_rehash_fields():
     """Without inject_message (log_only action), event has no post-inject fields."""
-    import asyncio
     import json as _json
     from replay_store import EventStore
     from replay_runtime import ReplayContext
@@ -453,7 +449,6 @@ def test_12_no_inject_no_rehash_fields():
 
 def test_13_post_inject_hash_matches_injected_messages():
     """post_inject hash equals sha256 of canonical messages after injection."""
-    import asyncio
     import json as _json
     import hashlib as _hashlib
     from replay_store import EventStore

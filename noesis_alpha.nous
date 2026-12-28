@@ -75,7 +75,7 @@ soul Thinker {
 
     heal {
         on timeout => retry(2, exponential)
-        on api_error => sleep 1 cycle
+        on api_error => sleep 1m
     }
 }
 
@@ -174,7 +174,7 @@ soul Curator {
 
     heal {
         on timeout => retry(2, exponential)
-        on api_error => sleep 1 cycle
+        on api_error => sleep 1m
     }
 }
 

@@ -8,11 +8,10 @@ World-first: no other framework has verified self-replication.
 from __future__ import annotations
 
 import asyncio
-import copy
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable, Coroutine, Optional
+from typing import Any, Callable, Optional
 
 log = logging.getLogger("nous.mitosis")
 
@@ -297,11 +296,10 @@ class MitosisEngine:
         config: MitosisConfig,
     ) -> tuple[bool, str]:
         try:
-            from verifier import NousVerifier, VerificationResult
+            from verifier import NousVerifier
             from ast_nodes import (
-                NousProgram, WorldNode, SoulNode, MindNode, MemoryNode,
-                InstinctNode, HealNode, NervousSystemNode, RouteNode,
-                MessageNode, LawNode, LawCost, Tier,
+                NousProgram, WorldNode, SoulNode, MindNode, HealNode,
+                NervousSystemNode, LawNode, LawCost, Tier,
             )
 
             parent_runner = self._find_runner(parent_name)
@@ -309,7 +307,6 @@ class MitosisEngine:
                 return False, f"parent runner {parent_name} not found"
 
             parent_model = getattr(parent_runner, "_model", None) or "unknown"  # __s365_p3_mitosis_parent_model_v1__
-            parent_soul = self._build_soul_node(parent_name, config, model=parent_model)
             clone_soul = self._build_soul_node(clone_name, config, is_clone=True, model=parent_model)
 
             existing_souls = []

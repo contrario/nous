@@ -1,7 +1,6 @@
 """S193 Inc A tests for the envelope-commitment substrate.
 # __s193_envelope_ledger_test_v1__
 """
-import hashlib
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey

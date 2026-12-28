@@ -10,11 +10,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ast_nodes import (
-    NousProgram, WorldNode, SoulNode, LawCost, LawDuration,
-    LawBool, LawInt, LawConstitutional, RouteNode, MatchRouteNode,
-    FanInNode, FanOutNode, FeedbackNode, LetNode, SpeakNode,
-    RememberNode, GuardNode, SenseCallNode, SleepNode, IfNode, ForNode,
-    PolicyNode,
+    NousProgram, SoulNode, RouteNode, MatchRouteNode, FanInNode, FanOutNode,
+    FeedbackNode, LetNode, SpeakNode, IfNode, ForNode,
 )
 
 
@@ -184,14 +181,14 @@ class NousValidator:
         if ds.trigger_idle_sec < 5:
             self.result.error("DR001", f"Dream trigger_idle_sec={ds.trigger_idle_sec} too short (min 5s).", loc)
         if ds.max_cache < 1:
-            self.result.error("DR002", f"Dream max_cache must be >= 1.", loc)
+            self.result.error("DR002", "Dream max_cache must be >= 1.", loc)
         if ds.max_cache > 100:
             self.result.warn("DR003", f"Dream max_cache={ds.max_cache} is very large. Memory impact.", loc)
         if ds.speculation_depth < 1 or ds.speculation_depth > 10:
             self.result.warn("DR004", f"Dream speculation_depth={ds.speculation_depth} outside recommended range [1-10].", loc)
         if ds.dream_mind and soul.mind:
             if ds.dream_mind.tier == soul.mind.tier:
-                self.result.warn("DR005", f"Dream mind uses same tier as primary mind. Use a cheaper tier for dreams.", loc)
+                self.result.warn("DR005", "Dream mind uses same tier as primary mind. Use a cheaper tier for dreams.", loc)
 
     def _check_immune(self, soul: SoulNode) -> None:
         loc = f"soul {soul.name} > immune_system"
@@ -216,7 +213,7 @@ class NousValidator:
         loc = f"soul {soul.name} > consciousness"
         c = soul.consciousness
         if not c.goals:
-            self.result.error("CS001", f"Consciousness goals list is empty.", loc)
+            self.result.error("CS001", "Consciousness goals list is empty.", loc)
         if c.reflect_every < 1:
             self.result.error("CS002", f"reflect_every must be >= 1, got {c.reflect_every}", loc)
         if not (0.0 < c.goal_threshold <= 1.0):
@@ -224,9 +221,9 @@ class NousValidator:
         if c.introspection_depth < 1 or c.introspection_depth > 10:
             self.result.warn("CS004", f"introspection_depth {c.introspection_depth} outside recommended [1, 10]", loc)
         if soul.mind is None:
-            self.result.error("CS005", f"Consciousness requires a mind for self-reflection.", loc)
+            self.result.error("CS005", "Consciousness requires a mind for self-reflection.", loc)
         if soul.memory is None:
-            self.result.warn("CS006", f"Consciousness without memory — no state to reflect on.", loc)
+            self.result.warn("CS006", "Consciousness without memory — no state to reflect on.", loc)
 
     def _check_metabolism(self, soul: SoulNode) -> None:
         loc = f"soul {soul.name} > metabolism"
@@ -253,22 +250,22 @@ class NousValidator:
         sym = soul.symbiosis
         soul_names = {s.name for s in self.program.souls}
         if not sym.bond_with:
-            self.result.error("SY001", f"Symbiosis bond_with is empty.", loc)
+            self.result.error("SY001", "Symbiosis bond_with is empty.", loc)
         for bond_name in sym.bond_with:
             if bond_name not in soul_names:
                 self.result.error("SY002", f"Bond target '{bond_name}' does not exist.", loc)
             if bond_name == soul.name:
-                self.result.error("SY003", f"Soul cannot bond with itself.", loc)
+                self.result.error("SY003", "Soul cannot bond with itself.", loc)
         if sym.shared_memory:
             if soul.memory is None:
-                self.result.error("SY004", f"Shared memory fields declared but soul has no memory block.", loc)
+                self.result.error("SY004", "Shared memory fields declared but soul has no memory block.", loc)
             else:
                 mem_fields = {f.name for f in soul.memory.fields}
                 for field_name in sym.shared_memory:
                     if field_name not in mem_fields:
                         self.result.error("SY005", f"Shared field '{field_name}' not in soul memory.", loc)
         if sym.evolve_together and soul.dna is None:
-            self.result.warn("SY007", f"evolve_together=true but soul has no dna block.", loc)
+            self.result.warn("SY007", "evolve_together=true but soul has no dna block.", loc)
 
     def _check_mitosis(self, soul: SoulNode) -> None:
         loc = f"soul {soul.name} > mitosis"

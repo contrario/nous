@@ -19,12 +19,7 @@ from decision_ledger import (
     build_ledger,
     render_text,
 )
-from nous_trace import (
-    AuthorizationAttestation,
-    TraceEnvelope,
-    TraceEvent,
-    sign_trace,
-)
+from nous_trace import AuthorizationAttestation, TraceEnvelope, TraceEvent
 
 _SPEC_SHA = "a" * 64
 

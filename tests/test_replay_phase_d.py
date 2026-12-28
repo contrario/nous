@@ -13,7 +13,6 @@ Run:
 from __future__ import annotations
 
 import asyncio
-import os
 import sys
 import tempfile
 from pathlib import Path
@@ -41,13 +40,6 @@ def _fail(label: str, err: str) -> None:
     print(f"  \u2717 {label}: {err}")
 
 
-def _tmp_log() -> str:
-    fd, path = tempfile.mkstemp(prefix="nous_phase_d_", suffix=".jsonl")
-    os.close(fd)
-    os.unlink(path)
-    return path
-
-
 def _messages(user: str = "hello") -> list[dict[str, Any]]:
     return [
         {"role": "system", "content": "You are a helpful assistant."},
@@ -67,7 +59,7 @@ def _fake_result(text: str = "hi there", tier: str = "tier-A") -> dict[str, Any]
     }
 
 
-async def test_off_passthrough() -> None:
+async def check_off_passthrough() -> None:
     label = "OFF mode passthrough (no store)"
     try:
         ctx = ReplayContext(store=None, mode="off")
@@ -88,27 +80,24 @@ async def test_off_passthrough() -> None:
         _fail(label, repr(e))
 
 
-async def test_record_roundtrip() -> str:
+async def check_record_roundtrip(path: Path) -> None:
     label = "RECORD roundtrip writes llm.request + llm.response"
-    path = _tmp_log()
     try:
-        store = EventStore.open(path, mode="record")
-        ctx = ReplayContext(store=store, mode="record", seed_base=42)
+        with EventStore.open(path, mode="record") as store:
+            ctx = ReplayContext(store=store, mode="record", seed_base=42)
 
-        async def _exec() -> dict[str, Any]:
-            return _fake_result("recorded text")
+            async def _exec() -> dict[str, Any]:
+                return _fake_result("recorded text")
 
-        r = await ctx.record_or_replay_llm(
-            soul="Watcher", cycle=0, provider="openai", model="gpt-x",
-            messages=_messages(), temperature=0.5, execute=_exec,
-        )
-        store.close()
+            r = await ctx.record_or_replay_llm(
+                soul="Watcher", cycle=0, provider="openai", model="gpt-x",
+                messages=_messages(), temperature=0.5, execute=_exec,
+            )
 
         assert r["text"] == "recorded text", r
 
-        verify_store = EventStore.open(path, mode="replay")
-        events = list(verify_store)
-        verify_store.close()
+        with EventStore.open(path, mode="replay") as verify_store:
+            events = list(verify_store)
 
         kinds = [e.kind for e in events]
         assert "llm.request" in kinds, kinds
@@ -127,29 +116,26 @@ async def test_record_roundtrip() -> str:
         assert resp.data["tokens_out"] == 5
 
         _ok(label)
-        return path
     except Exception as e:
         _fail(label, repr(e))
-        return path
 
 
-async def test_replay_hit(path: str) -> None:
+async def check_replay_hit(path: Path) -> None:
     label = "REPLAY returns recorded response without calling execute"
     try:
-        store = EventStore.open(path, mode="replay")
-        ctx = ReplayContext(store=store, mode="replay", seed_base=42)
+        with EventStore.open(path, mode="replay") as store:
+            ctx = ReplayContext(store=store, mode="replay", seed_base=42)
 
-        calls = {"n": 0}
+            calls = {"n": 0}
 
-        async def _exec() -> dict[str, Any]:
-            calls["n"] += 1
-            return _fake_result("LIVE-SHOULD-NOT-HAPPEN")
+            async def _exec() -> dict[str, Any]:
+                calls["n"] += 1
+                return _fake_result("LIVE-SHOULD-NOT-HAPPEN")
 
-        r = await ctx.record_or_replay_llm(
-            soul="Watcher", cycle=0, provider="openai", model="gpt-x",
-            messages=_messages(), temperature=0.5, execute=_exec,
-        )
-        store.close()
+            r = await ctx.record_or_replay_llm(
+                soul="Watcher", cycle=0, provider="openai", model="gpt-x",
+                messages=_messages(), temperature=0.5, execute=_exec,
+            )
 
         assert calls["n"] == 0, f"execute was called: {calls}"
         assert r["text"] == "recorded text", r
@@ -161,79 +147,74 @@ async def test_replay_hit(path: str) -> None:
         _fail(label, repr(e))
 
 
-async def test_replay_divergence_on_prompt_change(base_path: str) -> None:
+async def check_replay_divergence_on_prompt_change(base_path: Path) -> None:
     label = "REPLAY raises on mismatched prompt_hash"
     try:
-        store = EventStore.open(base_path, mode="replay")
-        ctx = ReplayContext(store=store, mode="replay", seed_base=42)
+        with EventStore.open(base_path, mode="replay") as store:
+            ctx = ReplayContext(store=store, mode="replay", seed_base=42)
 
-        async def _exec() -> dict[str, Any]:
-            return _fake_result()
+            async def _exec() -> dict[str, Any]:
+                return _fake_result()
 
-        raised = False
-        try:
-            await ctx.record_or_replay_llm(
-                soul="Watcher", cycle=0, provider="openai", model="gpt-x",
-                messages=_messages(user="DIFFERENT MESSAGE"),
-                temperature=0.5, execute=_exec,
-            )
-        except ReplayDivergence:
-            raised = True
-        except Exception as e:
-            _fail(label, f"wrong exception: {e!r}")
-            store.close()
-            return
-        store.close()
+            raised = False
+            try:
+                await ctx.record_or_replay_llm(
+                    soul="Watcher", cycle=0, provider="openai", model="gpt-x",
+                    messages=_messages(user="DIFFERENT MESSAGE"),
+                    temperature=0.5, execute=_exec,
+                )
+            except ReplayDivergence:
+                raised = True
+            except Exception as e:
+                _fail(label, f"wrong exception: {e!r}")
+                return
         assert raised, "ReplayDivergence not raised on prompt change"
         _ok(label)
     except Exception as e:
         _fail(label, repr(e))
 
 
-async def test_error_record_and_replay() -> None:
+async def check_error_record_and_replay(path: Path) -> None:
     label = "RECORD+REPLAY of llm.error re-raises on replay"
-    path = _tmp_log()
     try:
-        store = EventStore.open(path, mode="record")
-        ctx = ReplayContext(store=store, mode="record", seed_base=1)
+        with EventStore.open(path, mode="record") as store:
+            ctx = ReplayContext(store=store, mode="record", seed_base=1)
 
-        async def _exec_boom() -> dict[str, Any]:
-            raise RuntimeError("provider exploded")
+            async def _exec_boom() -> dict[str, Any]:
+                raise RuntimeError("provider exploded")
 
-        raised_record = False
-        try:
-            await ctx.record_or_replay_llm(
-                soul="S", cycle=0, provider="openai", model="gpt-x",
-                messages=_messages(), temperature=0.0, execute=_exec_boom,
-            )
-        except RuntimeError:
-            raised_record = True
-        store.close()
+            raised_record = False
+            try:
+                await ctx.record_or_replay_llm(
+                    soul="S", cycle=0, provider="openai", model="gpt-x",
+                    messages=_messages(), temperature=0.0, execute=_exec_boom,
+                )
+            except RuntimeError:
+                raised_record = True
         assert raised_record
 
-        store2 = EventStore.open(path, mode="replay")
-        ctx2 = ReplayContext(store=store2, mode="replay", seed_base=1)
+        with EventStore.open(path, mode="replay") as store2:
+            ctx2 = ReplayContext(store=store2, mode="replay", seed_base=1)
 
-        async def _exec_never() -> dict[str, Any]:
-            raise AssertionError("execute must not run in replay")
+            async def _exec_never() -> dict[str, Any]:
+                raise AssertionError("execute must not run in replay")
 
-        raised_replay = False
-        try:
-            await ctx2.record_or_replay_llm(
-                soul="S", cycle=0, provider="openai", model="gpt-x",
-                messages=_messages(), temperature=0.0, execute=_exec_never,
-            )
-        except RuntimeError as e:
-            if "provider exploded" in str(e):
-                raised_replay = True
-        store2.close()
+            raised_replay = False
+            try:
+                await ctx2.record_or_replay_llm(
+                    soul="S", cycle=0, provider="openai", model="gpt-x",
+                    messages=_messages(), temperature=0.0, execute=_exec_never,
+                )
+            except RuntimeError as e:
+                if "provider exploded" in str(e):
+                    raised_replay = True
         assert raised_replay, "error not re-raised on replay"
         _ok(label)
     except Exception as e:
         _fail(label, repr(e))
 
 
-def test_llm_seed_determinism() -> None:
+def check_llm_seed_determinism() -> None:
     label = "llm_seed is deterministic across ctx instances"
     try:
         ctx_a = ReplayContext(mode="off", seed_base=99)
@@ -248,24 +229,24 @@ def test_llm_seed_determinism() -> None:
         _fail(label, repr(e))
 
 
-async def _amain() -> None:
+async def _amain(root: Path) -> None:
     print("=" * 56)
     print("PHASE D E2E — LLM REPLAY")
     print("=" * 56)
-    await test_off_passthrough()
-    path = await test_record_roundtrip()
-    await test_replay_hit(path)
-    await test_replay_divergence_on_prompt_change(path)
-    await test_error_record_and_replay()
-    test_llm_seed_determinism()
-    try:
-        os.unlink(path)
-    except OSError:
-        pass
+    await check_off_passthrough()
+    path = root / "roundtrip.jsonl"
+    await check_record_roundtrip(path)
+    await check_replay_hit(path)
+    await check_replay_divergence_on_prompt_change(path)
+    await check_error_record_and_replay(root / "error.jsonl")
+    check_llm_seed_determinism()
 
 
 def main() -> int:
-    asyncio.run(_amain())
+    PASS.clear()
+    FAIL.clear()
+    with tempfile.TemporaryDirectory(prefix="nous_d_") as temp:
+        asyncio.run(_amain(Path(temp)))
     print("=" * 56)
     if FAIL:
         print(f"PHASE D E2E — {len(FAIL)} FAILURE(S)")

@@ -300,6 +300,14 @@ def _tbrv_resolve_tsa_roots(pack, man):
 # every emitted verify_offline.py, so it cannot import the source and must
 # travel as bytes.
 # __rk_tb_splice_begin_v1__
+try:
+    loads
+except NameError:
+    def loads(raw, label):
+        from conformance_verifier import loads as strict_loads
+        return strict_loads(raw, label)
+
+
 _RK_SIG_PREFIX = "\u2014 "
 _RK_LEAF_PREFIX = b"\x00"
 _RK_NODE_PREFIX = b"\x01"

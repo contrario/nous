@@ -5,7 +5,6 @@ from __future__ import annotations
 # Verdict -> exit code mapping is the contract under test.
 
 import argparse
-from decimal import Decimal
 from pathlib import Path
 from textwrap import dedent
 

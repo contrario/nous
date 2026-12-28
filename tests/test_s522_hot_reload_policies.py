@@ -50,12 +50,14 @@ def _source(tmp_path: Path, policies: str = "", record: bool = True,
                      "heartbeat": heartbeat}
 
 
-def _start(tmp_path: Path, source: str) -> tuple[Any, HotReloadEngine, Path]:
+def _start(request, tmp_path: Path, source: str) -> tuple[Any, HotReloadEngine, Path]:
     f = tmp_path / "p.nous"
     f.write_text(source, encoding="utf-8")
     ns: dict[str, Any] = {"__name__": "generated"}
     exec(compile(generate_python(parse_nous(source)), "generated", "exec"), ns)
     rt = ns["build_runtime"]()
+    if rt.replay_ctx.store is not None:
+        request.addfinalizer(rt.replay_ctx.store.close)
     return rt, HotReloadEngine(rt, f, poll_interval=0.05), f
 
 
@@ -96,8 +98,8 @@ OTHER = 'sense == "other"'
      _policy(action="inject_message", extra='        message: "b"\n')),
 ], ids=["signal", "signal_to_block", "added", "removed", "action", "second",
         "message"])
-def test_a_changed_policy_refuses_the_reload(tmp_path, before, after) -> None:
-    rt, engine, f = _start(tmp_path, _source(tmp_path, before))
+def test_a_changed_policy_refuses_the_reload(request, tmp_path, before, after) -> None:
+    rt, engine, f = _start(request, tmp_path, _source(tmp_path, before))
     was, instinct = _blocked(rt), rt._runners[0]._instinct
     said = _reload(engine, f, _source(tmp_path, after))
     assert "policies changed, restart required" in said
@@ -108,8 +110,8 @@ def test_a_changed_policy_refuses_the_reload(tmp_path, before, after) -> None:
 
 @pytest.mark.parametrize("before,after", [(False, True), (True, False)])
 def test_recording_turned_on_or_off_beside_a_policy_refuses(
-        tmp_path, before, after) -> None:
-    rt, engine, f = _start(tmp_path, _source(tmp_path, _policy(), before))
+        request, tmp_path, before, after) -> None:
+    rt, engine, f = _start(request, tmp_path, _source(tmp_path, _policy(), before))
     said = _reload(engine, f, _source(tmp_path, _policy(), after))
     assert "policies changed, restart required" in said
     assert engine._reload_count == 0 and _blocked(rt) is before
@@ -117,8 +119,8 @@ def test_recording_turned_on_or_off_beside_a_policy_refuses(
 
 @pytest.mark.parametrize("policies", ["", _policy()],
                          ids=["none", "blocking"])
-def test_the_same_policies_reload_and_stay_in_force(tmp_path, policies) -> None:
-    rt, engine, f = _start(tmp_path, _source(tmp_path, policies))
+def test_the_same_policies_reload_and_stay_in_force(request, tmp_path, policies) -> None:
+    rt, engine, f = _start(request, tmp_path, _source(tmp_path, policies))
     instinct = rt._runners[0]._instinct
     assert _reload(engine, f, _source(tmp_path, policies, heartbeat="7m")) == ""
     assert engine._reload_count == 1
@@ -128,14 +130,14 @@ def test_the_same_policies_reload_and_stay_in_force(tmp_path, policies) -> None:
 
 
 def test_recording_turned_on_without_a_policy_is_no_policy_change(
-        tmp_path) -> None:
-    rt, engine, f = _start(tmp_path, _source(tmp_path, "", False))
+        request, tmp_path) -> None:
+    rt, engine, f = _start(request, tmp_path, _source(tmp_path, "", False))
     assert _reload(engine, f, _source(tmp_path, "", True)) == ""
     assert engine._reload_count == 1
 
 
-def test_a_refused_reload_is_mended_by_the_old_policies(tmp_path) -> None:
-    rt, engine, f = _start(tmp_path, _source(tmp_path, _policy()))
+def test_a_refused_reload_is_mended_by_the_old_policies(request, tmp_path) -> None:
+    rt, engine, f = _start(request, tmp_path, _source(tmp_path, _policy()))
     assert _reload(engine, f, _source(tmp_path, "")) != ""
     assert _reload(engine, f, _source(tmp_path, _policy())) == ""
     assert engine._reload_count == 1 and _blocked(rt)

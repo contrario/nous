@@ -21,7 +21,7 @@ message SecurityReport {
 }
 
 soul Recon {
-    mind: claude-sonnet-4-5 @ Tier0A
+    mind: claude-sonnet-4-6 @ Tier0A
     senses: [httpx_probe, ssl_analyze, shodan_internetdb,
              email_security_check, secret_scanner, virustotal_lookup]
     memory {
@@ -30,9 +30,9 @@ soul Recon {
     }
     instinct {
         let http_data  = sense httpx_probe()
-        let ssl_data   = sense ssl_analyze()
-        let email_data = sense email_security_check()
-        let shodan     = sense shodan_internetdb()
+        sense ssl_analyze()
+        sense email_security_check()
+        sense shodan_internetdb()
         remember scans_run += 1
         speak ScanFindings(risk_score: 0.0, findings: http_data, cve_ids: "", source: self)
     }
@@ -53,7 +53,7 @@ soul Analyst {
     }
     instinct {
         let findings = listen Recon::ScanFindings
-        let cve_data = sense nvd_cve_lookup(findings.cve_ids)
+        sense nvd_cve_lookup(findings.cve_ids)
         remember reports_generated += 1
         speak SecurityReport(executive_summary: "", risk_score: findings.risk_score, nis2_status: "pending", source: self)
     }

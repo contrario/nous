@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
-from ast_nodes import NousProgram, SoulNode, Tier
+from ast_nodes import NousProgram, SoulNode, duration_seconds
 
 
 TIER_COSTS: dict[str, dict[str, float]] = {
@@ -64,7 +64,7 @@ class Optimization:
 @dataclass
 class CostOracleResult:
     world_name: str
-    heartbeat_seconds: int
+    heartbeat_seconds: int | float
     cost_ceiling: Optional[float]
     soul_costs: list[SoulCost] = field(default_factory=list)
     optimizations: list[Optimization] = field(default_factory=list)
@@ -111,18 +111,8 @@ class CostOracleResult:
         }
 
 
-def _duration_to_seconds(duration_str: str) -> int:
-    s = str(duration_str).strip().lower()
-    if s.endswith("s"):
-        return int(float(s[:-1]))
-    elif s.endswith("m"):
-        return int(float(s[:-1]) * 60)
-    elif s.endswith("h"):
-        return int(float(s[:-1]) * 3600)
-    try:
-        return int(float(s))
-    except ValueError:
-        return 300
+def _duration_to_seconds(duration_str: str) -> int | float:
+    return duration_seconds(duration_str, heartbeat=True)
 
 
 def _estimate_soul_cost(tier: str) -> float:
@@ -188,11 +178,7 @@ def cost_oracle(program: NousProgram, period_days: int = 30) -> CostOracleResult
 
         wake = "LISTENER" if soul.name in targets else "HEARTBEAT"
 
-        if wake == "HEARTBEAT":
-            cycles_per_day = 86400 / heartbeat_seconds
-        else:
-            heartbeat_souls = [s for s in program.souls if s.name not in targets]
-            cycles_per_day = 86400 / heartbeat_seconds
+        cycles_per_day = 86400 / heartbeat_seconds
 
         cost_per_day = cost_per_cycle * cycles_per_day
         cost_per_month = cost_per_day * period_days
@@ -231,7 +217,6 @@ def cost_oracle(program: NousProgram, period_days: int = 30) -> CostOracleResult
             savings_month = savings_day * period_days
 
             if savings_day > 0.01:
-                savings_pct = (savings_day / sc.cost_per_day * 100) if sc.cost_per_day > 0 else 0
                 optimizations.append(Optimization(
                     soul=sc.name,
                     action=f"Switch tier {sc.tier} → {best_tier}",

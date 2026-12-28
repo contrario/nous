@@ -8,16 +8,8 @@ directly as serialized normalized inequalities ('L (< or <=) 0').
 """
 from __future__ import annotations
 
-from fractions import Fraction
 
-import pytest
-
-from coverage_farkas import (
-    region_contains,
-    serialize_containment,
-    MonotonicityIncomparable,
-    MonotonicityOutOfFragment,
-)
+from coverage_farkas import region_contains, serialize_containment
 
 
 def C(coeffs: dict, strict: bool) -> dict:

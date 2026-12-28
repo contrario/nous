@@ -80,8 +80,8 @@ proves-leg in the ledger.
 
 Before S180 the budget commitment lived only on the extension line. Two problems
 follow on the post-quantum horizon: the C2SP ML-DSA-44 cosignature (signed-note
-type 0x06) signs only the checkpoint root (it commits a structured message whose
-sole digest is the root hash, not the note body and not extension lines), and
+type 0x06) covers a structured message containing the checkpoint root but
+excludes the extension lines. In addition,
 extension lines are not auditable by log monitors. A naive PQ upgrade would
 leave the strongest mathematical evidence in the system -- the Farkas cost-cap --
 outside post-quantum protection.
@@ -154,7 +154,7 @@ banked tree-reshape sub-arc.
 Root-anchoring invariant. PQ-witnessable evidence lives under the Merkle root,
 never on an extension line. A 0x04 Ed25519 cosignature signs the whole
 checkpoint note body, including extension lines; a 0x06 ML-DSA-44 cosignature
-signs only the root and excludes extension lines. So any evidence that must
+covers the root within a structured message and excludes extension lines. So any evidence that must
 survive post-quantum witnessing -- the budget cost-cap proof above all -- is a
 committed in-tree leaf under the signed root (S180), not an extension line. The
 consistency proof runs over rail roots, which are exactly the link-only roots a
@@ -291,20 +291,19 @@ directory plus `--key` (counterparty public key), `--iss`, `--aud`, `--log-key`
 0 on PASS, 1 on FAIL (with a JSON `verdict`/`error` on stdout under `--json`),
 and 2 on an environment or usage error.
 
-## Forthcoming: gamma (post-quantum dual-sign)
+## ML-DSA-44 cosignatures and planned dual signing
 
-The next step is a dual Ed25519 + ML-DSA-44 (FIPS 204; signed-note type 0x06)
-signature over the checkpoint, backward-compatible because clients ignore unknown
-signatures. Because 0x06 signs the root, S180's in-tree budget leaf places the
-cost-cap proof under that future signature. The library-surface question is now resolved: `cryptography` exposes ML-DSA
-(FIPS 204) through `hazmat.primitives.asymmetric.mldsa` when built against
-OpenSSL 3.5+ (shipped March 2026), AWS-LC, or BoringSSL, so ML-DSA-44
-verification is available under the stdlib + `cryptography` invariant with no new
-dependency. Because a third-party auditor's `cryptography` build is not under
-NOUS control, the offline verifier capability-gates the 0x06 leg: it verifies the
-ML-DSA-44 cosignature when the local `cryptography` exposes `mldsa`, and otherwise
-reports that leg un-checked rather than failing -- the Ed25519 legs (0x01
-operator, 0x04 witness) always verify. ML-DSA-44 is NIST Level 2 (1312-byte
-public key, 2420-byte signature); its cosignature key id is
-`SHA-256(name || 0x0A || 0x06 || 1312-byte pub)[:4]`, and the note line is
-drop-when-absent on size.
+The library in `continuity_cosign.py` provides helpers to build a type 0x06
+cosignature and verify it against a supplied witness key. The signed message
+binds the witness name, timestamp, log origin, tree range and root hash.
+The in-tree budget leaf therefore falls under the same root commitment.
+
+The offline ledger verifier does not currently invoke these helpers.
+An Ed25519 verification result says nothing about whether an ML-DSA-44
+cosignature was present or valid. Integrating both checks and reporting their
+results separately remains future work.
+
+NOUS pins `cryptography==51.0.1`, which includes the `mldsa` module. The [cryptography changelog](https://cryptography.io/en/51.0.1/changelog/)
+documents the module in 47 with AWS-LC and BoringSSL support, followed by
+OpenSSL 3.5+ support in 48. A successful import alone does not establish that
+a given backend can generate ML-DSA-44 keys.

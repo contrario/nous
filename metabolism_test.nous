@@ -27,7 +27,7 @@ soul Worker {
     }
     instinct {
         remember tasks_done += 1
-        let r = sense http_get(url: "https://api.github.com/zen")
+        sense http_get(url: "https://api.github.com/zen")
         speak ScanData(url: "done")
     }
     heal {

@@ -13,7 +13,6 @@ Public API:
 """
 from __future__ import annotations
 
-import shutil
 from importlib.resources import files as _pkg_files
 from pathlib import Path
 from typing import Iterable

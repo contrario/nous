@@ -16,15 +16,12 @@ import asyncio
 import logging
 import re
 import sys
-import time
 from pathlib import Path
 from typing import Any, Optional
 
 from ast_nodes import (
-    NousProgram, WorldNode, SoulNode, MessageNode,
-    NervousSystemNode, RouteNode, FanInNode, FanOutNode,
-    LetNode, SpeakNode, GuardNode, SenseCallNode, ForNode, IfNode,
-    RememberNode, LawCost, LawDuration, LawBool, LawInt,
+    NousProgram, WorldNode, SoulNode, RouteNode, FanInNode, FanOutNode, LetNode,
+    SpeakNode, GuardNode, SenseCallNode, ForNode, RememberNode, LawCost,
 )
 from parser import parse_nous_file
 from validator import validate_program
@@ -423,7 +420,7 @@ def run_program(
     program = parse_nous_file(path)
     vresult = validate_program(program)
     if not vresult.ok:
-        print(f"Validation FAILED:")
+        print("Validation FAILED:")
         for e in vresult.errors:
             print(f"  {e}")
         return ""
@@ -448,7 +445,7 @@ if __name__ == "__main__":
 
 
 # === GAP 1 differential surface ===  __session87_runner_codegen_equiv_v1__
-from dataclasses import dataclass, field as _ss_field  # noqa: E402
+from dataclasses import dataclass  # noqa: E402
 from typing import Mapping as _SSMapping  # noqa: E402
 
 

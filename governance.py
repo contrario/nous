@@ -309,15 +309,15 @@ def stats_log_cli(path: str) -> int:
     print(f"  Blocked:             {s.blocked_count}")
     print(f"  Aborted:             {s.aborted_count}")
     if s.by_action:
-        print(f"\n  By action:")
+        print("\n  By action:")
         for act, cnt in sorted(s.by_action.items()):
             print(f"    {act:<20} {cnt}")
     if s.by_policy:
-        print(f"\n  By policy:")
+        print("\n  By policy:")
         for pol, cnt in sorted(s.by_policy.items()):
             print(f"    {pol:<25} {cnt}")
     if s.by_soul:
-        print(f"\n  By soul:")
+        print("\n  By soul:")
         for sl, cnt in sorted(s.by_soul.items()):
             print(f"    {sl:<20} {cnt}")
     return 0

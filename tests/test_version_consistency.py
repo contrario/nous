@@ -69,6 +69,9 @@ def test_cli_VERSION_matches_source() -> None:
         f"_version.__version__={_version.__version__!r}. "
         "cli.py must `from _version import __version__ as VERSION`."
     )
+    label = f"v{_version.__version__}"
+    assert label in cli.BANNER.split()
+    assert label in cli.build_parser().format_help().split()
 
 
 def test_nous_api_VERSION_matches_source() -> None:

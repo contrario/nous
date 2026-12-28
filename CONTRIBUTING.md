@@ -15,8 +15,7 @@ plus SSH, and released through a 10-phase pipeline. This means
 two things in practice:
 
 1. **The bar for code quality is high.** Every change goes
-   through pytest (floor: 641 as of v5.9.0), regression
-   corpus (51 byte-identical fixtures, 0 drift), pyflakes,
+   through pytest, the regression harness, pyflakes,
    wheel-content gates, and a clean-venv smoke. There is no
    "looks fine, let's merge."
 2. **External pull requests follow a non-standard intake.**
@@ -112,21 +111,25 @@ cd nous
 python3 -m venv .venv
 source .venv/bin/activate
 
-# Install in editable mode with the SMT extra
-pip install -e '.[smt]'
+# Install in editable mode with runtime and test dependencies
+pip install -e '.[all,dev]'
 
 # Run the test suite
 python3 -m pytest tests/ -q
 ```
 
-The full test suite finishes in well under 10 seconds on a
-modern laptop. If yours takes much longer, something is
-probably importing the network. Open an issue.
+The dev extra includes pytest and the HTTPX2 backend for Starlette's
+TestClient. NOUS continues to use HTTPX for application requests.
+After upgrading an existing checkout, rerun the editable install above
+and check dependencies with `python3 -m pip check`.
 
 ### Running the regression harness
 
-The regression harness compiles 57 reference templates and
-diffs the generated Python against committed baselines. Any
+The regression harness compares relative paths and generated Python hashes
+with the committed baseline. It includes tracked files and non-ignored
+untracked inputs. Source archives without a Git checkout use a directory
+scan. Replay inputs are compiled and hashed like other programs. The harness
+also compares replay block presence from the parsed program. Any
 codegen-adjacent change must keep this harness green:
 
 ```bash
@@ -140,9 +143,12 @@ disappears, or, if your change *intentionally* alters codegen,
 re-baseline:
 
 ```bash
-python3 regression_harness.py rebaseline
-git diff regression/
+python3 regression_harness.py baseline
+git diff -- tests/regression_baseline.json
 ```
+
+The baseline command refuses compilation errors. Stage intended new inputs
+with the manifest and check removals before committing.
 
 Re-baselining must be a deliberate, justified commit. Do not
 re-baseline to "make the harness pass" without understanding
@@ -174,8 +180,7 @@ Every change must pass, in this order:
 1. **AST compile.** `python3 -m py_compile <file>` for any
    modified Python.
 2. **Pytest floor.** `python3 -m pytest tests/ -q` must show
-   at least the current floor passing (641 as of v5.9.0; the
-   floor is enforced by `scripts/release.py`, phase 2).
+   at least the passing count required by `scripts/release.py` in phase 2.
 3. **Regression harness.** `regression_harness.py verify`
    must return `RESULT: OK` for any codegen-adjacent change.
 4. **Pyflakes.** Production files must be pyflakes-clean. The

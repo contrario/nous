@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
-import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -102,6 +101,7 @@ def test_run_hot_refuses_cleanly(iso: Path, monkeypatch: pytest.MonkeyPatch,
     assert rc == 1, "rc " + str(rc)
 
 
+@pytest.mark.usefixtures("reject_generated_module")
 def test_replay_mutate_refuses_cleanly(iso: Path, monkeypatch: pytest.MonkeyPatch,
                                        capsys: pytest.CaptureFixture[str]) -> None:
     log = _empty_baseline(iso)
@@ -111,7 +111,6 @@ def test_replay_mutate_refuses_cleanly(iso: Path, monkeypatch: pytest.MonkeyPatc
     assert "error: cannot build the runtime for " in err, "rc " + str(rc) + " stderr " + err[:300] + " stdout " + out[:300]
     assert UNPRICED in err, err[:300]
     assert "DIVERGENT" not in out, out[:300]
-    assert not Path(f"/tmp/nous_mutate_{os.getpid()}.py").exists(), "temporary module left behind"
     assert rc == 1, "rc " + str(rc)
 
 

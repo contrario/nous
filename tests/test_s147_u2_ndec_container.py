@@ -121,7 +121,6 @@ def test_envelope_roundtrip_verifies(tmp_path) -> None:
     result = ndec.build_ndec(d, key_path=key_path)
     out = _extract(result.path, tmp_path / "out")
     env = json.loads((out / "attestation.intoto.json").read_text())
-    from cryptography.hazmat.primitives.serialization import load_pem_public_key
     import manifest as _m
     priv, pub, _ = _m.load_or_create_keypair(key_path)
     stmt = ndec.verify_envelope(envelope=env, public_key=pub)
@@ -136,6 +135,8 @@ def test_build_is_deterministic(tmp_path) -> None:
     key_path = tmp_path / "k.key"
     r1 = ndec.build_ndec(d, key_path=key_path, output=tmp_path / "a.ndec")
     r2 = ndec.build_ndec(d, key_path=key_path, output=tmp_path / "b.ndec")
+    assert r1.files == r2.files
+    assert r1.artifacts == r2.artifacts
     assert (tmp_path / "a.ndec").read_bytes() == (
         tmp_path / "b.ndec"
     ).read_bytes()

@@ -6,12 +6,12 @@ Every node is typed, validated, serializable.
 """
 from __future__ import annotations
 
+import re
 from enum import Enum
 from typing import Any, Iterator, Optional, Union, Literal
 from pydantic import BaseModel, Field
 # __cost_cap_imports_v1__
 from decimal import Decimal
-from typing import Literal
 
 
 class Tier(str, Enum):
@@ -282,8 +282,28 @@ class SenseCallNode(NousNode):
     bind_name: Optional[str] = None
 
 
+def duration_ms(value: str) -> int:
+    match = re.fullmatch(r"(\d+)(ms|s|m|h|d)", value)
+    if not match:
+        raise ValueError(f"Invalid duration {value!r}")
+    factors = {"ms": 1, "s": 1000, "m": 60000, "h": 3600000, "d": 86400000}
+    return int(match[1]) * factors[match[2]]
+
+
+def duration_seconds(value: str, *, heartbeat: bool = False) -> int | float:
+    ms = heartbeat_ms(value) if heartbeat else duration_ms(value)
+    return ms / 1000 if ms % 1000 else ms // 1000
+
+
+def heartbeat_ms(value: str) -> int:
+    ms = duration_ms(value)
+    if not ms:
+        raise ValueError("heartbeat must be positive")
+    return ms
+
+
 class SleepNode(NousNode):
-    cycles: int
+    duration: str = Field(pattern=r"^\d+(ms|s|m|h|d)$")
 
 
 class IfNode(NousNode):

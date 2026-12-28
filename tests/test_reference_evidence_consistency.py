@@ -18,7 +18,6 @@ import ast
 import hashlib
 import importlib.util
 import json
-import re
 import sys
 import tempfile
 from pathlib import Path

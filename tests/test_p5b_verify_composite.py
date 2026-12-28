@@ -54,12 +54,12 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 )
 
 import rekor_anchor_v2
-import tb_check
-import conformance_verifier as _cv
-tb_check.loads = _cv.loads  # __an_js_r2_v1__ the stand-in base gets the region's loads, as a base text gives it
 import tsa_client
 from rekor_verify_v2 import RekorAnchorV2
 from trace_bridge import TraceBridge
+from verifier_fragments import load_fragment
+
+tb_check = load_fragment("tb_check")
 
 _ORIGIN = "test-origin"
 _VERIFIER_PATH = _REPO / "trace" / "reference" / "verifier.py"
@@ -171,10 +171,10 @@ def _stub_rfc3161(module) -> None:
     module._rv_verify_rfc3161 = _ok
 
 
-def _stub_rfc3161_tb() -> None:
+def _stub_rfc3161_tb(monkeypatch) -> None:
     def _ok(_token, _data):
         return True, datetime.datetime.now(datetime.timezone.utc), []
-    tb_check._tbrv_verify_rfc3161 = _ok
+    monkeypatch.setattr(tb_check, "_tbrv_verify_rfc3161", _ok)
 
 
 def _tsa_roots(monkeypatch, pack) -> None:
@@ -188,7 +188,7 @@ def _tsa_roots(monkeypatch, pack) -> None:
 def _both_verifiers(pack, monkeypatch):
     ref = _reference_verifier()
     _stub_rfc3161(ref)
-    _stub_rfc3161_tb()
+    _stub_rfc3161_tb(monkeypatch)
     monkeypatch.setenv("NOUS_TSA_ROOTS", str(pack / "tsa_roots.pem"))
     code_r, report_r = ref.verify_pack(str(pack))
     code_t, report_t = tb_check._tb_verify_pack(str(pack))
@@ -283,7 +283,7 @@ def _mutated_pack(tmp_path, monkeypatch, mutate):
 def _reject_both(pack, monkeypatch):
     ref = _reference_verifier()
     _stub_rfc3161(ref)
-    _stub_rfc3161_tb()
+    _stub_rfc3161_tb(monkeypatch)
     monkeypatch.setenv("NOUS_TSA_ROOTS", str(pack / "tsa_roots.pem"))
     with pytest.raises(ref.VErr) as ref_exc:
         ref.verify_pack(str(pack))

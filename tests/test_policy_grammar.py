@@ -81,16 +81,15 @@ def _extract_top_level_namespace(py_code: str) -> dict:
     return ns
 
 
-def test_01_parse_policy_block() -> bool:
+def test_01_parse_policy_block() -> None:
     prog = parse_nous(SAMPLE_SRC)
     assert prog.world is not None
     assert len(prog.world.policies) == 2
     names = {p.name for p in prog.world.policies}
     assert names == {"HighCost", "ErrorSpike"}, f"got {names}"
-    return True
 
 
-def test_02_policy_fields_typed() -> bool:
+def test_02_policy_fields_typed() -> None:
     prog = parse_nous(SAMPLE_SRC)
     hc = next(p for p in prog.world.policies if p.name == "HighCost")
     assert isinstance(hc, PolicyNode)
@@ -102,27 +101,24 @@ def test_02_policy_fields_typed() -> bool:
     assert isinstance(hc.signal, dict)
     assert hc.signal.get("kind") == "binop"
     assert hc.signal.get("op") == ">"
-    return True
 
 
-def test_03_policy_defaults_applied() -> bool:
+def test_03_policy_defaults_applied() -> None:
     prog = parse_nous(SAMPLE_SRC)
     es = next(p for p in prog.world.policies if p.name == "ErrorSpike")
     assert es.window == 0
     assert es.description == ""
     assert es.action == "intervene"
-    return True
 
 
-def test_04_validator_accepts_valid() -> bool:
+def test_04_validator_accepts_valid() -> None:
     prog = parse_nous(SAMPLE_SRC)
     r = validate_program(prog)
     policy_errs = [e for e in r.errors if e.code.startswith("PL")]
     assert policy_errs == [], f"unexpected policy errors: {policy_errs}"
-    return True
 
 
-def test_05_validator_rejects_invalid_weight() -> bool:
+def test_05_validator_rejects_invalid_weight() -> None:
     p = PolicyNode(name="Bad", signal=True, weight=0.0)
     prog = NousProgram(
         world=WorldNode(name="W", policies=[p]),
@@ -132,10 +128,9 @@ def test_05_validator_rejects_invalid_weight() -> bool:
     r = validate_program(prog)
     codes = {e.code for e in r.errors}
     assert "PL003" in codes, f"expected PL003 in {codes}"
-    return True
 
 
-def test_06_validator_rejects_duplicate_name() -> bool:
+def test_06_validator_rejects_duplicate_name() -> None:
     p1 = PolicyNode(name="Dup", signal=True, weight=1.0)
     p2 = PolicyNode(name="Dup", signal=True, weight=1.0)
     prog = NousProgram(
@@ -146,19 +141,17 @@ def test_06_validator_rejects_duplicate_name() -> bool:
     r = validate_program(prog)
     codes = {e.code for e in r.errors}
     assert "PL001" in codes, f"expected PL001 in {codes}"
-    return True
 
 
-def test_07_codegen_emits_policies_constant() -> bool:
+def test_07_codegen_emits_policies_constant() -> None:
     prog = parse_nous(SAMPLE_SRC)
     py_code = generate_python(prog)
     assert "_POLICIES: list[RiskRule] = [" in py_code
     assert "from risk_engine import RiskRule" in py_code
     assert "_POLICY_ACTIONS: dict[str, str]" in py_code
-    return True
 
 
-def test_08_codegen_zero_output_when_no_policies() -> bool:
+def test_08_codegen_zero_output_when_no_policies() -> None:
     src_nopol = """
 world Empty {
     law cost_ceiling = $1.00 per cycle
@@ -187,10 +180,9 @@ soul Beta {
     py_code = generate_python(prog)
     assert "_POLICIES" not in py_code
     assert "from risk_engine import RiskRule" not in py_code
-    return True
 
 
-def test_09_generated_runtime_loads_risk_rules() -> bool:
+def test_09_generated_runtime_loads_risk_rules() -> None:
     prog = parse_nous(SAMPLE_SRC)
     py_code = generate_python(prog)
     ns = _extract_top_level_namespace(py_code)
@@ -207,24 +199,11 @@ def test_09_generated_runtime_loads_risk_rules() -> bool:
     assert hc.weight == 3.0
     assert hc.action == "log_only"
     assert hc.kind_filter == ("llm.response",)
-    return True
 
 
-def test_10_generated_py_compiles() -> bool:
-    import py_compile
-    import tempfile
-    prog = parse_nous(SAMPLE_SRC)
-    py_code = generate_python(prog)
-    with tempfile.NamedTemporaryFile(
-        mode="w", suffix=".py", delete=False, encoding="utf-8"
-    ) as f:
-        f.write(py_code)
-        path = f.name
-    try:
-        py_compile.compile(path, doraise=True)
-    finally:
-        Path(path).unlink(missing_ok=True)
-    return True
+def test_10_generated_py_compiles() -> None:
+    py_code = generate_python(parse_nous(SAMPLE_SRC))
+    compile(py_code, "<policy_grammar>", "exec", dont_inherit=True)
 
 
 TESTS = [

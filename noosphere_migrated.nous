@@ -741,7 +741,7 @@ soul DevopsExpert {
     }
 }
 
-soul DevopsExpert {
+soul DevopsExpert_2 {
     mind: gemini-2.5-flash-lite @ Tier2
 
     memory {
@@ -920,7 +920,7 @@ soul FinancialAnalyst {
     }
 }
 
-soul FinancialAnalyst {
+soul FinancialAnalyst_2 {
     mind: gemini-2.5-flash-lite @ Tier2
 
     memory {
@@ -1152,7 +1152,7 @@ soul GrowthHacker {
     }
 }
 
-soul GrowthHacker {
+soul GrowthHacker_2 {
     mind: claude-haiku-4-5-20251001 @ Tier1
 
     memory {
@@ -1560,7 +1560,7 @@ soul N8nExpert {
     }
 }
 
-soul N8nExpert {
+soul N8nExpert_2 {
     mind: claude-sonnet-4-5 @ Tier1
 
     memory {
@@ -1894,7 +1894,7 @@ soul Prometheus {
     }
 }
 
-soul Prometheus {
+soul Prometheus_2 {
     mind: claude-haiku-4-5-20251001 @ Tier1
 
     memory {
@@ -2022,7 +2022,7 @@ soul PythonSenior {
     }
 }
 
-soul PythonSenior {
+soul PythonSenior_2 {
     mind: gemini-2.5-flash-lite @ Tier2
 
     memory {

@@ -79,3 +79,15 @@ website/a50/iscc/iscc_degradation_result.json
 /aml_transaction_governance.manifest.json
 /greek_tax_advisor.manifest.json
 /cost.farkas.json
+
+# Local compiler outputs. Keep the .nous sources under version control.
+/cross_world_command.py
+/cross_world_test.py
+/gate_alpha.py
+/gate_alpha_generated.py
+/gate_alpha_lalr.py
+/gate_alpha_v2.py
+/noesis_alpha_generated.py
+/test_distributed_generated.py
+/noesis_alpha.py
+/test_distributed.py

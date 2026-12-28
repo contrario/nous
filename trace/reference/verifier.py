@@ -439,6 +439,14 @@ def loads(raw, label):
 
 
 # __rk_splice_begin_v1__
+try:
+    loads
+except NameError:
+    def loads(raw, label):
+        from conformance_verifier import loads as strict_loads
+        return strict_loads(raw, label)
+
+
 _RK_SIG_PREFIX = "\u2014 "
 _RK_LEAF_PREFIX = b"\x00"
 _RK_NODE_PREFIX = b"\x01"

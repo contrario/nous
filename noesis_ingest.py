@@ -26,7 +26,6 @@ Author: Hlias Staurou + Claude | NOUS Project | April 2026
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 import os
 import re
@@ -34,7 +33,7 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from noesis_paths import data_dir
-from typing import Any, Optional
+from typing import Optional
 
 import httpx
 
@@ -477,7 +476,7 @@ def main() -> None:
         loaded = engine.load(args.lattice)
         print(f"  Loaded {loaded} atoms from lattice\n")
     else:
-        print(f"  Starting with empty lattice\n")
+        print("  Starting with empty lattice\n")
 
     t0 = time.perf_counter()
     total_atoms = 0
@@ -490,7 +489,7 @@ def main() -> None:
         print(f"\n  {files} files, {atoms} atoms\n")
 
     if args.nasa or args.all:
-        print(f"═══ NASA APOD ═══\n")
+        print("═══ NASA APOD ═══\n")
         nasa = NasaSource(engine)
         atoms = nasa.apod(count=args.nasa_count)
         total_atoms += atoms
@@ -518,7 +517,7 @@ def main() -> None:
         print()
 
     if args.rss:
-        print(f"═══ RSS Feed ═══\n")
+        print("═══ RSS Feed ═══\n")
         rss = RSSSource(engine)
         atoms = rss.fetch_feed(args.rss, max_items=10)
         total_atoms += atoms
@@ -532,7 +531,7 @@ def main() -> None:
         print()
 
     if args.api:
-        print(f"═══ Custom API ═══\n")
+        print("═══ Custom API ═══\n")
         api = CustomAPISource(engine)
         atoms = api.fetch(args.api)
         total_atoms += atoms
@@ -546,7 +545,7 @@ def main() -> None:
         print()
 
     if args.binance or args.all:
-        print(f"═══ Binance Top Coins ═══\n")
+        print("═══ Binance Top Coins ═══\n")
         binance = BinanceSource(engine)
         atoms = binance.top_coins(limit=10)
         total_atoms += atoms
@@ -560,7 +559,7 @@ def main() -> None:
         print()
 
     if args.github_trending or args.all:
-        print(f"═══ GitHub Trending ═══\n")
+        print("═══ GitHub Trending ═══\n")
         gh = GitHubSource(engine)
         atoms = gh.trending(max_results=5)
         total_atoms += atoms
@@ -575,7 +574,7 @@ def main() -> None:
     evo = engine.evolve()
     engine.save(args.lattice)
 
-    print(f"═══ Summary ═══\n")
+    print("═══ Summary ═══\n")
     print(f"  New atoms: {total_atoms}")
     print(f"  Evolution: {evo.pruned} pruned, {evo.merged} merged")
     print(f"  Lattice: {before} → {engine.lattice.size} atoms")

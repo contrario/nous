@@ -21,7 +21,10 @@ import pytest
 import test_an_js_strict as A
 import test_an_js_strict_b as B
 import test_an_js_strict_c as C
-from test_an_js_strict_f import cont, env  # noqa: F401
+import test_an_js_strict_f as F
+
+cont = F.cont
+env = F.env
 
 ENCS = {"utf16": lambda b: b.decode("utf-8").encode("utf-16"),
         "bom": lambda b: b"\xef\xbb\xbf" + b}

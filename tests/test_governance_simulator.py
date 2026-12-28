@@ -6,13 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from governance_simulator import (
-    SimulationMatch,
-    SimulationResult,
-    _build_namespace,
-    _safe_eval,
-    simulate_event,
-)
+from governance_simulator import _build_namespace, _safe_eval, simulate_event
 
 
 PASSED: list[str] = []

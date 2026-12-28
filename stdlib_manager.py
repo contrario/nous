@@ -9,7 +9,7 @@ from __future__ import annotations
 import shutil
 import tomllib
 from pathlib import Path
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 

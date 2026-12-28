@@ -367,6 +367,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
             return 1
         from parser import parse_nous as _parse_nous_mat
         from behavioral_diff import (
+            MaterialityError,
             behavioral_diff as _bdiff_mat,
             classify_materiality as _classify_mat,
         )
@@ -376,15 +377,26 @@ def cmd_verify(args: argparse.Namespace) -> int:
         _mat_threshold = float(
             getattr(args, "materiality_threshold_pct", 10.0)
         )
-        _mat_verdict = _classify_mat(
-            _bdiff_mat(
-                _parse_nous_mat(_prior_src_mat),
-                _parse_nous_mat(source_text),
-            ),
-            _mat_threshold,
-        )
+        try:
+            _mat_verdict = _classify_mat(
+                _bdiff_mat(
+                    _parse_nous_mat(_prior_src_mat),
+                    _parse_nous_mat(source_text),
+                ),
+                _mat_threshold,
+            )
+        except MaterialityError as exc:
+            print(f"REFUSED: {exc} No manifest written.", file=sys.stderr)
+            return 1
+        if _mat_verdict["verdict"] not in ("minor", "material"):
+            print(
+                "REFUSED: materiality is indeterminate. Check missing model prices "
+                "with nous diff PRIOR NEW --verdict. No manifest written.",
+                file=sys.stderr,
+            )
+            return 1
         _mat_bytes = _json_s116.dumps(
-            _mat_verdict, sort_keys=True, separators=(",", ":")
+            _mat_verdict, sort_keys=True, separators=(",", ":"), allow_nan=False
         ).encode("utf-8")
         _mat_sha = _hashlib_s115.sha256(_mat_bytes).hexdigest()
         manifest = _dc_s115.replace(

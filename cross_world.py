@@ -10,10 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ast_nodes import (
-    NousProgram, SoulNode, MessageNode, SpeakNode,
-    LetNode, IfNode, ForNode, InstinctNode,
-)
+from ast_nodes import NousProgram, MessageNode, SpeakNode, LetNode, IfNode, ForNode
 from parser import parse_nous_file
 
 
@@ -245,6 +242,6 @@ def print_cross_world_report(result: CrossWorldResult) -> None:
         print()
 
     if result.ok:
-        print(f"  \033[32m✓ CROSS-WORLD PASS\033[0m")
+        print("  \033[32m✓ CROSS-WORLD PASS\033[0m")
     else:
-        print(f"  \033[31m✗ CROSS-WORLD FAIL\033[0m")
+        print("  \033[31m✗ CROSS-WORLD FAIL\033[0m")

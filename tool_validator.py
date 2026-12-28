@@ -7,9 +7,6 @@ Scans tool execute() signatures and validates sense call args at compile time.
 from __future__ import annotations
 
 import ast
-import inspect
-import importlib.util
-import sys
 from pathlib import Path
 from typing import Any
 

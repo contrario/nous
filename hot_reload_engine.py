@@ -11,7 +11,6 @@ import asyncio
 import importlib
 import importlib.util
 import logging
-import os
 import py_compile
 import sys
 import tempfile
@@ -146,7 +145,7 @@ class HotReloadEngine:
                 return False
             for w in result.warnings:
                 log.warning(f"  Validate WARN: {w}")
-            log.info(f"  Validate OK")
+            log.info("  Validate OK")
             return True
         except Exception as e:
             self._errors.append(f"Validate error: {e}")
@@ -216,6 +215,11 @@ class HotReloadEngine:
             new_rt = module.build_runtime()
         except UnpriceableSoulModel as exc:
             return refuse(str(exc))
+
+        active = getattr(getattr(self._runtime, "replay_ctx", None), "store", None)
+        staged = getattr(getattr(new_rt, "replay_ctx", None), "store", None)
+        if staged is not None and staged is not active:
+            staged.close()
 
         old = {r.name: r for r in self._runtime._runners}
         new = {r.name: r for r in new_rt._runners}

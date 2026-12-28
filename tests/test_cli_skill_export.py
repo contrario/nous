@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-import pytest
 
 from cli_skill_export import cmd_skill_export
 

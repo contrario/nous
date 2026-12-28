@@ -42,7 +42,6 @@ from conformance_verifier import loads as _s7b_loads  # __s7b_a_guard_v1__
 
 import base64
 import binascii
-import hashlib
 import json
 
 from conformance_verifier import StrictJsonError  # __an_js_r2_v1__

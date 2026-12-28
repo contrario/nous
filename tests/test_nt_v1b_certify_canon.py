@@ -10,7 +10,6 @@ import argparse
 import dataclasses
 import hashlib
 
-import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
 )
@@ -125,7 +124,8 @@ def test_c4_rule_in_one_place(pricing, tmp_path):
 
 
 def test_c5_flag_help_states_the_rule():
-    text = open(cli_conformance.__file__, encoding="utf-8").read()
+    with open(cli_conformance.__file__, encoding="utf-8") as stream:
+        text = stream.read()
     assert "off by default to keep certificates byte-identical" not in text
     assert "cost proof" in text
 

@@ -6,12 +6,11 @@ Tests: parser topology, codegen distributed, runtime bridge, TCP transport.
 from __future__ import annotations
 
 import asyncio
-import json
 import py_compile
 import tempfile
 import os
 import sys
-import time
+from pathlib import Path
 
 PASS = 0
 FAIL = 0
@@ -33,7 +32,7 @@ def check(name: str, condition: bool, detail: str = "") -> None:
 def test_1_topology_parsing() -> None:
     print("\n═══ Test 1: Topology Parsing ═══")
     from parser import parse_nous_file
-    p = parse_nous_file("test_distributed.nous")
+    p = parse_nous_file(Path(__file__).resolve().with_name("test_distributed.nous"))
 
     check("topology exists", p.topology is not None)
     check("2 servers", len(p.topology.servers) == 2)
@@ -56,7 +55,7 @@ def test_2_codegen_distributed() -> None:
     from parser import parse_nous_file
     from codegen import generate_python
 
-    p = parse_nous_file("test_distributed.nous")
+    p = parse_nous_file(Path(__file__).resolve().with_name("test_distributed.nous"))
     code = generate_python(p)
 
     check("TOPOLOGY in code", "TOPOLOGY" in code)
@@ -159,7 +158,7 @@ def test_4_distributed_channel_bridge() -> None:
 
 def test_5_tcp_transport() -> None:
     print("\n═══ Test 5: TCP Transport ═══")
-    from distributed import ChannelServer, RemoteChannelClient, DistributedChannelRegistry, NodeInfo, Envelope
+    from distributed import RemoteChannelClient, DistributedChannelRegistry, NodeInfo
 
     async def _run() -> None:
         registry = DistributedChannelRegistry(

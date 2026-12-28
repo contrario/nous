@@ -499,7 +499,7 @@ soul _ReplSoul {{
             print(f"  ✓ Written to {out} ({len(code.splitlines())} lines)")
         else:
             print(f"  Generated {len(code.splitlines())} lines")
-            print(f"  Use :compile <output.py> to save")
+            print("  Use :compile <output.py> to save")
 
     def _cmd_ast(self, arg: str) -> None:
         if not self.state.program:
@@ -604,7 +604,7 @@ soul _ReplSoul {{
             print(f"  Mode: {self.mode}")
         else:
             print(f"  Current mode: {self.mode}")
-            print(f"  Available: normal, inspect, trace")
+            print("  Available: normal, inspect, trace")
 
     def _print_ast_compact(self, data: Any, indent: int = 0) -> None:
         prefix = "  " * (indent + 1)

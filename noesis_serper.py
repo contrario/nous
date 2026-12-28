@@ -12,7 +12,6 @@ Usage:
 """
 from __future__ import annotations
 
-import json
 import logging
 import os
 import time
@@ -155,7 +154,7 @@ class SerperSource:
         if sr.answer_box:
             text = f"{query}: {sr.answer_box}"
             try:
-                self.engine.learn(text, source=f"serper:answer_box")
+                self.engine.learn(text, source="serper:answer_box")
                 learned.append(text[:80])
             except Exception as e:
                 logger.warning(f"Learn error (answer_box): {e}")
@@ -167,7 +166,7 @@ class SerperSource:
             if desc:
                 text = f"{title}: {desc}"
                 try:
-                    self.engine.learn(text, source=f"serper:knowledge_graph")
+                    self.engine.learn(text, source="serper:knowledge_graph")
                     learned.append(text[:80])
                 except Exception as e:
                     logger.warning(f"Learn error (kg): {e}")
@@ -177,7 +176,7 @@ class SerperSource:
                     continue
                 text = f"{title} {k}: {v}"
                 try:
-                    self.engine.learn(text, source=f"serper:knowledge_graph")
+                    self.engine.learn(text, source="serper:knowledge_graph")
                     learned.append(text[:80])
                 except Exception as e:
                     logger.warning(f"Learn error (kg attr): {e}")
@@ -277,7 +276,7 @@ def main() -> None:
         engine.save(lattice_path)
 
         print(f"\n{'='*60}")
-        print(f"Serper Search + Learn")
+        print("Serper Search + Learn")
         print(f"{'='*60}")
         for k, v in result.items():
             print(f"  {k}: {v}")

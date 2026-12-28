@@ -11,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 import re
 import sys
 import time
@@ -403,7 +402,7 @@ def main() -> None:
     engine.save(lattice_path)
 
     print(f"\n{'='*60}")
-    print(f"PDF Ingestion Complete")
+    print("PDF Ingestion Complete")
     print(f"{'='*60}")
     print(f"  Files scanned:  {result.files_scanned}")
     print(f"  Files processed: {result.files_processed}")

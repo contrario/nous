@@ -6,20 +6,23 @@ from __future__ import annotations
 
 import asyncio
 import py_compile
-import sys
 import tempfile
 from pathlib import Path
 
 from parser import parse_nous
 from runtime import (
-    NousRuntime, SoulRunner, SoulWakeStrategy,
-    CostTracker, SenseCache, CircuitBreakerTripped,
-    ChannelRegistry, determine_wake_strategies,
+    SoulRunner,
+    SoulWakeStrategy,
+    CostTracker,
+    SenseCache,
+    CircuitBreakerTripped,
+    ChannelRegistry,
+    determine_wake_strategies,
 )
 from codegen import NousCodeGen, generate_python
 
 
-GATE_ALPHA = Path("/opt/aetherlang_agents/nous/gate_alpha.nous").read_text()
+GATE_ALPHA = Path(__file__).resolve().with_name("gate_alpha.nous").read_text(encoding="utf-8")
 
 
 def test_topology_analysis() -> None:
@@ -184,4 +187,4 @@ if __name__ == "__main__":
     test_channel_backpressure()
     test_soul_runner_listener_blocks()
     test_generated_output_structure()
-    print(f"\n  ═══ ALL 9/9 TESTS PASS ═══\n")
+    print("\n  ═══ ALL 9/9 TESTS PASS ═══\n")

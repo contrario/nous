@@ -34,7 +34,6 @@ unmodified until the new baseline is recorded -- by design, so the move cannot
 happen silently.
 """
 import argparse
-import base64
 import datetime as dt
 import hashlib
 import json

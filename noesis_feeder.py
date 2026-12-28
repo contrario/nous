@@ -15,10 +15,7 @@ Author: Hlias Staurou + Claude | NOUS Project | April 2026
 from __future__ import annotations
 
 import argparse
-import json
 import logging
-import os
-import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -150,7 +147,7 @@ def main() -> None:
         loaded = engine.load(args.lattice)
         print(f"  Loaded {loaded} atoms from {args.lattice}")
     else:
-        print(f"  Starting with empty lattice")
+        print("  Starting with empty lattice")
 
     if args.stats:
         print()
@@ -182,7 +179,7 @@ def main() -> None:
         total_files = 1
 
     else:
-        print(f"═══ Feeding all known sources ═══\n")
+        print("═══ Feeding all known sources ═══\n")
         total_files, total_atoms = feed_known_sources(engine)
 
     elapsed = time.perf_counter() - t0
@@ -192,7 +189,7 @@ def main() -> None:
 
     engine.save(args.lattice)
 
-    print(f"\n═══ Summary ═══\n")
+    print("\n═══ Summary ═══\n")
     print(f"  Files processed: {total_files}")
     print(f"  New atoms: {total_atoms}")
     print(f"  Evolution: {evo.pruned} pruned, {evo.merged} merged")

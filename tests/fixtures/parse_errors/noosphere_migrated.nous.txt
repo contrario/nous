@@ -1,0 +1,1 @@
+soul Agent { mind: claude-3..5-haiku @ Tier1 }

@@ -183,7 +183,8 @@ def test_end_to_end_emitted_verifier_pass():
         assert r.returncode == 0, r.stderr
         assert "VERDICT: PASS" in r.stdout
         # the emitted verifier left no sentinel
-        emitted = open(os.path.join(d, "verify_build_vsa_offline.py")).read()
+        with open(os.path.join(d, "verify_build_vsa_offline.py")) as stream:
+            emitted = stream.read()
         assert "__NOUS_RELEASE_PINNED_PUBKEY_B64__" not in emitted
 
 
@@ -208,7 +209,8 @@ def test_emitted_verifier_policy_matches_module():
     ).decode()
     with tempfile.TemporaryDirectory() as d:
         bv.emit_build_vsa_verifier(d, pub)
-        src = open(os.path.join(d, "verify_build_vsa_offline.py")).read()
+        with open(os.path.join(d, "verify_build_vsa_offline.py")) as stream:
+            src = stream.read()
         import importlib.util
 
         p = os.path.join(d, "verify_build_vsa_offline.py")

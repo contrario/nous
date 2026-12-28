@@ -64,6 +64,7 @@ import os
 import secrets
 import time
 import uuid
+from contextlib import ExitStack
 from datetime import datetime, timedelta, timezone
 
 from cryptography.hazmat.primitives import serialization
@@ -371,47 +372,51 @@ class TraceBridge:
                     "deployment-approved runtime identity is verified "
                     "against the live signer, which must own a persistent key")
         self.anch = _Key.load_or_create(os.path.join(keys_dir, "anchor_sim.pem"))
-        if signer_socket is None:
-            self.rt = _Key.generate()
-            self._signer_client = None
-        else:
-            from uds_signer_client import UdsSignerClient
-            self._signer_client = UdsSignerClient(signer_socket)
-            self.rt = _RuntimeKeyProxy(
-                self._signer_client.key_id,
-                bytes.fromhex(self._signer_client.public_key_hex),
-                self._signer_client)
+        with ExitStack() as resources:
+            if signer_socket is None:
+                self.rt = _Key.generate()
+                self._signer_client = None
+            else:
+                from uds_signer_client import UdsSignerClient
+                self._signer_client = UdsSignerClient(signer_socket)
+                resources.callback(self._signer_client.close)
+                self.rt = _RuntimeKeyProxy(
+                    self._signer_client.key_id,
+                    bytes.fromhex(self._signer_client.public_key_hex),
+                    self._signer_client)
 
-        self._salts = set()
-        self._events = []
-        self._ehashes = []
-        self._prev = "0" * 64
-        self._last_ckpt_seq = 0
-        # __s257_f4_cadence_state_v1__ SPEC 9 cadence
-        self._ckpt_every = checkpoint_every_events
-        self._ckpt_deadline = time.monotonic() + _CKPT_MAX_ELAPSED_S
-        self._in_checkpoint = False
-        self._obligations_by_label = {}
-        self._finalized = False
+            self._salts = set()
+            self._events = []
+            self._ehashes = []
+            self._prev = "0" * 64
+            self._last_ckpt_seq = 0
+            # __s257_f4_cadence_state_v1__ SPEC 9 cadence
+            self._ckpt_every = checkpoint_every_events
+            self._ckpt_deadline = time.monotonic() + _CKPT_MAX_ELAPSED_S
+            self._in_checkpoint = False
+            self._obligations_by_label = {}
+            self._finalized = False
 
-        if policy_pack is not None:
-            self._load_signed_policy_pack(policy_pack)
-        else:
-            self._build_and_sign_manifests(obligations, runtime_key_validity_s)
+            if policy_pack is not None:
+                self._load_signed_policy_pack(policy_pack)
+            else:
+                self._build_and_sign_manifests(obligations, runtime_key_validity_s)
 
-        if self._signer_client is None:
-            self.signer = InProcessSigner(self.rt)
-        else:
-            self.signer = self._signer_client
-        self._trace_f = open(os.path.join(self.pack, "trace.ndjson"), 'a')
+            if self._signer_client is None:
+                self.signer = InProcessSigner(self.rt)
+            else:
+                self.signer = self._signer_client
+            self._trace_f = resources.enter_context(
+                open(os.path.join(self.pack, "trace.ndjson"), "a"))
 
-        self._emit("run_start", {
-            "obligation_manifest_hash": self._obl_hash.hex(),
-            "keys_manifest_hash": self._keys_hash.hex(),
-            "dossier_ref": dossier_ref,
-            "producer": producer,
-            "anchoring": self._anchoring,
-            "tolerance_s": tolerance_s})
+            self._emit("run_start", {
+                "obligation_manifest_hash": self._obl_hash.hex(),
+                "keys_manifest_hash": self._keys_hash.hex(),
+                "dossier_ref": dossier_ref,
+                "producer": producer,
+                "anchoring": self._anchoring,
+                "tolerance_s": tolerance_s})
+            self._resources = resources.pop_all()
 
     def _build_and_sign_manifests(self, obligations,
                                   runtime_key_validity_s):
@@ -546,17 +551,20 @@ class TraceBridge:
         return self
 
     def __exit__(self, exc_type, exc, tb):
-        if self._finalized:
+        if self._finalized or self._trace_f.closed:
             return False
-        if exc_type is not None:
-            try:
-                self.error(kind=exc_type.__name__, message=str(exc)[:500])
-                self.finalize(outcome="error")
-            except Exception:
-                pass
+        try:
+            if exc_type is not None:
+                try:
+                    self.error(kind=exc_type.__name__, message=str(exc)[:500])
+                    self.finalize(outcome="error")
+                except Exception:
+                    pass
+                return False
+            self.finalize(outcome="completed")
             return False
-        self.finalize(outcome="completed")
-        return False
+        finally:
+            self._resources.close()
 
     def _emit(self, etype, body, payload_refs=None, obligation_ref=None):
         if self._finalized:
@@ -818,12 +826,16 @@ class TraceBridge:
     def finalize(self, outcome="completed"):
         if self._finalized:
             return self.pack
-        self._emit("run_end", {"outcome": outcome,
-                               "events_total": len(self._events)})
-        self.checkpoint()
-        self._finalized = True
-        self._trace_f.close()
-        return self.pack
+        if self._trace_f.closed:
+            raise TraceBridgeError("bridge closed without successful finalization")
+        try:
+            self._emit("run_end", {"outcome": outcome,
+                                   "events_total": len(self._events)})
+            self.checkpoint()
+            self._finalized = True
+            return self.pack
+        finally:
+            self._resources.close()
 
     def erase_content(self, payload_hash):
         """GDPR erasure: content payloads only. Evidence is non-erasable

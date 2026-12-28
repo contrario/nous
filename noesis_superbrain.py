@@ -8,9 +8,8 @@ v2.0: HTTP API via localhost:8900 (SSH tunnel to Oracle Server)
 v1.0: Direct SSH (11s latency) → deprecated
 """
 from __future__ import annotations
-import asyncio, json, logging, os, time
+import asyncio, logging, os, time
 from dataclasses import dataclass, field
-from typing import Any, Optional
 import httpx
 logger = logging.getLogger("noesis.superbrain")
 SUPERBRAIN_API = os.environ.get("SUPERBRAIN_API_URL", "http://localhost:8900")
@@ -127,7 +126,7 @@ def _patch_telegram():
         try:
             r=self.engine.superbrain_think(txt.strip())
             if "error" in r: return f"Error: {r['error']}"
-            return f"Hybrid: {txt.strip()[:50]}\nSource: {r['source']}\nScore: {r['noesis_score']}\nSB: {r['superbrain_chunks']} chunks {','.join(r['superbrain_domains'][:3])}\n{rr['latency_ms']}ms\n\n{r['merged_response'][:2000]}"
+            return f"Hybrid: {txt.strip()[:50]}\nSource: {r['source']}\nScore: {r['noesis_score']}\nSB: {r['superbrain_chunks']} chunks {','.join(r['superbrain_domains'][:3])}\n{r['latency_ms']}ms\n\n{r['merged_response'][:2000]}"
         except Exception as e: return f"Error: {e}"
     def _cmd_dom(self,cid,txt):
         try:

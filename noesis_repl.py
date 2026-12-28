@@ -24,8 +24,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import sys
-import time
 from pathlib import Path
 
 from noesis_engine import NoesisEngine

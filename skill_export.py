@@ -42,13 +42,7 @@ from pydantic import (
     model_validator,
 )
 
-from ast_nodes import (
-    LawCost,
-    MindNode,
-    NousProgram,
-    SoulNode,
-    WorldNode,
-)
+from ast_nodes import LawCost, NousProgram, SoulNode, WorldNode
 
 
 NAME_RE: re.Pattern[str] = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")

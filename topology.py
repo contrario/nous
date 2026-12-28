@@ -14,10 +14,9 @@ import struct
 import tempfile
 import time
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
-from ast_nodes import NousProgram, TopologyNode, TopologyServerNode
+from ast_nodes import NousProgram, TopologyServerNode
 
 log = logging.getLogger("nous.topology")
 

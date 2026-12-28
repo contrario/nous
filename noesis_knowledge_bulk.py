@@ -5,12 +5,10 @@ Sources: CERN Glossary, Wikipedia (health, history, law, physics, philosophy)
 Author: Hlias Staurou + Claude | NOUS Project | April 2026
 """
 from __future__ import annotations
-import json
 import logging
 import sys
 import time
 from pathlib import Path
-from typing import Any
 
 import httpx
 

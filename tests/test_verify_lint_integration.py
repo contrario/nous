@@ -101,7 +101,7 @@ def test_verify_runs_lint_by_default() -> None:
     path = _tmp_nous(CLEAN_SRC)
     try:
         _, output = _run(_ns(path))
-        _check("default_runs_lint", "Lint:" in output, f"no Lint section in output")
+        _check("default_runs_lint", "Lint:" in output, "no Lint section in output")
     finally:
         Path(path).unlink()
 
@@ -110,7 +110,7 @@ def test_verify_no_lint_skips_section() -> None:
     path = _tmp_nous(CLEAN_SRC)
     try:
         _, output = _run(_ns(path, no_lint=True))
-        _check("nolint_no_lint_section", "Lint:" not in output, f"lint ran despite --no-lint")
+        _check("nolint_no_lint_section", "Lint:" not in output, "lint ran despite --no-lint")
     finally:
         Path(path).unlink()
 

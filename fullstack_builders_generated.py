@@ -1,26 +1,16 @@
-"""
-NOUS Generated Code — FullStackBuilders
-Auto-generated from .nous source. Do not edit manually.
-Runtime: Python 3.11+ asyncio | Event-Driven Architecture
+"""Maintained Python example for FullStackBuilders.
+
+The original .nous file is missing. Keep the historical module name for callers.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
-import time
 from typing import Any, Optional
 
-try:
-    from pydantic import BaseModel, Field
-except ImportError:
-    BaseModel = object
-    def Field(**kw): return kw.get('default')
+from pydantic import BaseModel
 
-from runtime import (
-    NousRuntime, SoulRunner, SoulWakeStrategy,
-    CircuitBreakerTripped, CostTracker, SenseCache,
-    ChannelRegistry, SenseExecutor, DistributedRuntime,
-)
+from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
 
 log = logging.getLogger('nous.runtime')
 
@@ -41,7 +31,7 @@ LISTENER_SOULS = ['SupabaseExpert']
 # ═══ Message Types ═══
 
 class SchemaRequest(BaseModel):
-    tables: str
+    tables: str | list[str]
     auth_flow: str
     realtime_needed: bool
     rls_requirements: str
@@ -102,13 +92,13 @@ class Soul_LovableExpert:
 
     async def instinct(self) -> None:
         """Instinct cycle for LovableExpert"""
-        context = await self._sense("memory_recall", _pos_0="lovable_patterns")
-        plan = BuildPlan(architecture="SPA + Supabase", pages=[], components=[], supabase_tables=[], auth_type="email_password", source=self)
-        await self._runtime.channels.send("LovableExpert_SchemaRequest", SchemaRequest(tables=plan.supabase_tables, auth_flow=plan.auth_type, realtime_needed=False, rls_requirements="user owns data", source=self))
+        await self._sense("memory_recall", _pos_0="lovable_patterns")
+        plan = BuildPlan(architecture="SPA + Supabase", pages=[], components=[], supabase_tables=[], auth_type="email_password", source=self.name)
+        await self._runtime.channels.send("LovableExpert_SchemaRequest", SchemaRequest(tables=plan.supabase_tables, auth_flow=plan.auth_type, realtime_needed=False, rls_requirements="user owns data", source=self.name))
         schema = await self._runtime.channels.receive("SupabaseExpert_SchemaReady")
         if not ((schema.rls_policies != "")):
             return
-        await self._runtime.channels.send("LovableExpert_PromptSequence", PromptSequence(step_number=1, prompt_text="Foundation: layout, routing, auth pages", mode="agent_mode", depends_on=null, source=self))
+        await self._runtime.channels.send("LovableExpert_PromptSequence", PromptSequence(step_number=1, prompt_text="Foundation: layout, routing, auth pages", mode="agent_mode", depends_on=None, source=self.name))
         self.apps_designed += 1
         await self._sense("memory_store", _pos_0="lovable_architecture", _pos_1=plan.architecture)
 
@@ -171,40 +161,22 @@ class Soul_SupabaseExpert:
     async def instinct(self) -> None:
         """Instinct cycle for SupabaseExpert"""
         request = await self._runtime.channels.receive("LovableExpert_SchemaRequest")
+        await self.deliver(request)
+
+    async def deliver(self, request: SchemaRequest) -> None:
         schema_sql = "CREATE TABLE..."
         rls = "CREATE POLICY..."
         if not ((rls != "")):
             return
         types = "interface Profile { id: string; ... }"
-        edge_fn = ("handle_new_user trigger" if (request.auth_flow != "none") else null)
-        await self._runtime.channels.send("SupabaseExpert_SchemaReady", SchemaReady(sql=schema_sql, rls_policies=rls, typescript_types=types, edge_functions=edge_fn, integration_notes="Sync types in Lovable after migration", source=self))
+        edge_fn = ("handle_new_user trigger" if (request.auth_flow != "none") else None)
+        await self._runtime.channels.send("SupabaseExpert_SchemaReady", SchemaReady(sql=schema_sql, rls_policies=rls, typescript_types=types, edge_functions=edge_fn, integration_notes="Sync types in Lovable after migration", source=self.name))
         self.schemas_designed += 1
         self.rls_policies_written += 1
         await self._sense("memory_store", _pos_0="supabase_schema", _pos_1=schema_sql)
 
     async def heal(self, error: Exception) -> bool:
-        error_type = type(error).__name__.lower()
-        if error_type == "timeout" or "timeout" in str(error).lower():
-            for _retry in range(3):
-                await asyncio.sleep(2 ** _retry)
-                try:
-                    await self.instinct()
-                    break
-                except Exception:
-                    continue
-            return True
-        elif error_type == "api_error" or "api_error" in str(error).lower():
-            await asyncio.sleep(HEARTBEAT_SECONDS * 1)
-            for _retry in range(1):
-                await asyncio.sleep(1)
-                try:
-                    await self.instinct()
-                    break
-                except Exception:
-                    continue
-            return True
-        elif error_type == "budget_exceeded" or "budget_exceeded" in str(error).lower():
-            log.info(f'{self.name}: hibernating until next cycle')
+        if type(error).__name__.lower() == "budget_exceeded" or "budget_exceeded" in str(error).lower():
             await asyncio.sleep(HEARTBEAT_SECONDS)
             return True
         log.warning(f'{self.name}: unhandled error: {error}')
@@ -237,6 +209,7 @@ def build_runtime() -> NousRuntime:
         wake_strategy=SoulWakeStrategy.LISTENER,
         instinct_fn=_soul_supabaseexpert.instinct,
         heal_fn=_soul_supabaseexpert.heal,
+        delivery_fn=_soul_supabaseexpert.deliver,
         listen_channel="LovableExpert_SchemaRequest",
         heartbeat_seconds=HEARTBEAT_SECONDS,
         tier="Tier0A",

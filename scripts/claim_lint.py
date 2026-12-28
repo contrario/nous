@@ -54,7 +54,7 @@ import sys
 import tokenize
 import tomllib
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Optional
@@ -854,7 +854,6 @@ def iter_files(root: Path, cfg: Config) -> Iterator[Path]:
         dirnames[:] = pruned
         for name in filenames:
             p = Path(dirpath) / name
-            rel = p.relative_to(root).as_posix()
             if not any(p.match(g) for g in cfg.include_globs):
                 continue
             if any(p.match(g) for g in cfg.exclude_globs):

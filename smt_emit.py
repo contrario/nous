@@ -39,7 +39,7 @@ from __future__ import annotations
 # __session64_smt_margin_v1__
 
 import hashlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import NamedTuple, Optional  # __phase2_stage8_at_most_seq_emit_v1__

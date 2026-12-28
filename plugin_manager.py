@@ -208,7 +208,6 @@ class PluginRegistry:
 
 
 def validate_sense_calls(program: Any, registry: PluginRegistry) -> PluginValidationResult:
-    from ast_nodes import SoulNode, LetNode, SenseCallNode
     result = PluginValidationResult()
     all_senses: set[str] = set()
     for soul in program.souls:
