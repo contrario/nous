@@ -40,6 +40,12 @@ These can stop a program that ran on 15.0.0, or change what it does:
 
 - In a program with a `topology` a listener is still not woken by the
   messages sent to it, as in 15.0.0.
+- `nous validate`, `nous compile` and `nous run` do not follow `import`, as
+  in 15.0.0. Nothing of the imported file is compiled, no error says so,
+  and a file that does not exist is not reported. Keep the souls and the
+  policies a program needs in one file.
+- The five `stdlib` packages name models that have no price here, so a
+  runtime built from them is refused.
 
 ### Fixed
 
