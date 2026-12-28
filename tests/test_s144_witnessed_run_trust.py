@@ -15,7 +15,6 @@ directly. Vocabulary per docs/STRATIFIED_TRUST_DESIGN.md.
 """
 from __future__ import annotations
 
-import hashlib
 from decimal import Decimal
 from datetime import datetime, timezone
 

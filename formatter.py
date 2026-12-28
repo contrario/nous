@@ -10,16 +10,11 @@ from typing import Any
 
 from ast_nodes import (
     NousProgram, WorldNode, LawNode, LawCost, LawCurrency, LawDuration,
-    LawConstitutional, LawBool, LawInt, SoulNode, MindNode,
-    MemoryNode, FieldDeclNode, InstinctNode, DnaNode, GeneNode,
-    HealNode, HealRuleNode, HealActionNode, HealStrategy,
-    MessageNode, MessageFieldNode, NervousSystemNode, RouteNode,
-    MatchRouteNode, MatchArmNode, FanInNode, FanOutNode, FeedbackNode,
-    EvolutionNode, MutateBlockNode, MutateStrategyNode,
-    PerceptionNode, PerceptionRuleNode,
-    NoesisConfigNode, ImportNode, TestNode, TestAssertNode,
-    LetNode, RememberNode, SpeakNode, GuardNode, SenseCallNode,
-    SleepNode, IfNode, ForNode,
+    LawConstitutional, LawBool, LawInt, SoulNode, MemoryNode, InstinctNode, DnaNode,
+    HealNode, HealActionNode, HealStrategy, MessageNode, NervousSystemNode, RouteNode,
+    MatchRouteNode, FanInNode, FanOutNode, FeedbackNode, EvolutionNode, PerceptionNode,
+    NoesisConfigNode, ImportNode, TestNode, LetNode, RememberNode, SpeakNode, GuardNode,
+    SenseCallNode, SleepNode, IfNode, ForNode,
 )
 from parser import parse_nous, parse_nous_file
 
@@ -233,7 +228,9 @@ def _fmt_heal_action(node: HealActionNode) -> str:
         case HealStrategy.ALERT:
             return f"alert({p['channel']})"
         case HealStrategy.SLEEP:
-            return f"sleep {p['cycles']}s"
+            if "duration" in p:
+                return f"sleep {p['duration']}"
+            return f"sleep {p['cycles']} cycle"
     return str(node.strategy.value)
 
 
@@ -266,12 +263,16 @@ def _fmt_statement(stmt: Any, depth: int) -> list[str]:
             return [f"{ind}speak @{stmt.target_world}::{stmt.message_type}({args})"]
         return [f"{ind}speak {stmt.message_type}({args})"]
     if isinstance(stmt, GuardNode):
-        return [f"{ind}guard {_fmt_expr(stmt.condition)}"]
+        line = f"{ind}guard {_fmt_expr(stmt.condition)}"
+        if stmt.else_action is not None:
+            action = _fmt_statement(stmt.else_action, depth)
+            return [line + " else " + action[0].lstrip(), *action[1:]]
+        return [line]
     if isinstance(stmt, SenseCallNode):
         args = _fmt_args(stmt.args)
         return [f"{ind}sense {stmt.tool_name}({args})"]
     if isinstance(stmt, SleepNode):
-        return [f"{ind}sleep {stmt.cycles}s"]
+        return [f"{ind}sleep {stmt.duration}"]
     if isinstance(stmt, IfNode):
         lines = [f"{ind}if {_fmt_expr(stmt.condition)} {{"]
         for s in stmt.then_body:

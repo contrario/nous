@@ -670,13 +670,13 @@ class NousRuntime:
         s = self.rlog.summary()
         b = self.budget.status
         lines = [
-            f"═══ NOUS Runtime Report ═══",
+            "═══ NOUS Runtime Report ═══",
             f"Mode:          {self.mode}",
             f"Total calls:   {s['total_calls']}",
             f"Total cost:    ${s['total_cost']:.4f}",
             f"Budget today:  ${b['today_spend']:.4f} / ${b['daily_limit']}",
             f"Budget month:  ${b['month_spend']:.4f} / ${b['monthly_limit']}",
-            f"",
+            "",
         ]
         if s["by_soul"]:
             lines.append("Per soul:")
@@ -706,7 +706,7 @@ async def demo_dry_run() -> None:
 
         sig = await rt.listen("Quant", "Scout_Signal", timeout=5)
         if sig:
-            decision = await rt.think("Quant", f"Analyze signal: {sig}. Calculate Kelly criterion and risk.")
+            await rt.think("Quant", f"Analyze signal: {sig}. Calculate Kelly criterion and risk.")
             await rt.speak("Quant", "Quant_Decision", {"action": "BUY", "size": 0.1, "risk": 0.3})
 
         dec = await rt.listen("Hunter", "Quant_Decision", timeout=5)
@@ -719,7 +719,7 @@ async def demo_dry_run() -> None:
 
     print("\n" + rt.report())
     rt.rlog.save(Path("/opt/aetherlang_agents/nous/runtime_dry_run.json"))
-    print(f"\nLog saved to runtime_dry_run.json")
+    print("\nLog saved to runtime_dry_run.json")
 
 
 async def demo_live() -> None:
@@ -749,7 +749,7 @@ async def demo_live() -> None:
 
     print("\n" + rt.report())
     rt.rlog.save(Path("/opt/aetherlang_agents/nous/runtime_live.json"))
-    print(f"\nLog saved to runtime_live.json")
+    print("\nLog saved to runtime_live.json")
     print(f"Budget: {json.dumps(rt.budget.status, indent=2)}")
 
 

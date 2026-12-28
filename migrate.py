@@ -4,11 +4,17 @@ pyproject py-modules: no wheel ships the import name migrate, which the
 distribution sqlalchemy-migrate also uses. It keeps
 "python3 migrate.py <path>" working in a checkout.
 """
-import sys
+from nous_migrate_config import (
+    Any, Optional, Path, annotations, re, sys,
+    config_to_soul, detect_model_name, detect_tier, extract_tools,
+    load_agent_config, main, migrate_directory, migrate_file,
+)
 
-from nous_migrate_config import *  # noqa: F401,F403
-from nous_migrate_config import (  # noqa: F401
-    config_to_soul, main, migrate_directory, migrate_file)
+__all__ = [
+    "Any", "Optional", "Path", "annotations", "re", "sys",
+    "config_to_soul", "detect_model_name", "detect_tier", "extract_tools",
+    "load_agent_config", "main", "migrate_directory", "migrate_file",
+]
 
 if __name__ == "__main__":
     sys.exit(main())

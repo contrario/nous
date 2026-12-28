@@ -1,4 +1,3 @@
-import re
 
 path = "/opt/aetherlang_agents/nous/nous.lark"
 with open(path, "r") as f:

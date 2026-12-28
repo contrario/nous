@@ -14,16 +14,12 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import sys
 import tempfile
 from pathlib import Path
 
-# Allow running from /opt/aetherlang_agents/nous directly
-sys.path.insert(0, "/opt/aetherlang_agents/nous")
-
-from replay_store import EventStore, HashChainBroken, GENESIS_HASH, _compute_hash
-from replay_runtime import ReplayContext, ReplayDivergence, build_context
+from replay_store import EventStore, GENESIS_HASH
+from replay_runtime import ReplayDivergence, build_context
 
 
 def test_append_and_chain() -> None:

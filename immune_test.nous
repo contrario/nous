@@ -15,7 +15,7 @@ message ProcessedResult {
 }
 
 soul Collector {
-    mind: claude-sonnet @ Tier0A
+    mind: claude-sonnet-4-6 @ Tier0A
     senses: [http_get]
     memory {
         collected: int = 0
@@ -45,7 +45,7 @@ soul Collector {
 }
 
 soul Processor {
-    mind: deepseek-v3 @ Tier1
+    mind: deepseek-flash @ Tier1
     senses: [http_post]
     memory {
         processed: int = 0
@@ -66,7 +66,7 @@ soul Processor {
 }
 
 soul Reporter {
-    mind: llama-8b @ Cerebras
+    mind: deepseek-flash @ Tier1
     senses: [http_post]
     memory {
         reports: int = 0

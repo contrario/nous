@@ -19,12 +19,10 @@ Author: Hlias Staurou + Claude | NOUS Project | April 2026
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 import os
 import re
 import time
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Optional
 
@@ -176,7 +174,7 @@ class ExtraKnowledge:
 
     def crypto(self, coin: str = "bitcoin") -> str:
         resp = _http_get(
-            f"https://api.coingecko.com/api/v3/simple/price",
+            "https://api.coingecko.com/api/v3/simple/price",
             params={"ids": coin, "vs_currencies": "usd,eur", "include_24hr_change": "true"},
         )
         if resp is None:
@@ -446,10 +444,10 @@ class TelegramBot:
             self.send("🤔 I don't know. Try `/learn` to teach me.", chat_id)
 
     def run(self) -> None:
-        print(f"  🧠 Νόηση Telegram Bot running...")
+        print("  🧠 Νόηση Telegram Bot running...")
         print(f"  Lattice: {self.engine.lattice.size} atoms")
         print(f"  Chat ID: {self.chat_id}")
-        print(f"  Ctrl+C to stop\n")
+        print("  Ctrl+C to stop\n")
 
         self.send("🧠 Νόηση online. /help for commands.")
 

@@ -30,12 +30,7 @@ from conformance import (
     verify_conformance,
 )
 from conformance_verifier import emit_conformance_verifier
-from manifest import (
-    load_or_create_keypair,
-    manifest_from_verify,
-    manifest_json,
-    sign_manifest,
-)
+from manifest import manifest_from_verify, manifest_json, sign_manifest
 from nous_trace import TraceEnvelope, TraceEvent, sign_trace
 from parser import parse_nous
 from pricing import load_pricing

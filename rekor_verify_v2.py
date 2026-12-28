@@ -24,7 +24,6 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
-import json
 
 from conformance_verifier import loads  # __an_js_strict_v1__
 from collections.abc import Mapping
@@ -309,3 +308,25 @@ def verify_rekor_v2_anchor(
         trusted_time=trusted_time,
         errors=tuple(errors),
     )
+
+
+def _verify_pce_receipt(pce_bytes: bytes, receipt_bytes: bytes) -> None:
+    receipt = loads(receipt_bytes, "pce.anchor.json [js:rv2.2]")
+    if not isinstance(receipt, dict):
+        raise ValueError("expected receipt object")
+    version = receipt.get("pce_anchor_schema_version")
+    if type(version) is not int or version != 1:
+        raise ValueError("unsupported receipt version")
+    if receipt.get("anchored_pce_sha256") != hashlib.sha256(pce_bytes).hexdigest():
+        raise ValueError("envelope digest mismatch")
+    block = receipt.get("rekor_v2")
+    if not isinstance(block, dict):
+        raise ValueError("missing inclusion record")
+    detail = verify_rekor_v2_anchor(
+        manifest_body_bytes=pce_bytes, block=block, trusted_log_keys=load_trusted_log_keys(),
+    )
+    if not detail.ok or (block.get("rfc3161_token_b64") is not None and not detail.timestamp_ok):
+        raise ValueError("invalid inclusion record")
+    token = base64.b64decode(receipt["pce_rfc3161_token_b64"], validate=True)
+    if not verify_rfc3161_timestamp(token_der=token, timestamped_data=pce_bytes).ok:
+        raise ValueError("invalid envelope timestamp")

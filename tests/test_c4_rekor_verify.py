@@ -48,12 +48,12 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 )
 
 import rekor_anchor_v2
-import rekor_check as rk
-import conformance_verifier as _cv
-rk.loads = _cv.loads  # __an_js_r2_v1__ the stand-in base gets the region's loads, as a base text gives it
 import tsa_client
 from rekor_verify_v2 import RekorAnchorV2
 from trace_bridge import TraceBridge
+from verifier_fragments import load_fragment
+
+rk = load_fragment("rekor_check")
 
 _ORIGIN = "test-log.example"
 _VERIFIER_PATH = _REPO / "trace" / "reference" / "verifier.py"

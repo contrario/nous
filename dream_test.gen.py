@@ -7,8 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
-from typing import Any, Optional
+from typing import Any
 
 try:
     from pydantic import BaseModel, Field
@@ -16,11 +15,7 @@ except ImportError:
     BaseModel = object
     def Field(**kw): return kw.get('default')
 
-from runtime import (
-    NousRuntime, SoulRunner, SoulWakeStrategy,
-    CircuitBreakerTripped, CostTracker, SenseCache,
-    ChannelRegistry, SenseExecutor, DistributedRuntime,
-)
+from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
 from dream_engine import DreamEngine, DreamConfig
 
 log = logging.getLogger('nous.runtime')
@@ -51,7 +46,8 @@ class Soul_Oracle:
     def __init__(self, runtime: NousRuntime) -> None:
         self.name = "Oracle"
         self._runtime = runtime
-        self.model = "claude-sonnet"
+        self._mood = None
+        self.model = "claude-sonnet-4-6"
         self.tier = "Tier0A"
         self.senses = ['http_get', 'dream_cache']
         self.cycle_count = 0
@@ -68,15 +64,17 @@ class Soul_Oracle:
 
     async def heal(self, error: Exception) -> bool:
         error_type = type(error).__name__.lower()
-        if error_type == "timeout" or "timeout" in str(error).lower():
+        if isinstance(error, TimeoutError) or error_type == "timeout" or "timeout" in str(error).lower():
+            _recovered = False
             for _retry in range(2):
                 await asyncio.sleep(2 ** _retry)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
-            return True
+            return _recovered
         log.warning(f'{self.name}: unhandled error: {error}')
         return False
 
@@ -89,6 +87,7 @@ def build_runtime() -> NousRuntime:
         heartbeat_seconds=HEARTBEAT_SECONDS,
         cost_ceiling=COST_CEILING,
     )
+    rt._message_contracts = (('Prediction', (('scenario', 'string', None), ('insight', 'string', None), ('confidence', 'float', '0.0'))),)
 
     _soul_oracle = Soul_Oracle(rt)
     rt.add_soul(SoulRunner(
@@ -99,6 +98,7 @@ def build_runtime() -> NousRuntime:
         listen_channel=None,
         heartbeat_seconds=HEARTBEAT_SECONDS,
         tier="Tier0A",
+        model="claude-sonnet-4-6",
     ))
 
 

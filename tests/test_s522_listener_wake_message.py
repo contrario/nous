@@ -66,14 +66,18 @@ def _drive(source: str) -> tuple[bool, int, int, int]:
 
     async def go() -> tuple[bool, int, int, int]:
         rt = mod.build_runtime()
-        runner = next(r for r in rt._runners if r.name == "Dst")
-        soul = runner._instinct.__self__
-        ch = await rt.channels.get(CHANNEL)
-        for n in VALUES:
-            await ch.send(mod.Note(n=n))
-        await _run(runner, rt.channels, lambda: not ch.pending)
-        return (runner._delivery is not None, soul.got, soul.total,
-                ch._total_received)
+        try:
+            runner = next(r for r in rt._runners if r.name == "Dst")
+            soul = runner._instinct.__self__
+            ch = await rt.channels.get(CHANNEL)
+            for n in VALUES:
+                await ch.send(mod.Note(n=n))
+            await _run(runner, rt.channels, lambda: not ch.pending)
+            return (runner._delivery is not None, soul.got, soul.total,
+                    ch._total_received)
+        finally:
+            if rt.replay_ctx.store is not None:
+                rt.replay_ctx.store.close()
 
     return asyncio.run(go())
 

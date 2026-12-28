@@ -42,7 +42,6 @@ its help says so, so no reader assumes the verifier catches split-view.
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 from pathlib import Path
 from typing import Optional, Sequence

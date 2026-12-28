@@ -54,9 +54,11 @@ Syntax highlighting, real-time validation, snippets, and LSP support for **NOUS 
 ## Requirements
 
 ### LSP Server
-The LSP requires Python 3.11+ with:
+
+Use Python 3.11 or later. From the repository root, install the server dependencies in the interpreter selected by `nous.pythonPath`.
+
 ```bash
-pip install pygls lark pydantic
+python -m pip install -e ".[lsp]"
 ```
 
 ### Settings

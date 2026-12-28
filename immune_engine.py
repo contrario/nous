@@ -14,7 +14,7 @@ import asyncio
 import hashlib
 import logging
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Callable, Coroutine, Optional
 
 log = logging.getLogger("nous.immune")
@@ -117,10 +117,7 @@ class AntibodyCache:
             ab.fail_count += 1
 
     def all_antibodies(self) -> list[Antibody]:
-        now = time.time()
-        expired = [k for k, v in self._cache.items() if v.is_expired]
-        for k in expired:
-            del self._cache[k]
+        self.purge_expired()
         return list(self._cache.values())
 
     def purge_expired(self) -> int:

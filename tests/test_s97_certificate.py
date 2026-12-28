@@ -261,7 +261,7 @@ _OP_KEY = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))  # __nt_v3_clas
 
 def test_offline_verifier_passes_conforming(pricing: _PricingTable) -> None:
     _spec_, man, tr, detail = _conforming(pricing)
-    from manifest import manifest_json, sign_manifest, load_or_create_keypair
+    from manifest import manifest_json, sign_manifest
     signed = sign_certificate(
         build_certificate(
             detail, tr, man, nous_version="5.13.0", issued_utc="t"
@@ -292,7 +292,7 @@ def test_offline_verifier_detects_trace_tamper(
     pricing: _PricingTable,
 ) -> None:
     _spec_, man, tr, detail = _conforming(pricing)
-    from manifest import manifest_json, sign_manifest, load_or_create_keypair
+    from manifest import manifest_json, sign_manifest
     signed = sign_certificate(
         build_certificate(
             detail, tr, man, nous_version="5.13.0", issued_utc="t"
@@ -446,7 +446,6 @@ def test_certify_cli_verdict_print(
 
 def _full_bundle_json(pricing: _PricingTable, tmp_path) -> tuple[str, str, str]:
     """Build a souls-bearing, signed (cert, trace, manifest) triple as JSON."""
-    import argparse  # noqa: F401
     from parser import parse_nous
     from manifest import (
         manifest_json as _manifest_json,

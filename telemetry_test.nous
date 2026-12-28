@@ -37,7 +37,7 @@ soul Scanner {
     }
     instinct {
         remember scan_count += 1
-        let result = sense http_get(url: "https://api.github.com/zen")
+        sense http_get(url: "https://api.github.com/zen")
         speak ScanResult(url: "test", status: 200)
     }
     heal {

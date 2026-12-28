@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,8 @@ name = "nous-lang"
 dynamic = ["version"]
 description = "NOUS (Νοῦς) — The Living Language for Agentic AI Systems"
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [
     {name = "Hlias Staurou", email = "support@nous-lang.org"},
@@ -17,7 +18,6 @@ keywords = ["ai", "agents", "language", "compiler", "evolution", "multi-agent", 
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -30,7 +30,7 @@ dependencies = [
     "httpx>=0.25.0",
     "pyyaml>=6.0",
     "python-dotenv>=1.0.0",
-    "cryptography>=42,<47",  # __session67_cryptography_base_v1__
+    "cryptography==51.0.1",  # __session67_cryptography_base_v1__
 ]
 
 [project.optional-dependencies]
@@ -39,7 +39,7 @@ server = ["fastapi>=0.104.0", "slowapi>=0.1.9", "uvicorn>=0.24.0"]
 # __smt_extra_v1__
 smt = ["z3-solver>=4.15.0,<4.17.0"]  # __cost_cap_phase4_smt_extra_v1__ + __session67_cryptography_demoted_v1__
 hot = ["pyflakes>=3.0.0"]
-dev = ["pyflakes>=3.0.0"]  # __s163_p5_pyflakes_extra_v1__
+dev = ["pyflakes>=3.0.0", "pytest>=8", "httpx2>=2,<3"]  # __s163_p5_pyflakes_extra_v1__
 all = ["nous-lang[lsp,server,smt,hot]"]
 
 [project.urls]
@@ -51,7 +51,7 @@ Documentation = "https://nous-lang.org/docs"
 nous = "cli:main"
 
 [tool.setuptools]
-packages = ["templates"]
+packages = ["templates", "stdlib.aggregator", "stdlib.logger", "stdlib.router", "stdlib.scheduler", "stdlib.watcher"]
 # __cc_pymodule_v1__
 py-modules = [
     "provenance",  # __s159_u1_provenance_pymodule_v1__
@@ -60,7 +60,7 @@ py-modules = [
     "codegen", "codegen_js", "runtime", "bridge", "nsp",
     "formatter", "profiler", "debugger", "repl", "test_runner",
     "plugin_manager", "registry", "workspace", "import_resolver",
-    "cross_world", "error_recovery", "watcher", "watch", "benchmarks",
+    "cross_world", "multiworld", "error_recovery", "watcher", "watch", "benchmarks",
     "docs_generator", "visualizer", "distributed", "wasm_builder",
     "self_compiler", "compiler_senses", "verifier", "natural_lang",
     "lsp_server", "behavioral_diff", "cost_oracle", "mcp_bridge",
@@ -155,6 +155,7 @@ version = {attr = "_version.__version__"}
 # __templates_package_v1__
 [tool.setuptools.package-data]
 templates = ["*.nous"]
+"*" = ["main.nous", "nous.toml"]
 
 # __grammar_lark_v1__ — ship nous.lark as installable data-file
 # Lives next to top-level py-modules (cli.py, parser.py, etc.) at install-time.

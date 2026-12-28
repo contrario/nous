@@ -4,8 +4,7 @@
 
 Six-element surface (routes excluded by design -- see SemanticSurface
 docstring). The codegen side recovers the surface from the EMITTED module
-via stdlib ast, so a passing test proves codegen emitted what the runner
-will consume, not merely that both read the same input.
+via stdlib ast, so the comparison checks emitted values against the runner.
 """
 from __future__ import annotations
 
@@ -260,22 +259,30 @@ def test_negative_control_detects_dropped_soul():
     assert runtime_surface != mutated
 
 
-def test_worldless_source_defaults_agree(tmp_path):
-    src = (
-        'soul Watcher {\n'
-        '    mind { model: "claude-haiku" tier: Tier1 }\n'
-        '    senses [ ]\n'
-        '}\n'
-    )
-    try:  # __session87_g1_worldless_skip_v1__
-        program = parse_nous(src)
-    except Exception:
-        pytest.skip("minimal world-less source did not parse on this build")
+_DEFAULTS_SOUL = """
+soul Watcher {
+    mind: deepseek-v4-flash @ Tier1
+    heal { on error => retry(2, error) }
+}
+"""
+
+
+def test_worldless_source_defaults_agree():
+    program = parse_nous(_DEFAULTS_SOUL)
     result = validate_program(program)
-    if not result.ok:
-        pytest.skip("minimal world-less source did not validate on this build")
-    if not _gate_clean(program):
-        pytest.skip("minimal world-less source not gate-clean on this build")
+    assert [error.code for error in result.errors] == ["W001"]
+    _check_default_surface(program)
+
+
+def test_empty_world_defaults_agree():
+    program = parse_nous("world Test {}\n" + _DEFAULTS_SOUL)
+    result = validate_program(program)
+    assert result.ok, result.errors
+    _check_default_surface(program)
+
+
+def _check_default_surface(program):
+    assert_no_undefined_names(NousCodeGen(program).generate())
     runtime_surface = derive_runtime_surface(program)
     codegen_surface = derive_codegen_surface(program)
     assert runtime_surface == codegen_surface

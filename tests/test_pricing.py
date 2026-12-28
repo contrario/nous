@@ -25,10 +25,7 @@ from textwrap import dedent
 import pytest
 
 from pricing import (
-    PricingEntry,
     PricingTable,
-    STALENESS_ERROR_DAYS_UNDER_SMT,
-    STALENESS_WARN_DAYS,
     get_price_for_smt,
     lifecycle_status,
     load_pricing,

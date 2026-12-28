@@ -10,13 +10,16 @@ import logging
 import re
 import sys
 from pathlib import Path
-from typing import Any, Optional
 
-from lark import Lark, Token
 from lark.exceptions import UnexpectedCharacters, UnexpectedToken
 
-from pygls.server import LanguageServer
-from pygls.lsp import types
+from lsprotocol import types
+try:
+    from pygls.lsp.server import LanguageServer
+except ModuleNotFoundError as exc:
+    if exc.name != "pygls.lsp.server":
+        raise
+    from pygls.server import LanguageServer
 
 NOUS_VERSION = "1.8.0"
 log = logging.getLogger("nous.lsp")
@@ -24,11 +27,8 @@ log = logging.getLogger("nous.lsp")
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 try:
-    from ast_nodes import (
-        NousProgram, WorldNode, SoulNode, MessageNode,
-        TopologyNode, TopologyServerNode,
-    )
-    from parser import parse_nous, NousTransformer, GRAMMAR_PATH
+    from ast_nodes import NousProgram
+    from parser import parse_nous
     from validator import validate_program
     HAS_NOUS = True
 except ImportError:
@@ -105,6 +105,7 @@ class NousLanguageServer(LanguageServer):
         return self._programs.get(uri)
 
     def parse_and_validate(self, uri: str, source: str) -> list[types.Diagnostic]:
+        self._programs.pop(uri, None)
         self._source_cache[uri] = source
         diagnostics: list[types.Diagnostic] = []
 
@@ -350,32 +351,41 @@ class NousLanguageServer(LanguageServer):
 server = NousLanguageServer()
 
 
+def _publish(uri: str, diagnostics: list[types.Diagnostic]) -> None:
+    if hasattr(server, "text_document_publish_diagnostics"):
+        server.text_document_publish_diagnostics(
+            types.PublishDiagnosticsParams(uri=uri, diagnostics=diagnostics)
+        )
+    else:
+        server.publish_diagnostics(uri, diagnostics)
+
+
+def _refresh(uri: str) -> None:
+    source = server.workspace.get_text_document(uri).source
+    _publish(uri, server.parse_and_validate(uri, source))
+
+
 @server.feature(types.TEXT_DOCUMENT_DID_OPEN)
 def did_open(params: types.DidOpenTextDocumentParams) -> None:
-    uri = params.text_document.uri
-    source = params.text_document.text
-    diagnostics = server.parse_and_validate(uri, source)
-    server.publish_diagnostics(uri, diagnostics)
+    _refresh(params.text_document.uri)
 
 
 @server.feature(types.TEXT_DOCUMENT_DID_SAVE)
 def did_save(params: types.DidSaveTextDocumentParams) -> None:
-    uri = params.text_document.uri
-    source = server._source_cache.get(uri)
-    if source is None:
-        return
-    diagnostics = server.parse_and_validate(uri, source)
-    server.publish_diagnostics(uri, diagnostics)
+    _refresh(params.text_document.uri)
 
 
 @server.feature(types.TEXT_DOCUMENT_DID_CHANGE)
 def did_change(params: types.DidChangeTextDocumentParams) -> None:
+    _refresh(params.text_document.uri)
+
+
+@server.feature(types.TEXT_DOCUMENT_DID_CLOSE)
+def did_close(params: types.DidCloseTextDocumentParams) -> None:
     uri = params.text_document.uri
-    for change in params.content_changes:
-        if hasattr(change, "text"):
-            source = change.text
-            diagnostics = server.parse_and_validate(uri, source)
-            server.publish_diagnostics(uri, diagnostics)
+    server._programs.pop(uri, None)
+    server._source_cache.pop(uri, None)
+    _publish(uri, [])
 
 
 @server.feature(types.TEXT_DOCUMENT_COMPLETION, types.CompletionOptions(trigger_characters=[".", ":", "@"]))

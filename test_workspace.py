@@ -5,14 +5,17 @@ Tests nous.toml discovery, file discovery, merge, validate, typecheck.
 from __future__ import annotations
 
 import shutil
-import sys
 import tempfile
 from pathlib import Path
 
 from workspace import (
-    WorkspaceConfig, Workspace, find_workspace_root,
-    load_config, discover_files, init_workspace,
-    open_workspace, print_workspace_report,
+    Workspace,
+    find_workspace_root,
+    load_config,
+    discover_files,
+    init_workspace,
+    open_workspace,
+    print_workspace_report,
 )
 
 
@@ -132,10 +135,7 @@ def test_parse_and_merge() -> None:
 
 
 def test_workspace_build_gate_alpha() -> None:
-    ga_path = Path("/opt/aetherlang_agents/nous/gate_alpha.nous")
-    if not ga_path.exists():
-        print("  ⊘ test_workspace_build_gate_alpha (skipped)")
-        return
+    ga_path = Path(__file__).resolve().with_name("gate_alpha.nous")
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
         shutil.copy(ga_path, tmp / "gate_alpha.nous")
@@ -216,4 +216,4 @@ if __name__ == "__main__":
     test_duplicate_soul_warning()
     test_open_workspace()
     test_test_file_exclusion()
-    print(f"\n  ═══ ALL 8/8 TESTS PASS ═══\n")
+    print("\n  ═══ ALL 8/8 TESTS PASS ═══\n")

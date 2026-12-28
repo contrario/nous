@@ -91,7 +91,6 @@ def run_benchmark() -> None:
 
     # === 3. SCALING TEST ===
     print("═══ 3. Scaling Test ═══\n")
-    engine2 = NoesisEngine()
     scaling_text = "The quick brown fox jumps over the lazy dog near the river bank. " * 10
     sizes = [10, 50, 100, 500, 1000]
     for n in sizes:
@@ -113,7 +112,6 @@ def run_benchmark() -> None:
     engine3 = NoesisEngine()
     for text in CORPUS * 3:
         engine3.learn(text, source="evo_test")
-    before = engine3.lattice.size
     t4 = time.perf_counter()
     result = engine3.evolve(min_confidence=0.1, min_usage=0)
     evo_time = (time.perf_counter() - t4) * 1000
@@ -156,8 +154,8 @@ def run_benchmark() -> None:
     print(f"║  Atoms:       {engine.lattice.size:5d}                           ║")
     print(f"║  Memory:      {mem_mb:5.1f} MB                         ║")
     print(f"║  Disk:        {file_size/1024:5.1f} KB                         ║")
-    print(f"║  GPU needed:  0                               ║")
-    print(f"║  Parameters:  0                               ║")
+    print("║  GPU needed:  0                               ║")
+    print("║  Parameters:  0                               ║")
     print("╚═══════════════════════════════════════════════╝")
     save_path.unlink(missing_ok=True)
 

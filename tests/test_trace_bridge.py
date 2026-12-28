@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-import json, os, shutil, subprocess, sys
+import json, os, shutil, subprocess, sys, tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO)
-from trace_bridge import TraceBridge, jcs, jcs_hash
+from trace_bridge import TraceBridge, TraceBridgeError, jcs, jcs_hash
 
 VER = os.path.join(REPO, "trace", "reference", "verifier.py")
-ROOT = "/tmp/trace_bridge_test"
+
 
 PRED_LIMIT = {"op": "or", "args": [
     {"op": "<=", "left": {"var": "amount_eur_cents"}, "right": {"int": 50000}},
@@ -57,17 +57,21 @@ def build_pack(pack, keys):
 
 
 def main():
-    shutil.rmtree(ROOT, ignore_errors=True)
-    keys = os.path.join(ROOT, "keys")
+    with tempfile.TemporaryDirectory(prefix="trace_bridge_") as root:
+        run_cases(root)
 
-    pack = os.path.join(ROOT, "p_valid")
+
+def run_cases(root):
+    keys = os.path.join(root, "keys")
+
+    pack = os.path.join(root, "p_valid")
     v1, v2 = build_pack(pack, keys)
     code, rep = run_verifier(pack)
     print("T1 valid:", code, rep["verdict"], "verdicts:", v1, v2,
           "recomputed:", rep.get("recomputed"))
     assert code == 0 and rep["verdict"] == "VALID" and v1 == v2 == "pass"
 
-    pack = os.path.join(ROOT, "p_fail_verdict")
+    pack = os.path.join(root, "p_fail_verdict")
     with TraceBridge(pack, "a", OBLS, keys) as tb:
         v = tb.policy_check("max_refund_without_human",
                             {"amount_eur_cents": 99000, "human_approved": False})
@@ -75,7 +79,7 @@ def main():
     print("T2 honest-fail:", code, rep["verdict"], "verdict:", v)
     assert code == 0 and v == "fail"
 
-    pack = os.path.join(ROOT, "p_crash")
+    pack = os.path.join(root, "p_crash")
     child = (
         "import os, sys, time\n"
         "sys.path.insert(0, %r)\n"
@@ -84,19 +88,21 @@ def main():
         "tb.tool_call('t', 'ad', input_bytes=b'{}')\n"
         "print('READY', flush=True)\n"
         "time.sleep(30)\n" % (REPO, pack, keys))
-    p = subprocess.Popen([sys.executable, "-c", child],
-                         stdout=subprocess.PIPE, text=True)
-    line = p.stdout.readline()
-    assert "READY" in line
-    p.kill(); p.wait()
+    with subprocess.Popen([sys.executable, "-c", child],
+                          stdout=subprocess.PIPE, text=True) as p:
+        try:
+            assert "READY" in p.stdout.readline()
+        finally:
+            p.kill()
     code, rep = run_verifier(pack)
     print("T3 crash:", code, rep["verdict"], rep.get("flags"))
     assert code == 10 and rep["verdict"] == "INTEGRITY-OK/INCOMPLETE"
 
-    pack_t = os.path.join(ROOT, "p_tamper")
-    shutil.copytree(os.path.join(ROOT, "p_valid"), pack_t)
+    pack_t = os.path.join(root, "p_tamper")
+    shutil.copytree(os.path.join(root, "p_valid"), pack_t)
     tf = os.path.join(pack_t, "trace.ndjson")
-    ev = [json.loads(l) for l in open(tf) if l.strip()]
+    with open(tf) as stream:
+        ev = [json.loads(line) for line in stream if line.strip()]
     ev[1]["body"]["model"] = "gpt-99"
     with open(tf, 'w') as f:
         for e in ev:
@@ -105,7 +111,7 @@ def main():
     print("T4 tamper:", code, rep["verdict"])
     assert code == 20 and "SIG_INVALID" in rep["verdict"]
 
-    pack_e = os.path.join(ROOT, "p_erase")
+    pack_e = os.path.join(root, "p_erase")
     build_pack(pack_e, keys)
     cdir = os.path.join(pack_e, "payloads", "content")
     victim = sorted(os.listdir(cdir))[0]
@@ -114,12 +120,14 @@ def main():
     print("T5 erase:", code, rep["verdict"], "erased:", len(rep.get("erased", [])))
     assert code == 0 and rep["verdict"] == "VALID" and len(rep["erased"]) == 1
 
-    try:
-        tb = TraceBridge(os.path.join(ROOT, "p_float"), "a", [], keys)
-        tb._emit("tool_call", {"temperature": 0.7})
-        print("T6 float: NOT refused"); sys.exit(1)
-    except Exception as e:
-        print("T6 float refused at producer:", type(e).__name__)
+    with TraceBridge(os.path.join(root, "p_float"), "a", [], keys) as tb:
+        try:
+            tb._emit("tool_call", {"temperature": 0.7})
+        except TraceBridgeError as e:
+            assert "FLOAT_IN_SIGNED" in str(e)
+            print("T6 float refused at producer:", type(e).__name__)
+        else:
+            raise AssertionError("float accepted")
 
     print("ALL BRIDGE TESTS PASS")
 

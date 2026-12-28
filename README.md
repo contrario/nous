@@ -60,7 +60,7 @@ pip install 'nous-lang[hot]'
 pip install 'nous-lang[all]'
 ```
 
-Requirements: Python 3.11+. The `[smt]` extra pulls `z3-solver`. `cryptography` (used for Ed25519 signing) is a base dependency since v4.17.0.
+Requirements: Python 3.11+. The `[smt]` extra pulls `z3-solver`. NOUS requires `cryptography==51.0.1` for this build. Install in a separate environment if another package needs a different version.
 
 ## 60-second quick start
 
@@ -322,11 +322,11 @@ NOUS is developed under a non-standard model: single maintainer, chat-driven, id
 
 Security issues should be reported via GitHub Security Advisories, not public issues.
 
-## Stats (v15.0.0)  <!-- __s323_readme_version_current_v1__ -->
+## Project checks and formats (v15.0.0 candidate)  <!-- __s323_readme_version_current_v1__ -->
 
 | Metric | Value |
 |---|---|
-| Tests | 5977 passing, floor 5976 (PYTEST_FLOOR enforced) |
+| Tests | Release minimum of 5976 passes (`PYTEST_FLOOR`) |
 | Regression | byte-identical harness, 0 baseline drift |
 | Shipped templates | 12 (`nous templates list`) |
 | Grammar | Lark LALR, bilingual EN+GR |
@@ -350,6 +350,6 @@ The MIT License covers the source code. Trademark rights over "NOUS", "Noosphere
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md). Latest release: [v15.0.0](https://github.com/contrario/nous/releases/tag/v15.0.0).  <!-- __s323_readme_version_current_v1__ -->
+See [CHANGELOG.md](CHANGELOG.md). Candidate v15.0.0 is unreleased.  <!-- __s323_readme_version_current_v1__ -->
 <!-- __session89_readme_freshen_v1__ -->
 <!-- __s94_readme_v5_11_0_sync_v1__ -->

@@ -18,7 +18,6 @@ satisfies the producer's sha-bearing-field-moved check.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 

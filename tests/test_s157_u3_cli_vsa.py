@@ -10,7 +10,6 @@ import json
 import subprocess
 from _v3pin import vsa_pin_args  # __nt_v3_classes_tests_v1__
 import sys
-from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,

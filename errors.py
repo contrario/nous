@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from lark.exceptions import UnexpectedCharacters, UnexpectedToken, UnexpectedInput
+from lark.exceptions import UnexpectedCharacters, UnexpectedToken
 
 
 NOUS_KEYWORDS: list[str] = [
@@ -139,7 +139,7 @@ def format_parse_error(exc: Exception, source: str, filename: str = "<stdin>") -
             else:
                 parts.append(f"  Unexpected character '{token}'.")
         else:
-            parts.append(f"  Unexpected character at this position.")
+            parts.append("  Unexpected character at this position.")
 
         allowed = exc.allowed or set()
         if allowed:
@@ -166,7 +166,7 @@ def format_parse_error(exc: Exception, source: str, filename: str = "<stdin>") -
             else:
                 parts.append(f"  Unexpected token '{token_str}'.")
         else:
-            parts.append(f"  Unexpected token at this position.")
+            parts.append("  Unexpected token at this position.")
 
         expected = exc.expected or set()
         if expected:

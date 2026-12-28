@@ -11,7 +11,6 @@ import json
 import logging
 import re
 import sys
-from io import TextIOWrapper
 from pathlib import Path
 from typing import Any, Optional
 
@@ -200,7 +199,6 @@ class NousDocument:
         if prefix.endswith(".") or "." in prefix.split()[-1] if prefix.split() else False:
             last_word = prefix.split()[-1] if prefix.split() else ""
             if "." in last_word:
-                obj_name = last_word.split(".")[0]
                 for soul_name, fields in self.memory_fields.items():
                     for f in fields:
                         items.append(_completion(f["name"], 5, detail=f"{f['type']}"))

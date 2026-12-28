@@ -31,7 +31,6 @@ from ast_nodes import (
 )
 from pricing import PricingTable
 from verifier import NousVerifier, verify_program
-import smt_verify
 from smt_verify import VerifyResult
 
 

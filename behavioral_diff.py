@@ -11,32 +11,27 @@ Usage:
 from __future__ import annotations
 
 import json
-import sys
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Any, Optional
 
-from ast_nodes import (
-    NousProgram, SoulNode, MessageNode, Tier,
-    RouteNode, MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
-)
+from ast_nodes import FieldDeclNode, NousProgram, SoulNode
 
 
-TIER_COSTS: dict[str, dict[str, float]] = {
-    "Tier0A": {"input_per_1k": 0.00025, "output_per_1k": 0.00125},
-    "Tier0B": {"input_per_1k": 0.0005, "output_per_1k": 0.0025},
-    "Tier1":  {"input_per_1k": 0.003, "output_per_1k": 0.015},
-    "Tier2":  {"input_per_1k": 0.005, "output_per_1k": 0.025},
-    "Tier3":  {"input_per_1k": 0.015, "output_per_1k": 0.075},
-    "Groq":      {"input_per_1k": 0.0003, "output_per_1k": 0.001},
-    "Together":  {"input_per_1k": 0.0005, "output_per_1k": 0.002},
-    "Fireworks": {"input_per_1k": 0.0002, "output_per_1k": 0.0008},
-    "Cerebras":  {"input_per_1k": 0.0001, "output_per_1k": 0.0004},
-}
+AVG_INPUT_TOKENS = 500
+AVG_OUTPUT_TOKENS = 200
 
-AVG_INPUT_TOKENS: float = 0.5
-AVG_OUTPUT_TOKENS: float = 0.2
+
+def display_price(value: float | None) -> str:
+    return "unavailable" if value is None else f"${value:.6f}"
+
+
+def _total(values: list[float | None]) -> float | None:
+    if None in values:
+        return None
+    return sum(v for v in values if v is not None)
 
 
 class Severity(str, Enum):
@@ -66,18 +61,22 @@ class DiffItem:
 @dataclass
 class CostProjection:
     soul_name: str
-    old_cost: float
-    new_cost: float
+    old_cost: float | None
+    new_cost: float | None
 
     @property
-    def delta(self) -> float:
+    def delta(self) -> float | None:
+        if self.old_cost is None or self.new_cost is None:
+            return None
         return self.new_cost - self.old_cost
 
     @property
-    def delta_pct(self) -> float:
+    def delta_pct(self) -> float | None:
+        if self.old_cost is None or self.new_cost is None:
+            return None
         if self.old_cost == 0:
             return 100.0 if self.new_cost > 0 else 0.0
-        return (self.delta / self.old_cost) * 100
+        return ((self.new_cost - self.old_cost) / self.old_cost) * 100
 
 
 @dataclass
@@ -93,12 +92,17 @@ class BehavioralDiffResult:
     messages_removed: list[str] = field(default_factory=list)
 
     @property
-    def total_old_cost(self) -> float:
-        return sum(c.old_cost for c in self.cost_projections)
+    def total_old_cost(self) -> float | None:
+        return _total([c.old_cost for c in self.cost_projections])
 
     @property
-    def total_new_cost(self) -> float:
-        return sum(c.new_cost for c in self.cost_projections)
+    def total_new_cost(self) -> float | None:
+        return _total([c.new_cost for c in self.cost_projections])
+
+    @property
+    def total_delta(self) -> float | None:
+        old, new = self.total_old_cost, self.total_new_cost
+        return None if old is None or new is None else new - old
 
     @property
     def has_critical(self) -> bool:
@@ -114,10 +118,10 @@ class BehavioralDiffResult:
             "cost": {
                 "old_total": self.total_old_cost,
                 "new_total": self.total_new_cost,
-                "delta": self.total_new_cost - self.total_old_cost,
+                "delta": self.total_delta,
                 "per_soul": [
                     {"soul": c.soul_name, "old": c.old_cost, "new": c.new_cost,
-                     "delta": c.delta, "delta_pct": round(c.delta_pct, 1)}
+                     "delta": c.delta, "delta_pct": None if c.delta_pct is None else round(c.delta_pct, 1)}
                     for c in self.cost_projections
                 ],
             },
@@ -129,12 +133,19 @@ class BehavioralDiffResult:
         }
 
 
-def _estimate_soul_cost(soul: SoulNode) -> float:
-    if not soul.mind:
+def _estimate_soul_cost(soul: SoulNode | None, side: str, result: BehavioralDiffResult) -> float | None:
+    from runtime import UnpriceableSoulModel, estimate_call_cost
+
+    if not soul or not soul.mind:
         return 0.0
     tier = soul.mind.tier.value if soul.mind.tier else "Tier1"
-    costs = TIER_COSTS.get(tier, TIER_COSTS["Tier1"])
-    return (AVG_INPUT_TOKENS * costs["input_per_1k"]) + (AVG_OUTPUT_TOKENS * costs["output_per_1k"])
+    try:
+        return estimate_call_cost(AVG_INPUT_TOKENS, AVG_OUTPUT_TOKENS, tier, soul.mind.model)
+    except UnpriceableSoulModel as exc:
+        result.items.append(DiffItem("cost", Severity.WARN,
+                                     f"Soul {soul.name}: {side} price unavailable",
+                                     f"{exc.model} ({exc.reason})"))
+        return None
 
 
 def _get_routes(program: NousProgram) -> list[tuple[str, str]]:
@@ -206,14 +217,10 @@ def _get_soul_senses(soul: SoulNode) -> set[str]:
     return set(soul.senses) if soul.senses else set()
 
 
-def _get_soul_memory_fields(soul: SoulNode) -> dict[str, str]:
-    fields: dict[str, str] = {}
-    if soul.memory:
-        for f in soul.memory:
-            name = f.name if hasattr(f, "name") else str(f)
-            ftype = f.type if hasattr(f, "type") else "unknown"
-            fields[name] = str(ftype)
-    return fields
+def _get_soul_memory_fields(soul: SoulNode) -> dict[str, FieldDeclNode]:
+    if soul.memory is None:
+        return {}
+    return {f.name: f for f in soul.memory.fields}
 
 
 def _get_cost_ceiling(program: NousProgram) -> Optional[float]:
@@ -252,7 +259,7 @@ def behavioral_diff(old_program: NousProgram, new_program: NousProgram) -> Behav
         result.items.append(DiffItem("protocol", Severity.WARN, f"Message type removed: {name}",
                                      "Souls speaking/listening to this type will fail"))
 
-    common_souls = set(old_souls.keys()) & set(new_souls.keys())
+    common_souls = sorted(old_souls.keys() & new_souls.keys())
     for name in common_souls:
         old_s = old_souls[name]
         new_s = new_souls[name]
@@ -288,24 +295,30 @@ def behavioral_diff(old_program: NousProgram, new_program: NousProgram) -> Behav
 
         old_mem = _get_soul_memory_fields(old_s)
         new_mem = _get_soul_memory_fields(new_s)
-        for f in set(new_mem.keys()) - set(old_mem.keys()):
+        for f in sorted(new_mem.keys() - old_mem.keys()):
             modified = True
             result.items.append(DiffItem("memory", Severity.INFO,
-                                         f"Soul {name}: memory field added: {f}: {new_mem[f]}"))
-        for f in set(old_mem.keys()) - set(new_mem.keys()):
+                                         f"Soul {name}: memory field added: {f}: {new_mem[f].type_expr}"))
+        for f in sorted(old_mem.keys() - new_mem.keys()):
             modified = True
             result.items.append(DiffItem("memory", Severity.WARN,
                                          f"Soul {name}: memory field removed: {f}",
                                          "Remember statements targeting this field will fail"))
 
+        for f in sorted(old_mem.keys() & new_mem.keys()):
+            if old_mem[f] != new_mem[f]:
+                modified = True
+                result.items.append(DiffItem("memory", Severity.WARN,
+                                             f"Soul {name}: memory field changed: {f}"))
+
         if old_s.dna and new_s.dna:
             old_genes = {g.name: g for g in old_s.dna.genes} if old_s.dna and hasattr(old_s.dna, "genes") else {}
             new_genes = {g.name: g for g in new_s.dna.genes} if new_s.dna and hasattr(new_s.dna, "genes") else {}
-            for gname in set(new_genes.keys()) - set(old_genes.keys()):
+            for gname in sorted(new_genes.keys() - old_genes.keys()):
                 modified = True
                 result.items.append(DiffItem("evolution", Severity.INFO,
                                              f"Soul {name}: DNA gene added: {gname}"))
-            for gname in set(old_genes.keys()) - set(new_genes.keys()):
+            for gname in sorted(old_genes.keys() - new_genes.keys()):
                 modified = True
                 result.items.append(DiffItem("evolution", Severity.INFO,
                                              f"Soul {name}: DNA gene removed: {gname}"))
@@ -316,37 +329,28 @@ def behavioral_diff(old_program: NousProgram, new_program: NousProgram) -> Behav
     all_soul_names_old = list(old_souls.keys())
     all_soul_names_new = list(new_souls.keys())
 
-    for name in all_soul_names_new:
-        s = new_souls[name]
-        new_cost = _estimate_soul_cost(s)
-        old_cost = _estimate_soul_cost(old_souls[name]) if name in old_souls else 0.0
-        result.cost_projections.append(CostProjection(soul_name=name, old_cost=old_cost, new_cost=new_cost))
+    for name in all_soul_names_new + result.souls_removed:
+        old_cost = _estimate_soul_cost(old_souls.get(name), "old", result)
+        new_cost = _estimate_soul_cost(new_souls.get(name), "new", result)
+        result.cost_projections.append(CostProjection(name, old_cost, new_cost))
 
-    for name in result.souls_removed:
-        s = old_souls[name]
-        old_cost = _estimate_soul_cost(s)
-        result.cost_projections.append(CostProjection(soul_name=name, old_cost=old_cost, new_cost=0.0))
-
-    cost_delta = result.total_new_cost - result.total_old_cost
-    if result.total_old_cost > 0:
-        cost_pct = (cost_delta / result.total_old_cost) * 100
-    else:
-        cost_pct = 0.0
-
-    if abs(cost_pct) > 50:
+    cost_delta = result.total_delta
+    old_total = result.total_old_cost
+    cost_pct = (cost_delta / old_total) * 100 if old_total and cost_delta is not None else None
+    if cost_pct is not None and abs(cost_pct) > 50:
         result.items.append(DiffItem("cost", Severity.CRITICAL,
                                      f"Total cost change: {cost_pct:+.1f}%",
                                      f"${result.total_old_cost:.6f} → ${result.total_new_cost:.6f} per cycle"))
-    elif abs(cost_pct) > 10:
+    elif cost_pct is not None and abs(cost_pct) > 10:
         result.items.append(DiffItem("cost", Severity.WARN,
                                      f"Total cost change: {cost_pct:+.1f}%",
                                      f"${result.total_old_cost:.6f} → ${result.total_new_cost:.6f} per cycle"))
 
     new_ceiling = _get_cost_ceiling(new_program)
-    if new_ceiling and result.total_new_cost > new_ceiling:
+    if new_ceiling is not None and result.total_new_cost is not None and result.total_new_cost > new_ceiling:
         result.items.append(DiffItem("cost", Severity.CRITICAL,
                                      f"Cost exceeds ceiling: ${result.total_new_cost:.6f} > ${new_ceiling}",
-                                     "Circuit breaker will trip every cycle"))
+                                     "Estimate assumes 500 input and 200 output tokens per primary model"))
 
     old_routes = _get_routes(old_program)
     new_routes = _get_routes(new_program)
@@ -363,7 +367,7 @@ def behavioral_diff(old_program: NousProgram, new_program: NousProgram) -> Behav
     new_cycle_set = {tuple(c) for c in new_cycles}
     old_cycle_set = {tuple(c) for c in old_cycles}
     introduced_cycles = new_cycle_set - old_cycle_set
-    for cycle in introduced_cycles:
+    for cycle in sorted(introduced_cycles):
         result.items.append(DiffItem("deadlock", Severity.CRITICAL,
                                      f"New circular dependency: {' → '.join(cycle)}",
                                      "This will cause deadlock unless annotated as feedback"))
@@ -374,7 +378,7 @@ def behavioral_diff(old_program: NousProgram, new_program: NousProgram) -> Behav
         result.items.append(DiffItem("liveness", Severity.CRITICAL,
                                      "No entrypoints remain — pipeline will never start"))
     lost_entrypoints = set(old_entrypoints) - set(new_entrypoints)
-    for ep in lost_entrypoints:
+    for ep in sorted(lost_entrypoints):
         if ep in new_souls:
             result.items.append(DiffItem("liveness", Severity.WARN,
                                          f"Soul {ep} is no longer an entrypoint (now has incoming routes)"))
@@ -382,7 +386,7 @@ def behavioral_diff(old_program: NousProgram, new_program: NousProgram) -> Behav
     new_unreachable = _find_unreachable(new_routes, all_soul_names_new, new_entrypoints)
     old_unreachable = _find_unreachable(old_routes, all_soul_names_old, old_entrypoints)
     newly_unreachable = set(new_unreachable) - set(old_unreachable)
-    for soul_name in newly_unreachable:
+    for soul_name in sorted(newly_unreachable):
         result.items.append(DiffItem("reachability", Severity.WARN,
                                      f"Soul {soul_name} is now unreachable from entrypoints",
                                      "This soul will never execute"))
@@ -454,9 +458,11 @@ def format_diff(result: BehavioralDiffResult, old_name: str, new_name: str) -> s
     if result.cost_projections:
         lines.append("  ── Cost Impact ──")
         for cp in result.cost_projections:
-            if cp.old_cost == 0 and cp.new_cost > 0:
+            if cp.old_cost is None or cp.new_cost is None:
+                lines.append(f"  ? {cp.soul_name}: {display_price(cp.old_cost)} → {display_price(cp.new_cost)}")
+            elif cp.soul_name in result.souls_added:
                 lines.append(f"  + {cp.soul_name}: ${cp.new_cost:.6f}/cycle (new)")
-            elif cp.new_cost == 0 and cp.old_cost > 0:
+            elif cp.soul_name in result.souls_removed:
                 lines.append(f"  - {cp.soul_name}: -${cp.old_cost:.6f}/cycle (removed)")
             elif cp.delta != 0:
                 arrow = "↑" if cp.delta > 0 else "↓"
@@ -464,12 +470,14 @@ def format_diff(result: BehavioralDiffResult, old_name: str, new_name: str) -> s
             else:
                 lines.append(f"  = {cp.soul_name}: ${cp.new_cost:.6f}/cycle (unchanged)")
 
-        delta = result.total_new_cost - result.total_old_cost
-        pct = ((delta / result.total_old_cost) * 100) if result.total_old_cost > 0 else 0
-        lines.append(f"")
-        lines.append(f"  Total: ${result.total_old_cost:.6f} → ${result.total_new_cost:.6f} ({pct:+.1f}%)")
+        old, new = result.total_old_cost, result.total_new_cost
+        lines.append("")
+        summary = f"  Total: {display_price(old)} → {display_price(new)}"
+        if old and new is not None:
+            summary += f" ({(new - old) / old * 100:+.1f}%)"
+        lines.append(summary)
 
-        if result.total_old_cost > 0:
+        if old and new is not None:
             daily_old = result.total_old_cost * (86400 / 300)
             daily_new = result.total_new_cost * (86400 / 300)
             monthly_old = daily_old * 30
@@ -544,8 +552,8 @@ def diff_files(
         vlines = [
             "  == Materiality (classification, not proof) ==",
             "  verdict:        " + m["verdict"],
-            "  cost delta:     " + format(m["cost_delta_pct"], "+.1f")
-            + "% (threshold " + format(m["threshold_pct"], ".1f") + "%)",
+            "  cost delta:     " + ("unavailable" if m["cost_delta_pct"] is None else
+                                   f'{m["cost_delta_pct"]:+.1f}% (threshold {m["threshold_pct"]:.1f}%)'),
         ]
         if m["reasons"]:
             vlines.append("  reasons:")
@@ -559,6 +567,10 @@ def diff_files(
 
 # __s171_leg1_materiality_classifier_v1__
 _MATERIALITY_THRESHOLD_PCT_DEFAULT: float = 10.0
+
+
+class MaterialityError(ValueError):
+    pass
 
 
 def classify_materiality(
@@ -575,11 +587,15 @@ def classify_materiality(
 
     material when any of: a soul is removed, a message is removed, a
     CRITICAL diff item is present, or the absolute total cost delta percent
-    meets or exceeds threshold_pct. Otherwise minor.
+    meets or exceeds threshold_pct. Otherwise minor if priced, indeterminate if pricing is incomplete.
     """
+    if not math.isfinite(threshold_pct):
+        raise MaterialityError("Materiality threshold must be finite.")
     old_total = result.total_old_cost
     new_total = result.total_new_cost
-    if old_total > 0:
+    if old_total is None or new_total is None:
+        cost_delta_pct = None
+    elif old_total > 0:
         cost_delta_pct = ((new_total - old_total) / old_total) * 100.0
     elif new_total > 0:
         cost_delta_pct = 100.0
@@ -595,12 +611,21 @@ def classify_materiality(
         )
     if result.has_critical:
         reasons.append("a CRITICAL diff item is present")
-    if abs(cost_delta_pct) >= threshold_pct:
+    if cost_delta_pct is not None and abs(cost_delta_pct) >= threshold_pct:
         reasons.append(
             "absolute cost delta " + format(abs(cost_delta_pct), ".1f")
             + "% >= threshold " + format(threshold_pct, ".1f") + "%"
         )
 
+    if cost_delta_pct is None and not reasons:
+        return {
+            "verdict": "indeterminate",
+            "threshold_pct": threshold_pct,
+            "cost_delta_pct": None,
+            "reasons": ["cost comparison unavailable"],
+            "route": "Review missing model prices before classifying this change.",
+            "basis": "classification, not proof; not an Article 25 determination",
+        }
     is_material = bool(reasons)
     if is_material:
         route = (
@@ -617,7 +642,7 @@ def classify_materiality(
     return {
         "verdict": "material" if is_material else "minor",
         "threshold_pct": threshold_pct,
-        "cost_delta_pct": round(cost_delta_pct, 1),
+        "cost_delta_pct": None if cost_delta_pct is None else round(cost_delta_pct, 1),
         "reasons": reasons,
         "route": route,
         "basis": "classification, not proof; not an Article 25 determination",

@@ -246,3 +246,9 @@ exists.
   6.0.1.
 - regression_harness.py: 59 entries, 0 diffs, 0 new errors; no
   rebaseline (section 2).
+
+## R10.62 fixture change
+
+The measurements above describe the original grammar. Both shipping programs
+now parse. The S381 test IDs refer to deliberately malformed inputs under
+`tests/fixtures/parse_errors/` with the additional suffix `.txt`.

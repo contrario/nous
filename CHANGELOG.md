@@ -5,6 +5,46 @@
 ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
 
 
+### Changed
+
+- This candidate requires `cryptography==51.0.1`. Install in a
+  separate environment if other applications require an older version.
+  The offline ledger verifier still checks Ed25519 signatures only for
+  its operator and witness signing paths.
+
+### Fixed
+
+- `nous --help` now reads the same version as `nous version`.
+
+- The in-process [multi-world runner](docs/MULTIWORLD.md) loads generated
+  runtimes and connects qualified sends to matching listeners before startup.
+  Regenerate both ends. Unbound sends now fail instead of entering a local queue.
+
+- `nous diff --json` emits machine-readable results with or without
+  `--verdict`. The pull request report reads the same findings and
+  per-cycle estimates. Missing or invalid comparisons fail the check.
+  Added and removed files are listed separately from comparisons.
+
+- Python generation resolves declared scalar `world.config` values and
+  rejects missing or unsupported references. GateAlpha uses quoted action
+  strings, per-row filters and named handler arguments. Deeply nested
+  sends can supply a missing wake channel for a single local message type.
+- Python message fields declared as `SoulRef` now encode the sending soul's
+  instance name when the value is `self`. Clones use their assigned names.
+- Hot reload checks generated Python for undefined names before replacing
+  live callbacks. Install `nous-lang[hot]` or `nous-lang[all]` to use
+  `nous run --hot`. See [hot reload](docs/HOT_RELOAD.md).
+
+- Generated JavaScript now passes the wake message to the first matching
+  listen and clears timed-out waiters. Full channels reject sends. The
+  built-in HTTP tools enforce a deadline and report errors to heal.
+  Automatic retries stop after a write, send or completed receive.
+- Duration literals use their declared units. Subsecond heartbeats can
+  increase call frequency and cost. Recompile from source to update timers.
+  Use an explicit cycle count for heartbeat-relative heal delays.
+- Compound conditions preserve every operand. Write chained comparisons as
+  two comparisons joined with &&.
+
 ## [15.0.0]  <!-- __s522_changelog_v15_0_0__ -->
 
 ### Changed  <!-- __s522_changelog_breaking_v1__ -->

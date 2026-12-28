@@ -23,7 +23,7 @@ import json
 import sys
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 
 DEFAULT_LATTICE = "noesis_lattice.json"
@@ -69,14 +69,14 @@ def cmd_noesis_stats(args: argparse.Namespace) -> int:
 
     avg_confidence = total_confidence / max(1, atom_count)
 
-    print(f"═══ ΝΟΗΣΗ — Lattice Statistics ═══")
-    print(f"")
+    print("═══ ΝΟΗΣΗ — Lattice Statistics ═══")
+    print("")
     print(f"  Atoms:      {atom_count}")
     print(f"  Concepts:   {concept_count}")
     print(f"  Relations:  {relation_count}")
     print(f"  Avg conf:   {avg_confidence:.3f}")
     print(f"  Total usage: {total_usage}")
-    print(f"")
+    print("")
 
     if sources:
         print(f"  Sources ({len(sources)}):")
@@ -84,8 +84,8 @@ def cmd_noesis_stats(args: argparse.Namespace) -> int:
             print(f"    {src}: {count}")
 
     if levels:
-        print(f"")
-        print(f"  Levels:")
+        print("")
+        print("  Levels:")
         for lvl in sorted(levels):
             print(f"    Level {lvl}: {levels[lvl]}")
 
@@ -93,8 +93,8 @@ def cmd_noesis_stats(args: argparse.Namespace) -> int:
         hs = engine.hardening_status()
         today = hs.get("today", {})
         if today:
-            print(f"")
-            print(f"  Today:")
+            print("")
+            print("  Today:")
             print(f"    Queries:  {today.get('queries', 0)}")
             print(f"    Autonomy: {today.get('autonomy', 0)}%")
 
@@ -113,8 +113,8 @@ def cmd_noesis_gaps(args: argparse.Namespace) -> int:
         print("No knowledge gaps found.")
         return 0
 
-    print(f"═══ ΝΟΗΣΗ — Knowledge Gaps ═══")
-    print(f"")
+    print("═══ ΝΟΗΣΗ — Knowledge Gaps ═══")
+    print("")
     for i, gap in enumerate(gaps, 1):
         query = gap.get("query", gap) if isinstance(gap, dict) else str(gap)
         score = gap.get("score", 0) if isinstance(gap, dict) else 0
@@ -139,15 +139,16 @@ def cmd_noesis_topics(args: argparse.Namespace) -> int:
         total = data.get("total_topics", 0)
         strong = data.get("strong_topics", [])
         weak = data.get("weak_topics", [])
-        all_topics = data.get("all_topics", [])
+        atoms_total = data.get("total_atoms", "?")
         sources = data.get("sources", {})
     else:
         total = len(data)
-        strong, weak, all_topics, sources = [], [], [], {}
+        atoms_total = "?"
+        strong, weak, sources = [], [], {}
 
     print(f"═══ ΝΟΗΣΗ — Topics ({total} total) ═══")
-    print(f"  Atoms: {data.get('total_atoms', '?')}")
-    print(f"")
+    print(f"  Atoms: {atoms_total}")
+    print("")
 
     if strong:
         print(f"  Strong ({len(strong)}):")
@@ -158,7 +159,7 @@ def cmd_noesis_topics(args: argparse.Namespace) -> int:
             print(f"    {name}: {strength:.1f} ({atoms} atoms)")
 
     if weak:
-        print(f"")
+        print("")
         print(f"  Weak ({len(weak)}):")
         for t in weak[:10]:
             name = t.get("topic", "?")
@@ -167,7 +168,7 @@ def cmd_noesis_topics(args: argparse.Namespace) -> int:
             print(f"    {name}: {strength:.1f} ({atoms} atoms)")
 
     if sources:
-        print(f"")
+        print("")
         print(f"  Sources ({len(sources)}):")
         for src, count in sorted(sources.items(), key=lambda x: -x[1])[:10]:
             print(f"    {src}: {count}")
@@ -190,8 +191,8 @@ def cmd_noesis_evolve(args: argparse.Namespace) -> int:
     elapsed = time.time() - t0
     atoms_after = len(engine.lattice.atoms)
 
-    print(f"═══ ΝΟΗΣΗ — Evolution ═══")
-    print(f"")
+    print("═══ ΝΟΗΣΗ — Evolution ═══")
+    print("")
     print(f"  Duration: {elapsed:.2f}s")
     print(f"  Atoms before: {atoms_before}")
     print(f"  Atoms after:  {atoms_after}")
@@ -226,7 +227,7 @@ def cmd_noesis_search(args: argparse.Namespace) -> int:
     results = resonator.resonate(args.query, engine.lattice, top_k=args.top_k)
 
     print(f"═══ ΝΟΗΣΗ — Search: {args.query} ═══")
-    print(f"")
+    print("")
 
     if not results:
         print("  No results found.")
@@ -255,15 +256,15 @@ def cmd_noesis_think(args: argparse.Namespace) -> int:
     elapsed = time.time() - t0
 
     print(f"═══ ΝΟΗΣΗ — Think: {args.query} ═══")
-    print(f"")
+    print("")
 
     if result:
         print(f"  Score:    {getattr(result, 'top_score', 0):.3f}")
         print(f"  Oracle:   {'Yes' if getattr(result, 'used_oracle', False) else 'No'}")
         print(f"  Latency:  {elapsed*1000:.1f}ms")
-        print(f"")
+        print("")
         response = getattr(result, "response", str(result))
-        print(f"  Response:")
+        print("  Response:")
         for line in str(response).split("\n"):
             print(f"    {line}")
     else:
@@ -284,8 +285,8 @@ def cmd_noesis_feeds(args: argparse.Namespace) -> int:
         print("No feed suggestions.")
         return 0
 
-    print(f"═══ ΝΟΗΣΗ — Feed Suggestions ═══")
-    print(f"")
+    print("═══ ΝΟΗΣΗ — Feed Suggestions ═══")
+    print("")
     for f in feeds:
         topic = f.get("topic", "?")
         source = f.get("source", "?")
@@ -303,8 +304,8 @@ def cmd_noesis_weaning(args: argparse.Namespace) -> int:
         return 1
 
     status = engine.weaning_status()
-    print(f"═══ ΝΟΗΣΗ — Oracle Weaning ═══")
-    print(f"")
+    print("═══ ΝΟΗΣΗ — Oracle Weaning ═══")
+    print("")
     for k, v in status.items():
         print(f"  {k}: {v}")
 
@@ -331,7 +332,7 @@ def cmd_noesis_export(args: argparse.Namespace) -> int:
     if args.json:
         print(json.dumps(data, indent=2, default=str))
     else:
-        print(f"═══ ΝΟΗΣΗ — Export ═══")
+        print("═══ ΝΟΗΣΗ — Export ═══")
         for k, v in data.items():
             print(f"  {k}: {v}")
 

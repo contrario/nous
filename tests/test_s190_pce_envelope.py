@@ -7,7 +7,6 @@ import hashlib
 import pytest
 
 from envelope import (
-    Envelope,
     EnvelopeError,
     MembershipResult,
     decide_per_step,
@@ -335,12 +334,6 @@ class TestCumulativeDecider:
         assert r.within is True, r.breakouts
 
     def test_per_step_passes_but_cumulative_catches(self) -> None:
-        # The synthesis: a step that per-step admits (3->2, within [2,inf],
-        # budget1 ok at one step) but where the COMPOSED baseline->current
-        # (3->1, two such steps) breaks the cumulative budget. Same envelope.
-        env = parse_envelope(_cum_env_doc(drift_budget=1))
-        # per-step on the final hop 2->1: within [2,inf]? 1 < 2 -> per-step also
-        # catches here; choose bounds where per-step passes but cumulative fails:
         env2_doc = _cum_env_doc(drift_budget=1)
         env2_doc["per_step"]["GQ"]["quorum_bounds"]["approve"] = {"min": 1, "max": None}
         env2 = parse_envelope(env2_doc)

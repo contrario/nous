@@ -200,7 +200,7 @@ _ANCHOR_SHIM_LINES = (
 )
 
 
-_DISPATCH_MAIN_LINES = (
+_DISPATCH_BEFORE_EVIDENCE = (
     "",
     "",
     "ROOT = Path(__file__).resolve().parent",
@@ -262,6 +262,9 @@ _DISPATCH_MAIN_LINES = (
     "    _rc_pricing = _check_pricing(manifest, ROOT)",
     "    if _rc_pricing != 0:",
     "        return _rc_pricing",
+)
+
+_DISPATCH_AFTER_EVIDENCE = (
     "    return 0",
     "",
     "",
@@ -315,6 +318,9 @@ _DISPATCH_MAIN_LINES = (
     "accept '",
     "                'Ed25519-only verification.'",
     "            )",
+)
+
+_DISPATCH_UNANCHORED_VERDICT = (
     "        if manifest.get('verdict') != 'proven':  # __nt_v3_classes_wire_v1__",
     "            _v3_outside_manifest(manifest)",
     "            _v3_not_claimed('dossier')",
@@ -386,6 +392,9 @@ _DISPATCH_MAIN_LINES = (
     "            + str(detail.trusted_time) + ')'",
     "        )",
     "",
+)
+
+_DISPATCH_ANCHORED_VERDICT = (
     "    if manifest.get('verdict') != 'proven':  # __nt_v3_classes_wire_v1__",
     "        _v3_outside_manifest(manifest)",
     "        _v3_not_claimed('dossier')",
@@ -499,9 +508,16 @@ def _pricing_check_region() -> str:  # __fg_s427_i_pricing_embed_v1__
     return PRICING_CHECK_EMBED
 
 
-def build_offline_verifier_v2(allowlist_literal: str = "{}") -> str:
+def build_offline_verifier_v2(
+    allowlist_literal: str = "{}",
+    *,
+    evidence_sources: dict[str, str] | None = None,
+    trace_bundle_source: str | None = None,
+    trace_bundle_anchor_source: str | None = None,
+) -> str:
     """Assemble and return the standalone verify_offline.py source string.
 
+    evidence_sources maps signed fields to trusted verifier source fragments.
     allowlist_literal: a Python dict literal (as text) for
     KNOWN_REKOR_V2_LOG_KEYS, injected at emit time. Defaults to empty
     (fail-closed) for P3d; P3e supplies the pinned production log key.
@@ -543,7 +559,66 @@ def build_offline_verifier_v2(allowlist_literal: str = "{}") -> str:
         "\n\nKNOWN_REKOR_V2_LOG_KEYS = " + allowlist_literal + "\n"
     )
     anchor_shim = "\n".join(_ANCHOR_SHIM_LINES)
-    dispatch_main = "\n".join(_DISPATCH_MAIN_LINES)
+    sources = dict(evidence_sources or {})
+    for field, fragment in (("trace_bundle_sha256", trace_bundle_source),
+                            ("trace_bundle_anchor_sha256", trace_bundle_anchor_source)):
+        if fragment is not None:
+            if field in sources:
+                raise OfflineVerifierBuildError(f"Duplicate evidence source for {field}")
+            sources[field] = fragment
+    if "trace_bundle_anchor_sha256" in sources and "trace_bundle_sha256" not in sources:
+        raise OfflineVerifierBuildError("trace_bundle_anchor requires trace_bundle")
+    if "pce_anchor_sha256" in sources and "pce_sha256" not in sources:
+        raise OfflineVerifierBuildError("pce_anchor requires pce")
+    embeds = []
+    calls = []
+    temporal = []
+    for field, source in sources.items():
+        if field not in {"materiality_sha256", "pce_sha256", "pce_anchor_sha256",
+                         "envelope_witness_sha256",
+                         "closure_witness_sha256", "trace_bundle_sha256",
+                         "trace_bundle_anchor_sha256", "attribution"}:
+            raise OfflineVerifierBuildError(f"Unsupported evidence field: {field}")
+        name = field.removesuffix("_sha256")
+        if not isinstance(source, str):
+            raise OfflineVerifierBuildError(f"Missing verifier source for {field}")
+        definitions = [node.name for node in ast.parse(source).body
+                       if isinstance(node, ast.FunctionDef)]
+        if definitions.count("_check_" + name) != 1:
+            raise OfflineVerifierBuildError(f"Expected exactly one _check_{name} in verifier source")
+        embeds.append("\n\n" + source + "\n")
+        if field == "pce_anchor_sha256":
+            check = _extract_segments(_PKG_DIR / "rekor_verify_v2.py", ("_verify_pce_receipt",), V2_PINS)
+            embeds.append("\n\n" + check + "\n")
+            embeds.append("\n".join((
+                "", "def _check_v2_precommitment(manifest):",
+                "    try:",
+                "        receipt = (ROOT / 'pce.anchor.json').read_bytes()",
+                "        if hashlib.sha256(receipt).hexdigest() != manifest.get('pce_anchor_sha256'):",
+                "            return _fail('pce_anchor digest mismatch')",
+                "        _verify_pce_receipt((ROOT / 'pce.json').read_bytes(), receipt)",
+                "    except Exception as exc:",
+                "        return _fail('Invalid pce_anchor: ' + str(exc))",
+                "    return _check_pce_anchor(manifest, ROOT)", "",
+            )))
+            temporal.extend((
+                "    rc = _check_v2_precommitment(manifest)",
+                "    if rc != 0:",
+                "        return rc",
+            ))
+            continue
+        calls.extend((
+            f"    if manifest.get('{field}') is None:",
+            f"        return _fail('Expected signed {field}')",
+            f"    rc = _check_{name}(manifest, root)",
+            "    if rc != 0:",
+            "        return rc",
+        ))
+    dispatch_main = "\n".join((
+        *_DISPATCH_BEFORE_EVIDENCE, *calls, *_DISPATCH_AFTER_EVIDENCE,
+        *("    " + line for line in temporal), *_DISPATCH_UNANCHORED_VERDICT,
+        *temporal, *_DISPATCH_ANCHORED_VERDICT,
+    ))
 
     parts = [
         header,
@@ -557,9 +632,13 @@ def build_offline_verifier_v2(allowlist_literal: str = "{}") -> str:
         "\n\n" + _strict_json_region() + "\n",  # __an_js_strict_v1__
         "\n\n" + _v3_classes_region() + "\n",  # __nt_v3_classes_wire_v1__
         "\n\n" + _pricing_check_region() + "\n",  # __fg_s427_i_pricing_embed_v1__
+        *embeds,
         dispatch_main,
     ]
-    return "".join(parts)
+    verifier = "".join(parts)
+    if embeds:
+        compile(verifier, "verify_offline.py", "exec", dont_inherit=True)
+    return verifier
 
 
 _CONFORMANCE_DISPATCH_MAIN_LINES = (

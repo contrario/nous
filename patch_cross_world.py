@@ -3,7 +3,6 @@
 NOUS Cross-World Communication Patch
 Applies changes to: nous.lark, ast_nodes.py, parser.py, codegen.py, multiworld.py
 """
-import re
 import sys
 from pathlib import Path
 
@@ -88,7 +87,6 @@ def patch_parser() -> None:
     if old_speak:
         start = content.index(old_speak)
         next_def = content.index('\n    def ', start + 10)
-        old_block = content[start:next_def]
 
         new_block = '''def cross_target(self, items: list) -> str:
         for item in items:
@@ -129,7 +127,6 @@ def patch_parser() -> None:
     if old_listen:
         start = content.index(old_listen)
         next_def = content.index('\n    def ', start + 10)
-        old_block = content[start:next_def]
 
         new_block = '''def listen_local(self, items: list) -> LetNode:
         items = [i for i in items if i is not None]

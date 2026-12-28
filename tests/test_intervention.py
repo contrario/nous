@@ -201,7 +201,6 @@ def test_05_block_suppresses_event() -> None:
         asyncio.run(run())
         _close_ctx(ctx)
         events = _read_events(log)
-        kinds = [e["kind"] for e in events]
         danger_invokes = [
             e for e in events
             if e["kind"] == "sense.invoke"
@@ -446,15 +445,19 @@ def test_11_memory_write_block():
         blocked = True
 
     store.close()
-    all_events = EventStore.open(tmp, mode="replay")
-    mem_writes = [ev for ev in all_events if ev.kind == "memory.write"]
-    gov_events = [ev for ev in EventStore.open(tmp, mode="replay") if ev.kind == "governance.intervention"]
-    all_events.close()
+    replay = EventStore.open(tmp, mode="replay")
+    try:
+        events = list(replay)
+    finally:
+        replay.close()
+    mem_writes = [ev for ev in events if ev.kind == "memory.write"]
+    gov_events = [ev for ev in events if ev.kind == "governance.intervention"]
 
     import os
     os.unlink(tmp)
 
     _record("memory write to 'counter' allowed", len(ok_events) >= 1)
+    assert blocked and [ev.data["field"] for ev in mem_writes] == ["counter"]
     _record("memory write to 'secret' blocked", blocked)
     _record("governance audit emitted for block", len(gov_events) >= 1)
     if gov_events:

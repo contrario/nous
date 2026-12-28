@@ -26,7 +26,6 @@ import shutil
 import subprocess
 from _v3pin import manifest_signer_args  # __nt_v3_classes_tests_v1__
 import sys
-import tempfile
 
 import pytest
 
@@ -156,3 +155,52 @@ def test_builders_use_only_tmp_keys(tmp_path, monkeypatch):
     made = sorted(p.relative_to(xdg).as_posix()
                   for p in xdg.rglob("*") if p.is_file())
     assert made == [], made
+
+
+def test_v2_missing_bundle_checker_refused_before_rekor_submission(tmp_path, monkeypatch):
+    import rekor_anchor_v2
+
+    src, manifest_path = _signed_source(tmp_path)
+    _attach_bundle_and_resign(tmp_path, manifest_path)
+    output = tmp_path / "out"
+
+    def unexpected_submission(**kwargs):
+        pytest.fail("Rekor submission reached before verifier composition")
+
+    monkeypatch.setattr(dossier, "_TRACE_BUNDLE_CHECK_EMBED", "")
+    monkeypatch.setattr(rekor_anchor_v2, "anchor_manifest_to_rekor_v2", unexpected_submission)
+    with pytest.raises(dossier.DossierError, match="trace_bundle"):
+        dossier.build_dossier(src, output=output, anchor="rekor_v2")
+    assert not output.exists()
+    assert not list(tmp_path.glob(".out.staging-*"))
+
+
+def test_v2_bundle_cannot_drop_trace_check_with_supplied_anchor(tmp_path):
+    from test_s93_dossier_rekor_v2_emit import _fake_v2_anchor
+
+    src, manifest_path = _signed_source(tmp_path)
+    _attach_bundle_and_resign(tmp_path, manifest_path)
+    output = tmp_path / "out"
+    dossier.build_dossier(src, output=output, anchor="rekor_v2",
+                          _test_rekor_anchor_v2=_fake_v2_anchor())
+    rc, out, err = _run(output)
+    assert rc == 1 and "VERDICT: PASS" not in out
+    assert "NOUS-TRACE evidence bundle bound" in out
+    assert "anchor verification failed" in err
+
+
+def test_rekor_v1_splice_error_precedes_submission(tmp_path, monkeypatch):
+    import rekor_anchor
+
+    src, manifest_path = _signed_source(tmp_path)
+    _attach_bundle_and_resign(tmp_path, manifest_path)
+    output = tmp_path / "out"
+
+    def unexpected_submission(**kwargs):
+        pytest.fail("Rekor submission reached despite invalid template")
+
+    monkeypatch.setattr(rekor_anchor, "anchor_manifest_to_rekor", unexpected_submission)
+    monkeypatch.setattr(dossier, "VERIFY_OFFLINE_PY_WITH_REKOR", "")
+    with pytest.raises(dossier.DossierError, match="anchor=rekor: trace_bundle"):
+        dossier.build_dossier(src, output=output, anchor="rekor")
+    assert not output.exists()

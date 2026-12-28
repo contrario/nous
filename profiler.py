@@ -11,9 +11,8 @@ from pathlib import Path
 from typing import Any, Optional
 
 from ast_nodes import (
-    NousProgram, SoulNode, LawCost, LawDuration,
-    LetNode, RememberNode, SpeakNode, GuardNode,
-    SenseCallNode, SleepNode, IfNode, ForNode,
+    NousProgram, SoulNode, LawCost, LetNode, SpeakNode, GuardNode, SenseCallNode, IfNode,
+    ForNode,
 )
 
 TIER_COSTS: dict[str, dict[str, float]] = {
@@ -269,7 +268,7 @@ def print_profile(report: ProfileReport) -> None:
         print(f"  │  Latency:     ~{sp.est_latency_ms}ms")
         print(f"  └  Complexity:  {sp.complexity_score}")
 
-    print(f"\n  ── Cost Summary ──")
+    print("\n  ── Cost Summary ──")
     print(f"  Per cycle:  ${report.total_cost_per_cycle:.6f}")
     print(f"  Per hour:   ${report.total_cost_per_hour:.4f}")
     print(f"  Per day:    ${report.total_cost_per_day:.2f}")

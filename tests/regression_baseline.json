@@ -1,337 +1,355 @@
 {
   "aml_transaction_governance.nous": {
     "error": null,
-    "hash": "56a2f860f60ee1a363f7418af1896882fc46d7f42d555827fa902a88a257ca60",
+    "hash": "962b4799dbcfc47ead8afbb3c38bb66e414b462411d8d44701c4853d2e211ce3",
     "replay_block": false,
     "skipped": false
   },
   "compiler.nous": {
     "error": null,
-    "hash": "3df846c75511746f20ad1212ca444ef457df54f15285fe102d8f8b41293b1066",
+    "hash": "2f26e4b68a6391a0f92cde9d661aab7ff2fbc019f96a6f428fcb5f293a111acd",
     "replay_block": false,
     "skipped": false
   },
   "consciousness_test.nous": {
     "error": null,
-    "hash": "ad05e94819575299268a092d83e7147e22b970555a42af9d8b8ec4b47aad2b19",
+    "hash": "a5c1f0d42eee3ab8bdd98b6a2e18745e0b199cff90cf56a1eee8e6796ed2b29e",
     "replay_block": false,
     "skipped": false
   },
   "cross_world_command.nous": {
-    "error": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 689, in lex\n    yield lexer.next_token(lexer_state, parser_state)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 622, in next_token\n    raise UnexpectedCharacters(lex_state.text.text, line_ctr.char_pos, line_ctr.line, line_ctr.column,\nlark.exceptions.UnexpectedCharacters: No terminal matches 'a' in the current parser context, at line 28 col 42\n\n       let alert = listen @Radar::Alert as incoming\n                                        ^\nExpected one of: \n\t* \"::\"\n\nPrevious tokens: Token('NAME', 'Alert')\n\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/opt/aetherlang_agents/nous/regression_harness.py\", line 62, in compile_one\n    program = parse_nous_file(path)\n              ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1431, in parse_nous_file\n    return parse_nous(source)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1424, in parse_nous\n    tree = parser.parse(source)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lark.py\", line 677, in parse\n    return self.parser.parse(text, start=start, on_error=on_error)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/parser_frontends.py\", line 131, in parse\n    return self.parser.parse(stream, chosen_start, **kw)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nlark.exceptions.UnexpectedToken: Unexpected token Token('NAME', 'as') at line 28, column 42.\nExpected one of: \n\t* \"::\"\nPrevious tokens: [Token('NAME', 'Alert')]\n\n",
-    "hash": null,
+    "error": null,
+    "hash": "c304c8d8503a6f0bcd41389fdbf90de07867cd1823d1758a009836ddeacd7024",
     "replay_block": false,
     "skipped": false
   },
   "cross_world_test.nous": {
     "error": null,
-    "hash": "b85ed7e95598595954b759c5bab1039b15d0d23e2c6048d9798b5d5afcbf21f4",
+    "hash": "3743993b2e4a2745210aba14be2e2692c349cd5f7d65d2ac54c689fa0301e955",
     "replay_block": false,
     "skipped": false
   },
   "customer_service.nous": {
-    "error": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 689, in lex\n    yield lexer.next_token(lexer_state, parser_state)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 622, in next_token\n    raise UnexpectedCharacters(lex_state.text.text, line_ctr.char_pos, line_ctr.line, line_ctr.column,\nlark.exceptions.UnexpectedCharacters: No terminal matches '-' in the current parser context, at line 40 col 30\n\n        if sentiment.score < -0.5 {\n                             ^\nExpected one of: \n\t* STRING\n\t* BOOL\n\t* DOLLAR\n\t* DURATION_VAL\n\t* \"%{\"\n\t* LPAR\n\t* BANG\n\t* LSQB\n\t* NAME\n\t* NULL\n\t* INT\n\t* \"€\"\n\t* FLOAT\n\nPrevious tokens: Token('COMP_OP', '<')\n\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/opt/aetherlang_agents/nous/regression_harness.py\", line 62, in compile_one\n    program = parse_nous_file(path)\n              ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1431, in parse_nous_file\n    return parse_nous(source)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1424, in parse_nous\n    tree = parser.parse(source)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lark.py\", line 677, in parse\n    return self.parser.parse(text, start=start, on_error=on_error)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/parser_frontends.py\", line 131, in parse\n    return self.parser.parse(stream, chosen_start, **kw)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nlark.exceptions.UnexpectedToken: Unexpected token Token('MINUS', '-') at line 40, column 30.\nExpected one of: \n\t* STRING\n\t* BOOL\n\t* DOLLAR\n\t* DURATION_VAL\n\t* \"%{\"\n\t* LPAR\n\t* IF\n\t* BANG\n\t* \"world\"\n\t* LSQB\n\t* NAME\n\t* INT\n\t* NULL\n\t* \"€\"\n\t* SELF\n\t* FLOAT\n\t* NOW\nPrevious tokens: [Token('COMP_OP', '<')]\n\n",
-    "hash": null,
+    "error": null,
+    "hash": "4aa5c5e8ee4bf147c7b61775f278840425fc5e3cb74c8cfcb7e9b8473f79d88b",
     "replay_block": false,
     "skipped": false
   },
   "dream_lucid_test.nous": {
     "error": null,
-    "hash": "2143367f7b900a0bccf0772952aba3eb6e91982bb4f693ee96e998205f817567",
+    "hash": "123ce31678fd4d589744cf73b3ab688b1a91886a18fcaf2e9d0e89f7f964dc69",
     "replay_block": false,
     "skipped": false
   },
   "dream_test.nous": {
     "error": null,
-    "hash": "590ad6f6e08c76632ac6f5dafe50949ea91125420960a29f8c7a1ebec07aa8a8",
+    "hash": "436d429f7f4648d3b40fee8288b35135cc82dd9c0966116f9e3e826715136ede",
     "replay_block": false,
     "skipped": false
   },
   "examples/demos/cert-4679350/source.nous": {
     "error": null,
-    "hash": "c48abf43d99d8412388be208e80b5c99cfa7620d68ef723e946f2096ed5b7012",
+    "hash": "ba9e8dd9299cb4c90a2b9391922eb4d7865f220e869ed795e5277d7a616cf09c",
     "replay_block": false,
     "skipped": false
   },
   "gate_alpha.nous": {
     "error": null,
-    "hash": "840dcdd8298e4d87fe939d734ea94d0a2afa71dc05d674be5a190af49c59fa84",
+    "hash": "7c74da687b1e2380b50f15f0a840f096a1c2149fce0b97837769d82b50e52abe",
     "replay_block": false,
     "skipped": false
   },
   "gate_alpha_test.nous": {
     "error": null,
-    "hash": "85af30b9a1ae42c0ad6d483b095a23d7152766a705fe3c2a87c1433d59859a0d",
+    "hash": "0817acf4e19fce709ec08e03672511c231ede8f888369b4e3bfc0d9ce0d10061",
     "replay_block": false,
     "skipped": false
   },
   "greek_tax_advisor.nous": {
     "error": null,
-    "hash": "72967518bb2af38d768e824b2bb24bc0ea46198fd77eddb751a90bf09b61c726",
+    "hash": "fee0db68c0d7b795b3116ed1c4ef363208c99d89bef23bcfeb741f29a84dd8a5",
     "replay_block": false,
     "skipped": false
   },
   "immune_test.nous": {
     "error": null,
-    "hash": "08de2c7c7dc946141d3ef7b99165e50bf7bfcdb525e36f236b4e216a7a90d3d0",
+    "hash": "6cddf57d7196e5f0a82fec31665c8d966920fcacc377adc08748f162b1b98170",
     "replay_block": false,
     "skipped": false
   },
   "import_test.nous": {
     "error": null,
-    "hash": "5e284ee4846a3ef6a08c7a0376f2ae8fd4faf310c1bed509cabaccfcf2083ec6",
+    "hash": "e8d1cfaf270f113cef6088d806c10feac77a5e2e684a8fce84099b0d8fbe9a59",
     "replay_block": false,
     "skipped": false
   },
   "infra_monitor.nous": {
     "error": null,
-    "hash": "4e754999adb6f1b0cd2feebbbfa2b6af63008366e21014bf9f5a61a4a6cf7710",
+    "hash": "725119149450f18a9e8ed12f2b504938fcfa80bbe3f9169f9412eae9fdd2b29f",
     "replay_block": false,
     "skipped": false
   },
   "kerberus.nous": {
     "error": null,
-    "hash": "6ec026fce374ae4960da197a44ef25232e1d59e9353411cd4d11fe023dcaac80",
+    "hash": "6c0430e2b4bb572be22115e546abf15959d516711b1b705526b0c2fd16077e7d",
     "replay_block": false,
     "skipped": false
   },
   "loan_approval.nous": {
     "error": null,
-    "hash": "3706f13b3cf99a1d48c5988428e5b6d62fd7a33948f971b5d991906f6c5c5700",
+    "hash": "dca8c017d810d0c21ba77df9e5e4aac96baec35bd6a5b40348cb8fde4877ef55",
     "replay_block": false,
     "skipped": false
   },
   "mcp_example.nous": {
     "error": null,
-    "hash": "09636ecb8f6970cfeb3457874d052aab59bfb0d2b7e6c3edd2471e1ded0bf9b9",
+    "hash": "b35fd6823db9c26a3523f56ca0e2ce2c34365bf4bae04355ef4f715c0d271ba3",
     "replay_block": false,
     "skipped": false
   },
   "metabolism_test.nous": {
     "error": null,
-    "hash": "e39f1c4ba95e7a2c0a7336db3a111b60ca3fad56542440bc51c52f2d89a457d8",
+    "hash": "b7748dacdccf410b8416090d8962fc60bbf7a1d07398d265e74986338b521a72",
     "replay_block": false,
     "skipped": false
   },
   "mitosis_test.nous": {
     "error": null,
-    "hash": "c8703e1d606421a5fd396371576921fd42be44dcb81fb47fd8aa25992f1ea1b8",
+    "hash": "bd043112d50a2ebe545a758afc076d1168f0c0ced844e0da8eadcb3861a56b44",
     "replay_block": false,
     "skipped": false
   },
   "mutation_test.nous": {
     "error": null,
-    "hash": "7dd3206edcee00be3eeed68b0ea73b0b650e57e3e786bea3de149fb61a2bf257",
+    "hash": "0c78fadc6c8796c4b26f72c7ca62bf60da062943326aeaea9d80c4c37b9ea8c1",
     "replay_block": false,
     "skipped": false
   },
   "noesis_alpha.nous": {
-    "error": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 689, in lex\n    yield lexer.next_token(lexer_state, parser_state)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 622, in next_token\n    raise UnexpectedCharacters(lex_state.text.text, line_ctr.char_pos, line_ctr.line, line_ctr.column,\nlark.exceptions.UnexpectedCharacters: No terminal matches '1' in the current parser context, at line 78 col 31\n\n        on api_error => sleep 1 cycle\n                              ^\nExpected one of: \n\t* DURATION_VAL\n\nPrevious tokens: Token('__ANON_4', 'sleep')\n\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/opt/aetherlang_agents/nous/regression_harness.py\", line 62, in compile_one\n    program = parse_nous_file(path)\n              ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1431, in parse_nous_file\n    return parse_nous(source)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1424, in parse_nous\n    tree = parser.parse(source)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lark.py\", line 677, in parse\n    return self.parser.parse(text, start=start, on_error=on_error)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/parser_frontends.py\", line 131, in parse\n    return self.parser.parse(stream, chosen_start, **kw)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nlark.exceptions.UnexpectedToken: Unexpected token Token('INT', '1') at line 78, column 31.\nExpected one of: \n\t* DURATION_VAL\nPrevious tokens: [Token('__ANON_4', 'sleep')]\n\n",
-    "hash": null,
+    "error": null,
+    "hash": "9b50e90b2eafd27c7498e22a18a7299763dbbc3c4ebfde9e24de0910f59292fe",
     "replay_block": false,
     "skipped": false
   },
   "noosphere_migrated.nous": {
-    "error": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 689, in lex\n    yield lexer.next_token(lexer_state, parser_state)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 622, in next_token\n    raise UnexpectedCharacters(lex_state.text.text, line_ctr.char_pos, line_ctr.line, line_ctr.column,\nlark.exceptions.UnexpectedCharacters: No terminal matches '.' in the current parser context, at line 88 col 19\n\n    mind: claude-3.5-haiku @ Tier1\n                  ^\nExpected one of: \n\t* NAME\n\t* AT\n\t* MINUS\n\nPrevious tokens: Token('INT', '3')\n\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/opt/aetherlang_agents/nous/regression_harness.py\", line 62, in compile_one\n    program = parse_nous_file(path)\n              ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1431, in parse_nous_file\n    return parse_nous(source)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1424, in parse_nous\n    tree = parser.parse(source)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lark.py\", line 677, in parse\n    return self.parser.parse(text, start=start, on_error=on_error)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/parser_frontends.py\", line 131, in parse\n    return self.parser.parse(stream, chosen_start, **kw)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nlark.exceptions.UnexpectedToken: Unexpected token Token('DOT', '.') at line 88, column 19.\nExpected one of: \n\t* MINUS\n\t* NAME\n\t* AT\nPrevious tokens: [Token('INT', '3')]\n\n",
-    "hash": null,
+    "error": null,
+    "hash": "98de07cac1b35d195bc8714064fb1af3751634bdf5d5e5aedf4a8c298d709c28",
     "replay_block": false,
     "skipped": false
   },
   "research_pipeline.nous": {
-    "error": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 689, in lex\n    yield lexer.next_token(lexer_state, parser_state)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 622, in next_token\n    raise UnexpectedCharacters(lex_state.text.text, line_ctr.char_pos, line_ctr.line, line_ctr.column,\nlark.exceptions.UnexpectedCharacters: No terminal matches '1' in the current parser context, at line 59 col 32\n\n        on rate_limit => sleep 1 cycle\n                               ^\nExpected one of: \n\t* DURATION_VAL\n\nPrevious tokens: Token('__ANON_4', 'sleep')\n\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/opt/aetherlang_agents/nous/regression_harness.py\", line 62, in compile_one\n    program = parse_nous_file(path)\n              ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1431, in parse_nous_file\n    return parse_nous(source)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1424, in parse_nous\n    tree = parser.parse(source)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lark.py\", line 677, in parse\n    return self.parser.parse(text, start=start, on_error=on_error)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/parser_frontends.py\", line 131, in parse\n    return self.parser.parse(stream, chosen_start, **kw)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nlark.exceptions.UnexpectedToken: Unexpected token Token('INT', '1') at line 59, column 32.\nExpected one of: \n\t* DURATION_VAL\nPrevious tokens: [Token('__ANON_4', 'sleep')]\n\n",
-    "hash": null,
+    "error": null,
+    "hash": "e185c03945427c750eb1289c4e99792300a7526932912d2b93a315ce8c8b77d5",
     "replay_block": false,
     "skipped": false
   },
   "retire_test.nous": {
     "error": null,
-    "hash": "696fd8490990a6e17ca3ea57f255e74a89884032ebb203f1b99cd55d1b6d42e4",
+    "hash": "c022f34f232a699b1b4763d545d3ad89cb96386731fff1f21b92d1717f4fea11",
     "replay_block": false,
     "skipped": false
   },
   "signals.nous": {
     "error": null,
-    "hash": "ea9ffb88937054f20486616210195f30e68d9c72b341107a3ff382eff1037dd1",
+    "hash": "1b53c76df4ea40e1978146187eb02ec8fb0186206990f1ac805dff31a166491a",
     "replay_block": false,
     "skipped": false
   },
   "stdlib/aggregator/main.nous": {
     "error": null,
-    "hash": "db0ec2d07ddd68cbfe43424a4fea546c6f085a6195707df31c00606cbf97ec65",
+    "hash": "65315d201bcf709a7036f5e1a25def21cf1d68a396e99d3f390d87ad4a16e62a",
     "replay_block": false,
     "skipped": false
   },
   "stdlib/logger/main.nous": {
-    "error": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 689, in lex\n    yield lexer.next_token(lexer_state, parser_state)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 622, in next_token\n    raise UnexpectedCharacters(lex_state.text.text, line_ctr.char_pos, line_ctr.line, line_ctr.column,\nlark.exceptions.UnexpectedCharacters: No terminal matches '1' in the current parser context, at line 52 col 33\n\n        on write_error => sleep 1 cycle\n                                ^\nExpected one of: \n\t* DURATION_VAL\n\nPrevious tokens: Token('__ANON_4', 'sleep')\n\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/opt/aetherlang_agents/nous/regression_harness.py\", line 62, in compile_one\n    program = parse_nous_file(path)\n              ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1431, in parse_nous_file\n    return parse_nous(source)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1424, in parse_nous\n    tree = parser.parse(source)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lark.py\", line 677, in parse\n    return self.parser.parse(text, start=start, on_error=on_error)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/parser_frontends.py\", line 131, in parse\n    return self.parser.parse(stream, chosen_start, **kw)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nlark.exceptions.UnexpectedToken: Unexpected token Token('INT', '1') at line 52, column 33.\nExpected one of: \n\t* DURATION_VAL\nPrevious tokens: [Token('__ANON_4', 'sleep')]\n\n",
-    "hash": null,
+    "error": null,
+    "hash": "836ad060041f7f15748461f1384bf44333ca4e43c66b5f3cd53a94beccf6b315",
     "replay_block": false,
     "skipped": false
   },
   "stdlib/router/main.nous": {
     "error": null,
-    "hash": "aa654a11f198522c5a9dd2c8e5788a3e8b7d4aaf8e6d17fa01e0dccb1be6ed74",
+    "hash": "1f294996529bc88aa53aba429081fed9d1c3d72da9ef914016fdb37958767e44",
     "replay_block": false,
     "skipped": false
   },
   "stdlib/scheduler/main.nous": {
     "error": null,
-    "hash": "926c08e57f3e21bab557ce22d35cd00bb5dfd43e6027650a04a1323d88df8712",
+    "hash": "78daa59d4d5aab6957d20a66d89ba5d9c6547ca623aaf63ae693b2d20f9422ca",
     "replay_block": false,
     "skipped": false
   },
   "stdlib/watcher/main.nous": {
-    "error": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 689, in lex\n    yield lexer.next_token(lexer_state, parser_state)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 622, in next_token\n    raise UnexpectedCharacters(lex_state.text.text, line_ctr.char_pos, line_ctr.line, line_ctr.column,\nlark.exceptions.UnexpectedCharacters: No terminal matches '1' in the current parser context, at line 54 col 31\n\n        on api_error => sleep 1 cycle\n                              ^\nExpected one of: \n\t* DURATION_VAL\n\nPrevious tokens: Token('__ANON_4', 'sleep')\n\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/opt/aetherlang_agents/nous/regression_harness.py\", line 62, in compile_one\n    program = parse_nous_file(path)\n              ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1431, in parse_nous_file\n    return parse_nous(source)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1424, in parse_nous\n    tree = parser.parse(source)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lark.py\", line 677, in parse\n    return self.parser.parse(text, start=start, on_error=on_error)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/parser_frontends.py\", line 131, in parse\n    return self.parser.parse(stream, chosen_start, **kw)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nlark.exceptions.UnexpectedToken: Unexpected token Token('INT', '1') at line 54, column 31.\nExpected one of: \n\t* DURATION_VAL\nPrevious tokens: [Token('__ANON_4', 'sleep')]\n\n",
-    "hash": null,
+    "error": null,
+    "hash": "83e4d8c821bc80a7a565c0340b2d21f1517de9c218dc5b3b0308d6256bfa2cf1",
     "replay_block": false,
     "skipped": false
   },
   "symbiosis_test.nous": {
     "error": null,
-    "hash": "ce023ff40f8578a65051409d81490a10b6294412a44f32f2756b118b504a41ec",
+    "hash": "7c3a1a97e00da46e8e485f69083324a31763525e2e753a2aac140f1615d326d5",
     "replay_block": false,
     "skipped": false
   },
   "telemetry_test.nous": {
     "error": null,
-    "hash": "f206dd69c78c7c49310be114b874561893de0f80016f9ca2aadef35124e9a662",
+    "hash": "255e7ea637df811b057df90672afdd792ead3d827e335983bf8c092ac92bcca1",
     "replay_block": false,
     "skipped": false
   },
   "templates/content_pipeline.nous": {
     "error": null,
-    "hash": "b936ff3aed042f322f5cfcfc97ef6e9849cacc8f173610fa7425b338a789027e",
+    "hash": "647d3a2ef946e3d42665a874d2b754c243cc0bf3e26cbdbbeac243dc2507576e",
     "replay_block": false,
     "skipped": false
   },
   "templates/cost_cap_basic.nous": {
     "error": null,
-    "hash": "d2cf647ca9c6379befcce86f4fcc5268cdc71ba9e4c3ebbdcf60cbc7111330dc",
+    "hash": "f0bb60fb25d9cf2f35b005e055e844e801cfb8932073b4f3f941439cb06394c7",
     "replay_block": false,
     "skipped": false
   },
   "templates/cost_cap_emit_demo.nous": {
     "error": null,
-    "hash": "31a5d378c009fea516771b9c0495658d0c93a567cb6db72830c6a29061d180cf",
+    "hash": "7abab5dfe05d5ce6f80194df845afacf82c63953cfe18abe26e6e76fa1f5b352",
     "replay_block": false,
     "skipped": false
   },
   "templates/cost_cap_with_souls.nous": {
     "error": null,
-    "hash": "c48abf43d99d8412388be208e80b5c99cfa7620d68ef723e946f2096ed5b7012",
+    "hash": "ba9e8dd9299cb4c90a2b9391922eb4d7865f220e869ed795e5277d7a616cf09c",
     "replay_block": false,
     "skipped": false
   },
   "templates/coverage_farkas_demo.nous": {
     "error": null,
-    "hash": "3908759d19f2c4def0766b83287185f044028a5e939048280d923f27316a3be1",
+    "hash": "2f71f66cc7e82a357a33d2278c4754bff44cc21249afbc7d2f7883793b4f17b2",
     "replay_block": false,
     "skipped": false
   },
   "templates/customer_service.nous": {
     "error": null,
-    "hash": "a831a6c32bdac484603d52c06686b2cd41389412fc8162bac3be4c42c5e4829f",
+    "hash": "acb41a17ac9bf191b2846b691b2415a8cb4265af896d3922afdcef74c7147f01",
     "replay_block": false,
     "skipped": false
   },
   "templates/governance_demo.nous": {
     "error": null,
-    "hash": "e2df807f53fdb8624d59f447993ad762d3345aa3574453229319678fba08b35e",
+    "hash": "ad395aabb6df5c836cb018638772ea1433bec47585638b95009d7f83a869a6f5",
     "replay_block": false,
     "skipped": false
   },
   "templates/market_monitor.nous": {
     "error": null,
-    "hash": "8c7e641b8152d9fcc75226f92c7e8a8877f4cd314004eeb782ee83a3790c81b6",
+    "hash": "ecb20734f9b04980f0409a522d5838f2509a30fdcdf1a7ae0799590076203798",
     "replay_block": false,
     "skipped": false
   },
   "templates/quorum_gated_demo.nous": {
     "error": null,
-    "hash": "bb0e7ff5194e252633c6a4c10215fe30f3fdd8626d588e90b9fe0c0a2736ef9c",
+    "hash": "9ee10d4b10a3c045fea044463bace5990ef176379798c90ef458865f11b19632",
     "replay_block": false,
     "skipped": false
   },
   "templates/sequence_law_demo.nous": {
     "error": null,
-    "hash": "67a70a5cceeba90f400f56f0efe39456f767786a04a13fc1f4b1d70f2536ce86",
+    "hash": "6e879b5eed7ead2076506a04a51e5c2cfdafe605cdfdc3a602020f8c72161f7e",
     "replay_block": false,
     "skipped": false
   },
   "templates/sycophancy_guard.nous": {
     "error": null,
-    "hash": "be259a07c24ad66e3dcdeb3d2be5e8436b301bb12bb61d7d5224ffb274e53eae",
+    "hash": "f39a4d6e7fffcc8fc61160d764a72c267d7d037defc560213dfecfd640a84f10",
     "replay_block": false,
     "skipped": false
   },
   "templates/trading_floor.nous": {
     "error": null,
-    "hash": "708cac4788a4e5dbaf6f47e10128a08adad7de79a91bab5c5dd385f53bca5b05",
+    "hash": "ec7c5c5f1da12b191edc1596ef8b8d8aa4b28dc9fa745935ef1f6dbc8775821d",
     "replay_block": false,
     "skipped": false
   },
   "test_deploy_topology.nous": {
     "error": null,
-    "hash": "5b3f2a0892aa1ed28d53bdc0bc4a21ce67d340a29fb7dee22630c29e919ddcca",
+    "hash": "e54ea95be9a3e37838cfee7b80bea141612f0e5282edb512106bbab8bef51ff2",
     "replay_block": false,
     "skipped": false
   },
   "test_distributed.nous": {
     "error": null,
-    "hash": "0fb5a8e9a1785a04fe346aa04650e99e223686c5518da1e27914018d1f8b2cc5",
+    "hash": "2ae2fff2a0b8458f1ab7af1a30736ef70a2fdddd0e07b5780ca9b19d0f391b3f",
     "replay_block": false,
     "skipped": false
   },
   "test_emotions.nous": {
     "error": null,
-    "hash": "e089e65845ac6bbbb24b7db962d20ef4ccf547411634c6a3385d51e287ee62f4",
+    "hash": "1d34515a54008010d5aad478371caada1f414984b5a7c0d2d3ed581b1dbc8c7e",
     "replay_block": false,
     "skipped": false
   },
   "test_emotions_full.nous": {
     "error": null,
-    "hash": "ff1471cbcec36b5c46f7b904a4a0be8578b659695dd4c8cfcf529685b0886e4d",
+    "hash": "dba86520dfabfaa47835ccf2f1d9374b97343818189479d70135f34d04863865",
     "replay_block": false,
     "skipped": false
   },
   "test_lsp_errors.nous": {
     "error": null,
-    "hash": "02df4385569fde6d00687b9e4a09a664e79fcd759a227d31faa1e38b932c3661",
+    "hash": "cacbff0ca7e39152d05537fa7177668f31a46cd7ff251c32248c36c927d9788b",
     "replay_block": false,
     "skipped": false
   },
   "test_replay.nous": {
     "error": null,
-    "hash": null,
+    "hash": "1a4e86617f4e97e87d321651b4e1e4b53361c728277826a00c9beb3275d162b8",
     "replay_block": true,
-    "skipped": true
+    "skipped": false
   },
   "test_senses_v2.nous": {
     "error": null,
-    "hash": "8223229540486795fc02f40a4a3d403d4714ca83a3cb233f32b90e3749ff1d08",
+    "hash": "281cc1a12135b067707dc9299530ce64a766d9cf9a750ad5460e35e8795b2332",
     "replay_block": false,
     "skipped": false
   },
   "test_senses_v2_valid.nous": {
     "error": null,
-    "hash": "e965af0cb6375bdd010491b319804827783d06023da5b9c61b6b6f06aa1a6188",
+    "hash": "f92f96b5ee7871909114058cbf4bce2162b1e786f08289c8cd6feb6377f8f54b",
+    "replay_block": false,
+    "skipped": false
+  },
+  "tests/listener_delivery/pair.nous": {
+    "error": null,
+    "hash": "d2058e4cb7729591e4b1044306e8c1809a5fdf8b6872c76de444e55e6a706478",
     "replay_block": false,
     "skipped": false
   },
   "tests/test_replay_e2e.nous": {
     "error": null,
-    "hash": null,
+    "hash": "e5387672d5ce4ecfe13d1f91473a84b1f607220583a7768120a178dc1ed8a637",
     "replay_block": true,
-    "skipped": true
+    "skipped": false
   },
   "topology_test.nous": {
-    "error": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 689, in lex\n    yield lexer.next_token(lexer_state, parser_state)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lexer.py\", line 622, in next_token\n    raise UnexpectedCharacters(lex_state.text.text, line_ctr.char_pos, line_ctr.line, line_ctr.column,\nlark.exceptions.UnexpectedCharacters: No terminal matches '2' in the current parser context, at line 58 col 32\n\n        on rate_limit => sleep 2 cycle\n                               ^\nExpected one of: \n\t* DURATION_VAL\n\nPrevious tokens: Token('__ANON_4', 'sleep')\n\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/opt/aetherlang_agents/nous/regression_harness.py\", line 62, in compile_one\n    program = parse_nous_file(path)\n              ^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1431, in parse_nous_file\n    return parse_nous(source)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/opt/aetherlang_agents/nous/parser.py\", line 1424, in parse_nous\n    tree = parser.parse(source)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/lark.py\", line 677, in parse\n    return self.parser.parse(text, start=start, on_error=on_error)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/dist-packages/lark/parser_frontends.py\", line 131, in parse\n    return self.parser.parse(stream, chosen_start, **kw)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nlark.exceptions.UnexpectedToken: Unexpected token Token('INT', '2') at line 58, column 32.\nExpected one of: \n\t* DURATION_VAL\nPrevious tokens: [Token('__ANON_4', 'sleep')]\n\n",
-    "hash": null,
+    "error": null,
+    "hash": "fa179103896c6a57a834861527d0d8f865f81a42a2f06fb66be21aa888e9fa13",
     "replay_block": false,
     "skipped": false
   },
   "website/.well-known/nous/vsa-vectors/v1/vsa_conformance_vector_v1.nous": {
     "error": null,
-    "hash": "7b03c621cf956c9e47c9efc1067d741c08f5e8732ebf15535271ec9bd2126f40",
+    "hash": "9ec82c59b88911531066f5af91784633849251dab02247a3ed6fffc7600ca921",
+    "replay_block": false,
+    "skipped": false
+  },
+  "website/.well-known/nous/vsa-vectors/v2/vsa_conformance_vector_v2.nous": {
+    "error": null,
+    "hash": "9ec82c59b88911531066f5af91784633849251dab02247a3ed6fffc7600ca921",
+    "replay_block": false,
+    "skipped": false
+  },
+  "website/.well-known/nous/vsa-vectors/v3/vsa_conformance_vector_v3.nous": {
+    "error": null,
+    "hash": "9ec82c59b88911531066f5af91784633849251dab02247a3ed6fffc7600ca921",
     "replay_block": false,
     "skipped": false
   }

@@ -11,12 +11,10 @@ from pathlib import Path
 from typing import Any
 
 from ast_nodes import (
-    NousProgram, WorldNode, SoulNode, MessageNode, LawNode,
-    RouteNode, MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
-    LawCost, LawCurrency, LawDuration, LawBool, LawInt, LawConstitutional,
-    NoesisConfigNode, ImportNode, TestNode,
-    LetNode, RememberNode, SpeakNode, GuardNode, SenseCallNode,
-    SleepNode, IfNode, ForNode,
+    heartbeat_ms,
+    NousProgram, LawNode, RouteNode, MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
+    LawCost, LawCurrency, LawDuration, LawBool, LawInt, LawConstitutional, LetNode,
+    RememberNode, SpeakNode, GuardNode, SenseCallNode, SleepNode, IfNode, ForNode,
 )
 from parser import parse_nous_file
 from formatter import _fmt_expr, _fmt_args
@@ -104,14 +102,8 @@ def _cost_estimate(program: NousProgram) -> dict[str, Any]:
             cost = tier_costs.get(soul.mind.tier.value, 0.001)
             soul_costs[soul.name] = cost
             total_per_cycle += cost
-    heartbeat_minutes = 5
-    if program.world and program.world.heartbeat:
-        import re
-        m = re.match(r"(\d+)(ms|s|m|h|d)", program.world.heartbeat)
-        if m:
-            val, unit = int(m.group(1)), m.group(2)
-            heartbeat_minutes = {"ms": 1, "s": max(1, val // 60), "m": val, "h": val * 60, "d": val * 1440}.get(unit, 5)
-    cycles_per_day = (24 * 60) // max(1, heartbeat_minutes)
+    hb = program.world.heartbeat if program.world else None
+    cycles_per_day = 86400000 / heartbeat_ms(hb or "5m")
     daily = total_per_cycle * cycles_per_day
     return {"per_cycle": total_per_cycle, "daily": daily, "monthly": daily * 30, "cycles_per_day": cycles_per_day, "soul_costs": soul_costs}
 
@@ -136,12 +128,16 @@ def _fmt_stmt_html(stmt: Any, depth: int = 0) -> list[str]:
         args = _esc(_fmt_args(stmt.args))
         return [f'{ind}<span class="kw">speak</span> <span class="fn">{_esc(stmt.message_type)}</span>({args})']
     if isinstance(stmt, GuardNode):
-        return [f'{ind}<span class="kw">guard</span> {_esc(_fmt_expr(stmt.condition))}']
+        line = f'{ind}<span class="kw">guard</span> {_esc(_fmt_expr(stmt.condition))}'
+        if stmt.else_action is not None:
+            action = _fmt_stmt_html(stmt.else_action, depth)
+            return [line + " else " + action[0].lstrip(), *action[1:]]
+        return [line]
     if isinstance(stmt, SenseCallNode):
         args = _esc(_fmt_args(stmt.args))
         return [f'{ind}<span class="kw">sense</span> <span class="fn">{_esc(stmt.tool_name)}</span>({args})']
     if isinstance(stmt, SleepNode):
-        return [f'{ind}<span class="kw">sleep</span> {stmt.cycles}s']
+        return [f'{ind}<span class="kw">sleep</span> {_esc(stmt.duration)}']
     if isinstance(stmt, IfNode):
         lines = [f'{ind}<span class="kw">if</span> {_esc(_fmt_expr(stmt.condition))} {{']
         for s in stmt.then_body:

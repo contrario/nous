@@ -166,3 +166,49 @@ def test_producer_omitted_is_byte_identical_path(tmp_path):
     assert not (tmp_path / "materiality.json").is_file()
     doc = json.loads(mout.read_text())
     assert "materiality_sha256" not in doc
+
+
+@pytest.mark.parametrize("threshold", [None, float("nan"), float("inf"), float("-inf")])
+def test_unencodable_classification_refused_before_signing(tmp_path, capsys, threshold):
+    prior, src = _prior_and_current(tmp_path)
+    if threshold is None:
+        prior.write_text(prior.read_text().replace("claude-haiku-4-5", "missing-model"))
+    mout = tmp_path / "source.manifest.json"
+    key = tmp_path / "signing.key"
+    rc = cmd_verify(_Args(
+        file=str(src), manifest_out=str(mout), key_path=str(key),
+        materiality_against=str(prior),
+        materiality_threshold_pct=10.0 if threshold is None else threshold,
+    ))
+    assert rc == 1
+    assert ("indeterminate" if threshold is None else "finite") in capsys.readouterr().err
+    assert not key.exists() and not mout.exists()
+    assert not (tmp_path / "materiality.json").exists()
+
+
+def test_independent_material_trigger_with_unknown_price_round_trips(tmp_path):
+    prior, src = _prior_and_current(tmp_path)
+    prior.write_text(prior.read_text() + "\nsoul Retired {\n    mind: missing-model @ Tier1\n}\n")
+    mout = tmp_path / "source.manifest.json"
+    rc = cmd_verify(_Args(
+        file=str(src), manifest_out=str(mout), key_path=str(tmp_path / "signing.key"),
+        materiality_against=str(prior),
+    ))
+    assert rc == 0
+    doc = json.loads((tmp_path / "materiality.json").read_text())
+    assert doc["verdict"] == "material" and doc["cost_delta_pct"] is None
+    build_dossier(src, manifest=mout, output=tmp_path / "out")
+    assert _run_verifier(tmp_path / "out").returncode == 0
+
+
+def test_indeterminate_keeps_existing_evidence(tmp_path):
+    prior, src = _prior_and_current(tmp_path)
+    mout = tmp_path / "source.manifest.json"
+    key = tmp_path / "signing.key"
+    args = _Args(file=str(src), manifest_out=str(mout), key_path=str(key),
+                 materiality_against=str(prior))
+    assert cmd_verify(args) == 0
+    existing = {p: p.read_bytes() for p in (mout, key, tmp_path / "materiality.json")}
+    prior.write_text(prior.read_text().replace("claude-haiku-4-5", "missing-model"))
+    assert cmd_verify(args) == 1
+    assert all(p.read_bytes() == data for p, data in existing.items())

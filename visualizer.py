@@ -7,14 +7,12 @@ of the nervous system, souls, routes, and wake strategies.
 from __future__ import annotations
 
 import html
-import sys
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 from ast_nodes import (
-    NousProgram, SoulNode, RouteNode, FanInNode, FanOutNode,
-    MatchRouteNode, FeedbackNode, SpeakNode, LetNode,
-    LawCost,
+    NousProgram, RouteNode, FanInNode, FanOutNode, MatchRouteNode, FeedbackNode,
+    SpeakNode, LetNode, LawCost,
 )
 
 

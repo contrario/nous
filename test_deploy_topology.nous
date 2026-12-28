@@ -26,10 +26,6 @@ soul Scout {
     }
 }
 
-nervous_system {
-    Scout -> Scout
-}
-
 deploy production {
     replicas: 3
     region: "eu-central-1"
@@ -43,7 +39,7 @@ topology {
         role: "leader"
     }
     secondary: "10.0.0.2" {
-        souls: Scout
+        souls: []
         role: "follower"
     }
 }

@@ -11,7 +11,6 @@ import hashlib
 import json
 import shutil
 import tarfile
-import tempfile
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path

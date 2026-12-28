@@ -11,7 +11,7 @@ import json
 import sys
 import re
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
@@ -486,11 +486,9 @@ class NousCodeActions:
         if not m:
             return None
         field_name = m.group(1)
-        soul_match = re.search(r"soul (\w+)", diag.message) or re.search(r"@ soul (\w+)", str(diag.range))
         soul_name = ""
         lines = source.splitlines()
         diag_line = diag.range.start.line
-        depth = 0
         for i in range(diag_line, -1, -1):
             sm = re.match(r"\s*soul\s+(\w+)", lines[i])
             if sm:

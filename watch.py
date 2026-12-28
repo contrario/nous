@@ -13,7 +13,6 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 from parser import parse_nous_file
 from validator import validate_program
@@ -59,7 +58,6 @@ class NousWatcher:
         out = source.with_suffix(".py")
         out.write_text(code, encoding="utf-8")
         elapsed = time.perf_counter() - t0
-        world = program.world.name if program.world else source.stem
         print(f"  [{self._ts()}] ✓ {source.name} → {out.name} ({len(code.splitlines())} lines, {elapsed:.2f}s)")
         return out
 

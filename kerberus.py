@@ -7,8 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
-from typing import Any, Optional
+from typing import Any
 
 try:
     from pydantic import BaseModel, Field
@@ -16,11 +15,7 @@ except ImportError:
     BaseModel = object
     def Field(**kw): return kw.get('default')
 
-from runtime import (
-    NousRuntime, SoulRunner, SoulWakeStrategy,
-    CircuitBreakerTripped, CostTracker, SenseCache,
-    ChannelRegistry, SenseExecutor, DistributedRuntime,
-)
+from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
 
 log = logging.getLogger('nous.runtime')
 
@@ -59,7 +54,8 @@ class Soul_Recon:
     def __init__(self, runtime: NousRuntime) -> None:
         self.name = "Recon"
         self._runtime = runtime
-        self.model = "claude-sonnet-4-5"
+        self._mood = None
+        self.model = "claude-sonnet-4-6"
         self.tier = "Tier0A"
         self.senses = ['httpx_probe', 'ssl_analyze', 'shodan_internetdb', 'email_security_check', 'secret_scanner', 'virustotal_lookup']
         self.cycle_count = 0
@@ -73,25 +69,27 @@ class Soul_Recon:
     async def instinct(self) -> None:
         """Instinct cycle for Recon"""
         http_data = await self._sense("httpx_probe", )
-        ssl_data = await self._sense("ssl_analyze", )
-        email_data = await self._sense("email_security_check", )
-        shodan = await self._sense("shodan_internetdb", )
+        await self._sense("ssl_analyze", )
+        await self._sense("email_security_check", )
+        await self._sense("shodan_internetdb", )
         self.scans_run += 1
-        await self._runtime.channels.send("Recon_ScanFindings", ScanFindings(risk_score=0.0, findings=http_data, cve_ids="", source=self))
+        await self._runtime.channels.send("Recon_ScanFindings", ScanFindings(risk_score=0.0, findings=http_data, cve_ids="", source=self.name))
 
     async def heal(self, error: Exception) -> bool:
         error_type = type(error).__name__.lower()
-        if error_type == "timeout" or "timeout" in str(error).lower():
+        if isinstance(error, TimeoutError) or error_type == "timeout" or "timeout" in str(error).lower():
+            _recovered = False
             for _retry in range(2):
                 await asyncio.sleep(2 ** _retry)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
-            return True
+            return _recovered
         elif error_type == "error" or "error" in str(error).lower():
-            await asyncio.sleep(HEARTBEAT_SECONDS * 1)
+            await asyncio.sleep(1)
             return True
         log.warning(f'{self.name}: unhandled error: {error}')
         return False
@@ -102,6 +100,7 @@ class Soul_Analyst:
     def __init__(self, runtime: NousRuntime) -> None:
         self.name = "Analyst"
         self._runtime = runtime
+        self._mood = None
         self.model = "claude-haiku-4-5"
         self.tier = "Tier0A"
         self.senses = ['nvd_cve_lookup']
@@ -114,21 +113,27 @@ class Soul_Analyst:
     async def instinct(self) -> None:
         """Instinct cycle for Analyst"""
         findings = await self._runtime.channels.receive("Recon_ScanFindings")
-        cve_data = await self._sense("nvd_cve_lookup", _pos_0=findings.cve_ids)
+        await self._deliver(findings)
+
+    async def _deliver(self, findings: Any) -> None:
+        """Continue with the parcel already removed from the wake channel."""
+        await self._sense("nvd_cve_lookup", _pos_0=findings.cve_ids)
         self.reports_generated += 1
-        await self._runtime.channels.send("Analyst_SecurityReport", SecurityReport(executive_summary="", risk_score=findings.risk_score, nis2_status="pending", source=self))
+        await self._runtime.channels.send("Analyst_SecurityReport", SecurityReport(executive_summary="", risk_score=findings.risk_score, nis2_status="pending", source=self.name))
 
     async def heal(self, error: Exception) -> bool:
         error_type = type(error).__name__.lower()
-        if error_type == "timeout" or "timeout" in str(error).lower():
+        if isinstance(error, TimeoutError) or error_type == "timeout" or "timeout" in str(error).lower():
+            _recovered = False
             for _retry in range(1):
                 await asyncio.sleep(2 ** _retry)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
-            return True
+            return _recovered
         log.warning(f'{self.name}: unhandled error: {error}')
         return False
 
@@ -141,6 +146,7 @@ def build_runtime() -> NousRuntime:
         heartbeat_seconds=HEARTBEAT_SECONDS,
         cost_ceiling=COST_CEILING,
     )
+    rt._message_contracts = (('ScanFindings', (('risk_score', 'float', None), ('findings', 'string', None), ('cve_ids', 'string', None), ('source', 'SoulRef', None))), ('SecurityReport', (('executive_summary', 'string', None), ('risk_score', 'float', None), ('nis2_status', 'string', None), ('source', 'SoulRef', None))))
 
     _soul_recon = Soul_Recon(rt)
     rt.add_soul(SoulRunner(
@@ -151,6 +157,7 @@ def build_runtime() -> NousRuntime:
         listen_channel=None,
         heartbeat_seconds=HEARTBEAT_SECONDS,
         tier="Tier0A",
+        model="claude-sonnet-4-6",
     ))
 
     _soul_analyst = Soul_Analyst(rt)
@@ -158,10 +165,12 @@ def build_runtime() -> NousRuntime:
         name="Analyst",
         wake_strategy=SoulWakeStrategy.LISTENER,
         instinct_fn=_soul_analyst.instinct,
+        delivery_fn=_soul_analyst._deliver,
         heal_fn=_soul_analyst.heal,
         listen_channel="Recon_ScanFindings",
         heartbeat_seconds=HEARTBEAT_SECONDS,
         tier="Tier0A",
+        model="claude-haiku-4-5",
     ))
 
     return rt

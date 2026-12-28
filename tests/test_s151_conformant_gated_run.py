@@ -24,7 +24,6 @@ path emits authorization=None and is CORRECTLY non-conformant: no human decided.
 """
 from __future__ import annotations
 
-import base64
 import tomllib
 from datetime import date, datetime, timezone
 from decimal import Decimal

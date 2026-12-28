@@ -9,13 +9,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from governance import (
-    GovernanceLog,
-    GovernanceStats,
-    InterventionRecord,
-    PolicyInfo,
-    PolicyInspector,
-)
+from governance import GovernanceLog, InterventionRecord, PolicyInfo, PolicyInspector
 
 PASS = 0
 FAIL = 0

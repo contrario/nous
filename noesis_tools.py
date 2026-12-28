@@ -16,11 +16,10 @@ Usage in .nous:
 """
 from __future__ import annotations
 
-import asyncio
 from pathlib import Path
 from typing import Any
 
-from noesis_engine import NoesisEngine, NoesisSoul
+from noesis_engine import NoesisEngine
 
 _LATTICE_PATH = Path("/opt/aetherlang_agents/nous/noesis_lattice.json")
 

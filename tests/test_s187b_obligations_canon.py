@@ -20,18 +20,20 @@ from conformance import (
     sign_certificate,
     verify_certificate_signature,
 )
-from test_s97_certificate import _conforming, pricing  # noqa: F401  (fixture)
+import test_s97_certificate as certificate
+
+pricing = certificate.pricing
 
 
 def test_canonical_str_digest_byte_identity(pricing) -> None:
-    spec, _man, _tr, _detail = _conforming(pricing)
+    spec, _man, _tr, _detail = certificate._conforming(pricing)
     assert hashlib.sha256(
         spec.canonical_str().encode("utf-8")
     ).hexdigest() == spec.sha256()
 
 
 def test_obligations_canon_binds_to_smt_spec_sha256(pricing) -> None:
-    spec, man, tr, detail = _conforming(pricing)
+    spec, man, tr, detail = certificate._conforming(pricing)
     cert = build_certificate(
         detail, tr, man, nous_version="5.13.0", issued_utc="t",
         obligations_canon=spec.canonical_str(),
@@ -45,7 +47,7 @@ def test_obligations_canon_binds_to_smt_spec_sha256(pricing) -> None:
 
 
 def test_drop_when_none_byte_identity_and_canon_parity(pricing) -> None:
-    spec, man, tr, detail = _conforming(pricing)
+    spec, man, tr, detail = certificate._conforming(pricing)
     cert = build_certificate(
         detail, tr, man, nous_version="5.13.0", issued_utc="t",
     )  # no obligations_canon -> default None
@@ -59,7 +61,7 @@ def test_drop_when_none_byte_identity_and_canon_parity(pricing) -> None:
 
 
 def test_canon_parity_with_obligations_canon_present(pricing) -> None:
-    spec, man, tr, detail = _conforming(pricing)
+    spec, man, tr, detail = certificate._conforming(pricing)
     cert = build_certificate(
         detail, tr, man, nous_version="5.13.0", issued_utc="t",
         obligations_canon=spec.canonical_str(),

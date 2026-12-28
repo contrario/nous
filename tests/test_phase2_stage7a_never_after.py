@@ -16,10 +16,7 @@ from parser import parse_nous
 
 z3 = pytest.importorskip("z3")
 
-from cli_verify_sequence import (
-    build_verify_sequence_parser,
-    cmd_verify_sequence,
-)
+from cli_verify_sequence import cmd_verify_sequence
 
 
 _NEVER_AFTER_CONSISTENT = dedent('''\

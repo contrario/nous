@@ -1151,14 +1151,8 @@ function renderDiff(data) {
 renderEmpty(); return; }
   const d = data;
   const c = d.cost;
-  const pct = (c.total_before > 0)
-    ? ((c.total_after - c.total_before) / c.total_before * 100)
-    : (c.total_after > 0 ? Infinity : 0);
-  const isDown = pct < 0;
-  const isFlat = pct === 0;
-  const monthSaved = c.monthly_before - c.monthly_after;
-  const breaking = d.verdict.critical > 0;
-  const maxCost = Math.max(...c.souls.filter(s => s.before !== null).map(s => s.before));
+  const priced = Number.isFinite(c.total_before) && Number.isFinite(c.total_after);
+  const breaking = d.verdict.critical > 0 || !priced;
   const tierChanges = c.souls.filter(s => s.tier_before !== s.tier_after && s.tier_after !== null);
   const tierRemoved = c.souls.filter(s => s.tier_after === null);
 
@@ -1168,7 +1162,7 @@ renderEmpty(); return; }
   html += '<div class="verdict ' + (breaking ? 'brk' : 'safe') + '">';
   html += '<div>';
   html += '<div class="v-title" style="color:' + (breaking ? 'var(--red)' : 'var(--green)') + '">';
-  html += breaking ? 'BREAKING CHANGES DETECTED' : 'SAFE TO DEPLOY';
+  html += d.verdict.critical > 0 ? 'BREAKING CHANGES DETECTED' : (priced ? 'NO CRITICAL FINDINGS' : 'PRICING INCOMPLETE');
   html += '</div>';
   // __DIFF_SIDE_RENDER_LABELS_v1__
   var srcLabel = d.original_label || d.source || 'original';
@@ -1184,35 +1178,49 @@ renderEmpty(); return; }
 
   html += '<div class="card" style="flex:1 1 340px;min-width:300px">';
   html += '<div class="card-h"><span style="font-size:17px">\u25CE</span><span class="card-t">Cost impact</span></div>';
-  html += '<div class="cost-big"><span class="cost-old">$' + c.monthly_before.toFixed(2) + '</span>';
-  html += '<span style="font-size:18px;color:var(--td)">\u2192</span>';
-  html += '<span class="cost-new" id="cost-anim">$' + c.monthly_after.toFixed(2) + '</span>';
-  html += '<span style="font-size:13px;color:var(--td)">/month</span></div>';
-  const pctCls = isFlat ? 'pct-down' : (isDown ? 'pct-down' : 'pct-up');
-  const pctColor = isFlat ? 'var(--td)' : (isDown ? 'var(--green)' : 'var(--red)');
-  const pctArrow = isFlat ? '\u2261' : (isDown ? '\u2193' : '\u2191');
-  const pctText = isFinite(pct) ? (Math.abs(pct).toFixed(1) + '%') : 'new cost';
-  html += '<div class="pct-badge ' + pctCls + '">';
-  html += '<span style="font-size:15px;color:' + pctColor + '">' + pctArrow + '</span>';
-  html += '<span style="font-size:13px;font-weight:600;color:' + pctColor + '">' + pctText + '</span>';
-  if (monthSaved > 0) html += '<span style="font-size:11px;color:var(--green);opacity:0.8">\u00B7 saving $' + monthSaved.toFixed(2) + '/mo</span>';
+  if (!priced) {
+    const usd = n => Number.isFinite(n) ? '$' + n.toFixed(6) : 'unavailable';
+    html += '<div>Estimated per cycle ' + usd(c.total_before) + ' → ' + usd(c.total_after) + '</div>';
+  } else {
+    const pct = (c.total_before > 0)
+      ? ((c.total_after - c.total_before) / c.total_before * 100)
+      : (c.total_after > 0 ? Infinity : 0);
+    const isDown = pct < 0;
+    const isFlat = pct === 0;
+    const monthSaved = c.monthly_before - c.monthly_after;
+    const maxCost = Math.max(...c.souls.flatMap(s => [s.before, s.after])) || 1;
+    html += '<div class="cost-big"><span class="cost-old">$' + c.monthly_before.toFixed(2) + '</span>';
+    html += '<span style="font-size:18px;color:var(--td)">\u2192</span>';
+    html += '<span class="cost-new" id="cost-anim">$' + c.monthly_after.toFixed(2) + '</span>';
+    html += '<span style="font-size:13px;color:var(--td)">/month</span></div>';
+    const pctCls = isFlat ? 'pct-down' : (isDown ? 'pct-down' : 'pct-up');
+    const pctColor = isFlat ? 'var(--td)' : (isDown ? 'var(--green)' : 'var(--red)');
+    const pctArrow = isFlat ? '\u2261' : (isDown ? '\u2193' : '\u2191');
+    const pctText = isFinite(pct) ? (Math.abs(pct).toFixed(1) + '%') : 'new cost';
+    html += '<div class="pct-badge ' + pctCls + '">';
+    html += '<span style="font-size:15px;color:' + pctColor + '">' + pctArrow + '</span>';
+    html += '<span style="font-size:13px;font-weight:600;color:' + pctColor + '">' + pctText + '</span>';
+    if (monthSaved > 0) html += '<span style="font-size:11px;color:var(--green);opacity:0.8">\u00B7 saving $' + monthSaved.toFixed(2) + '/mo</span>';
+    html += '</div>';
+
+    html += '<div class="minis">';
+    html += '<div class="mini"><div class="mini-l">Per cycle</div><div class="mini-v"><span class="old">$' + c.total_before.toFixed(4) + '</span> \u2192 <span style="color:' + (c.total_after < c.total_before ? 'var(--green)' : 'var(--red)') + '">$' + c.total_after.toFixed(4) + '</span></div></div>';
+    html += '<div class="mini"><div class="mini-l">Daily</div><div class="mini-v"><span class="old">$' + c.daily_before.toFixed(2) + '</span> \u2192 <span style="color:' + (c.daily_after < c.daily_before ? 'var(--green)' : 'var(--red)') + '">$' + c.daily_after.toFixed(2) + '</span></div></div>';
+    html += '</div>';
+
+    html += '<div class="bar-section"><div class="bar-label">Per-soul breakdown</div>';
+    c.souls.filter(s => s.before !== null).forEach(s => {
+      const wB = (s.before / maxCost * 100).toFixed(0);
+      const wA = s.after !== null ? (s.after / maxCost * 100).toFixed(0) : '0';
+      const col = s.after === null ? 'var(--red)' : (s.after < s.before ? 'var(--green)' : 'var(--gold)');
+      const valAfter = s.after !== null ? '$' + (s.after * 1000).toFixed(2) : 'removed';
+      html += '<div class="bar-row"><div class="bar-top"><span class="bar-name">' + s.name + '</span><span class="bar-vals">$' + (s.before * 1000).toFixed(2) + ' \u2192 ' + valAfter + '</span></div>';
+      html += '<div class="bar-track"><div class="bar-bg" style="width:' + wB + '%"></div><div class="bar-fg" style="width:' + wA + '%;background:' + col + '"></div></div></div>';
+    });
+    html += '</div>';
+  }
   html += '</div>';
 
-  html += '<div class="minis">';
-  html += '<div class="mini"><div class="mini-l">Per cycle</div><div class="mini-v"><span class="old">$' + c.total_before.toFixed(4) + '</span> \u2192 <span style="color:' + (c.total_after < c.total_before ? 'var(--green)' : 'var(--red)') + '">$' + c.total_after.toFixed(4) + '</span></div></div>';
-  html += '<div class="mini"><div class="mini-l">Daily</div><div class="mini-v"><span class="old">$' + c.daily_before.toFixed(2) + '</span> \u2192 <span style="color:' + (c.daily_after < c.daily_before ? 'var(--green)' : 'var(--red)') + '">$' + c.daily_after.toFixed(2) + '</span></div></div>';
-  html += '</div>';
-
-  html += '<div class="bar-section"><div class="bar-label">Per-soul breakdown</div>';
-  c.souls.filter(s => s.before !== null).forEach(s => {
-    const wB = (s.before / maxCost * 100).toFixed(0);
-    const wA = s.after !== null ? (s.after / maxCost * 100).toFixed(0) : '0';
-    const col = s.after === null ? 'var(--red)' : (s.after < s.before ? 'var(--green)' : 'var(--gold)');
-    const valAfter = s.after !== null ? '$' + (s.after * 1000).toFixed(2) : 'removed';
-    html += '<div class="bar-row"><div class="bar-top"><span class="bar-name">' + s.name + '</span><span class="bar-vals">$' + (s.before * 1000).toFixed(2) + ' \u2192 ' + valAfter + '</span></div>';
-    html += '<div class="bar-track"><div class="bar-bg" style="width:' + wB + '%"></div><div class="bar-fg" style="width:' + wA + '%;background:' + col + '"></div></div></div>';
-  });
-  html += '</div></div>';
 
   if (tierChanges.length > 0 || tierRemoved.length > 0) {
     html += '<div class="card" style="flex:1 1 280px;min-width:260px">';

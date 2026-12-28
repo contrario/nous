@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
 
 from ast_nodes import CostCap, WorldNode
 from parser import parse_nous

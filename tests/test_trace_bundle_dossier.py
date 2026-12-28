@@ -88,7 +88,6 @@ def _build_valid_pack(root: Path) -> Path:
 
 def _build_incomplete_pack(root: Path) -> Path:
     pack = root / "bundle_inc"
-    keys = root / "keys"
     child = (
         "import sys, time; sys.path.insert(0, %r)\n"
         "from trace_bridge import TraceBridge\n"
@@ -97,11 +96,12 @@ def _build_incomplete_pack(root: Path) -> Path:
         "print('R', flush=True); time.sleep(30)\n"
         % (str(_REPO), str(pack), str(root / "keys"))
     )
-    p = subprocess.Popen([sys.executable, "-c", child],
-                         stdout=subprocess.PIPE, text=True)
-    assert "R" in p.stdout.readline()
-    p.kill()
-    p.wait()
+    with subprocess.Popen([sys.executable, "-c", child],
+                          stdout=subprocess.PIPE, text=True) as p:
+        try:
+            assert "R" in p.stdout.readline()
+        finally:
+            p.kill()
     return pack
 
 

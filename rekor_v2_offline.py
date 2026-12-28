@@ -23,7 +23,6 @@ from __future__ import annotations
 import base64
 import datetime as _dt
 import hashlib
-import json
 
 from conformance_verifier import (  # __an_js_strict_v1__
     StrictJsonError, loads as _strict_loads)

@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
-from ast_nodes import NousProgram, ImportNode
+from ast_nodes import NousProgram
 
 
 DEFAULT_TOML = """\
@@ -408,14 +408,14 @@ def print_workspace_report(result: WorkspaceResult) -> None:
 
     if result.merged:
         m = result.merged
-        print(f"\n  Merged program:")
+        print("\n  Merged program:")
         print(f"    World:    {m.world.name if m.world else 'None'}")
         print(f"    Souls:    {len(m.souls)}")
         print(f"    Messages: {len(m.messages)}")
         routes = len(m.nervous_system.routes) if m.nervous_system else 0
         print(f"    Routes:   {routes}")
 
-    print(f"\n  Timing:")
+    print("\n  Timing:")
     print(f"    Parse:     {result.total_parse_ms:.1f}ms")
     print(f"    Validate:  {result.total_validate_ms:.1f}ms")
     print(f"    Typecheck: {result.total_typecheck_ms:.1f}ms")

@@ -7,7 +7,6 @@ release.py installs [smt] and runs that check on the built wheel."""
 import argparse
 import ast
 import importlib.util
-import os
 import stat
 import sys
 import tempfile

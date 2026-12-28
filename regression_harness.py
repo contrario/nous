@@ -5,8 +5,7 @@ Gatekeeper for every Phase B codegen patch. Computes SHA256 of the
 generated Python for every .nous file in the repo and compares against
 a stored baseline.
 
-Any codegen change that alters output of a template WITHOUT a replay
-block is rejected.
+Every input is compiled, including programs with replay blocks.
 
 Commands:
     baseline  — write current state as the new baseline
@@ -17,6 +16,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import subprocess
 import sys
 import traceback
 from pathlib import Path
@@ -30,29 +31,23 @@ EXCLUDE_DIRS = {".git", "__pycache__", "dist", "build", "node_modules",
 
 
 def discover_nous_files() -> list[Path]:
-    """Every .nous file in the repo, stable-sorted by relative path."""
-    out: list[Path] = []
-    for p in ROOT.rglob("*.nous"):
-        if any(part in EXCLUDE_DIRS for part in p.parts):
-            continue
-        out.append(p)
-    out.sort(key=lambda x: str(x.relative_to(ROOT)))
+    """Include tracked and visible untracked inputs, or scan a source archive."""
+    if (ROOT / ".git").exists():
+        raw = subprocess.check_output(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+             "--", "*.nous"], cwd=ROOT,
+        )
+        paths = {ROOT / os.fsdecode(name) for name in raw.split(b"\0") if name}
+    else:
+        paths = set(ROOT.rglob("*.nous"))
+    out = [p for p in paths if p.is_file()
+           and EXCLUDE_DIRS.isdisjoint(p.relative_to(ROOT).parts)]
+    out.sort(key=lambda p: p.relative_to(ROOT).as_posix())
     return out
 
 
-def _has_replay_block(src: str) -> bool:
-    """Textual probe: does this .nous file use the replay feature?"""
-    for line in src.splitlines():
-        s = line.strip()
-        if s.startswith("#") or s.startswith("//"):
-            continue
-        if s.startswith("replay") or s.startswith("αναπαραγωγή"):
-            return True
-    return False
-
-
-def compile_one(path: Path) -> tuple[str, str | None]:
-    """Return (sha256_of_generated_python, error_or_None)."""
+def _compile_entry(path: Path) -> dict[str, Any]:
+    has_replay = False
     try:
         if str(ROOT) not in sys.path:
             sys.path.insert(0, str(ROOT))
@@ -60,59 +55,43 @@ def compile_one(path: Path) -> tuple[str, str | None]:
         from codegen import NousCodeGen  # type: ignore
 
         program = parse_nous_file(path)
+        has_replay = program.world is not None and program.world.replay is not None
         gen = NousCodeGen(program)
         out = gen.generate()
         h = hashlib.sha256(out.encode("utf-8")).hexdigest()
-        return h, None
+        error = None
     except Exception:
-        return "", traceback.format_exc(limit=5)
+        h = None
+        error = traceback.format_exc(limit=5)
+    return {"hash": h, "error": error, "skipped": False, "replay_block": has_replay}
 
 
-def collect_state(skip_replay: bool = True) -> dict[str, Any]:
-    """Build {relpath: {hash, error, skipped, replay_block}}."""
-    manifest: dict[str, Any] = {}
-    for p in discover_nous_files():
-        rel = str(p.relative_to(ROOT))
-        src = p.read_text(encoding="utf-8")
-        has_replay = _has_replay_block(src)
+def compile_one(path: Path) -> tuple[str, str | None]:
+    entry = _compile_entry(path)
+    return entry["hash"] or "", entry["error"]
 
-        if has_replay and skip_replay:
-            manifest[rel] = {
-                "hash": None,
-                "error": None,
-                "skipped": True,
-                "replay_block": True,
-            }
-            continue
 
-        h, err = compile_one(p)
-        manifest[rel] = {
-            "hash": h if err is None else None,
-            "error": err,
-            "skipped": False,
-            "replay_block": has_replay,
-        }
-    return manifest
+def collect_state() -> dict[str, Any]:
+    return {p.relative_to(ROOT).as_posix(): _compile_entry(p) for p in discover_nous_files()}
 
 
 def cmd_baseline() -> int:
-    manifest = collect_state(skip_replay=True)
+    manifest = collect_state()
+    failures = [name for name, info in manifest.items() if info["error"] is not None]
+    if failures:
+        for name in failures:
+            print(f"Cannot baseline {name}\n{manifest[name]['error']}", file=sys.stderr)
+        return 1
     BASELINE_PATH.parent.mkdir(parents=True, exist_ok=True)
     BASELINE_PATH.write_text(
         json.dumps(manifest, indent=2, sort_keys=True, ensure_ascii=False),
         encoding="utf-8",
     )
-    compiled = sum(1 for v in manifest.values() if not v["skipped"] and v["error"] is None)
-    failed = sum(1 for v in manifest.values() if v["error"] is not None)
-    skipped = sum(1 for v in manifest.values() if v["skipped"])
+    compiled = len(manifest)
+    replay = sum(1 for v in manifest.values() if v["replay_block"])
     print(f"baseline written: {BASELINE_PATH}")
     print(f"  compiled OK: {compiled}")
-    print(f"  skipped (replay block): {skipped}")
-    print(f"  pre-existing errors: {failed}")
-    if failed > 0:
-        print()
-        print("NOTE: entries with pre-existing errors are recorded in the baseline")
-        print("      so subsequent verify runs will only flag NEW errors or diffs.")
+    print(f"  including replay: {replay}")
     return 0
 
 
@@ -123,7 +102,7 @@ def cmd_verify() -> int:
         return 2
 
     baseline = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
-    current = collect_state(skip_replay=True)
+    current = collect_state()
 
     diffs: list[str] = []
     new_files: list[str] = []
@@ -134,15 +113,15 @@ def cmd_verify() -> int:
     for rel, info in current.items():
         if rel not in baseline:
             new_files.append(rel)
+            if info["error"] is not None:
+                new_errors.append(f"{rel}: fails to compile\n{info['error']}")
             continue
         base = baseline[rel]
 
-        if info["skipped"] != base.get("skipped", False):
-            diffs.append(f"{rel}: skip-state changed (was={base.get('skipped')}, now={info['skipped']})")
-            continue
-
-        if info["skipped"]:
-            continue
+        if base.get("skipped") is not False:
+            diffs.append(f"{rel}: baseline lacks full compilation coverage")
+        if info["replay_block"] is not base.get("replay_block"):
+            diffs.append(f"{rel}: replay block changed")
 
         base_has_err = base.get("error") is not None
         cur_has_err = info["error"] is not None
@@ -156,6 +135,7 @@ def cmd_verify() -> int:
             continue
 
         if base_has_err and cur_has_err:
+            diffs.append(f"{rel}: baseline and current input both have compile errors")
             continue
 
         if info["hash"] != base.get("hash"):
@@ -194,7 +174,7 @@ def cmd_verify() -> int:
             print(f"  ✓ {f}")
 
     if diffs:
-        print("\nHASH DIFFS (REGRESSION):")
+        print("\nBASELINE DIFFS (REGRESSION):")
         for d in diffs:
             print(f"  ! {d}")
 
@@ -203,7 +183,7 @@ def cmd_verify() -> int:
         for e in new_errors:
             print(f"  X {e}")
 
-    if diffs or new_errors:
+    if diffs or new_errors or new_files or removed or fixed:
         print("\nRESULT: REGRESSION DETECTED")
         return 1
 
@@ -212,10 +192,10 @@ def cmd_verify() -> int:
 
 
 def cmd_list() -> int:
-    current = collect_state(skip_replay=False)
+    current = collect_state()
     for rel in sorted(current):
         info = current[rel]
-        tag = "SKIP" if info["skipped"] else ("ERR " if info["error"] else "OK  ")
+        tag = ("ERR " if info["error"] else "OK  ")
         hsh = info["hash"][:12] if info["hash"] else "-" * 12
         print(f"  [{tag}] {hsh}  {rel}")
     return 0

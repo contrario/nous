@@ -9,18 +9,14 @@ import json
 import readline
 import os
 import sys
-import textwrap
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from parser import parse_nous_file, parse_nous
 from validator import validate_program
 from codegen import generate_python
 from ast_nodes import (
-    NousProgram, SoulNode, MessageNode, WorldNode,
-    LetNode, RememberNode, SpeakNode, SenseCallNode,
-    IfNode, ForNode, GuardNode, SleepNode,
-    RouteNode, MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
+    NousProgram, LetNode, RouteNode, MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
 )
 
 

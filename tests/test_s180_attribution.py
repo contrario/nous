@@ -123,7 +123,6 @@ def test_circularity_run_digest_stable_with_attribution_present():
 # ============================================================
 # __s180_attribution_reach_tests_v1__  (increment-2: verifier reach)
 # ============================================================
-import os
 import subprocess
 from _v3pin import manifest_signer_args  # __nt_v3_classes_tests_v1__
 import sys
@@ -281,7 +280,6 @@ def test_no_attribution_dossier_verifier_is_byte_identical():
 
 
 def test_materiality_and_attribution_splices_compose_either_order():
-    import py_compile  # noqa: F401  (compile via builtins.compile)
     base = D.VERIFY_OFFLINE_PY
 
     mat_then_attr = D._splice_attribution_check(

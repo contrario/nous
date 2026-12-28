@@ -23,10 +23,13 @@ import manifest as mf
 import ndec
 import verifier_registry as vr
 import vsa_verifier
-from test_nt_v3_classes import (  # noqa: F401  (dated is a fixture)
+import test_nt_v3_classes as v3_classes
+from test_nt_v3_classes import (
     OTHER_PIN, PROVEN_SRC, REFUTED_SRC, TEXT_NAMES, _dossier, _extract,
-    _last_line, _ndec_of, _own_option_sets, _run, _texts, dated,
+    _last_line, _ndec_of, _own_option_sets, _run, _texts,
 )
+
+dated = v3_classes.dated
 
 REPO = Path(__file__).resolve().parent.parent
 V3 = REPO / "website" / ".well-known" / "nous" / "vsa-vectors" / "v3"

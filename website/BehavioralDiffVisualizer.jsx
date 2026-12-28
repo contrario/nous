@@ -116,9 +116,9 @@ function SeverityBadge({ severity }) {
   );
 }
 
-function VerdictBanner({ verdict, source, target }) {
+function VerdictBanner({ cost, verdict, source, target }) {
   const total = verdict.critical + verdict.warning + verdict.info;
-  const breaking = verdict.critical > 0;
+  const breaking = verdict.critical > 0 || !priced(cost);
   return (
     <div style={{
       background: breaking
@@ -134,7 +134,7 @@ function VerdictBanner({ verdict, source, target }) {
           fontFamily: "'Playfair Display', serif", fontSize: 20, fontWeight: 700,
           color: breaking ? RED : GREEN, marginBottom: 6,
         }}>
-          {breaking ? "BREAKING CHANGES DETECTED" : "SAFE TO DEPLOY"}
+          {verdict.critical > 0 ? "BREAKING CHANGES DETECTED" : (priced(cost) ? "NO CRITICAL FINDINGS" : "PRICING INCOMPLETE")}
         </div>
         <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, color: TEXT_DIM }}>
           {source} → {target} · {total} finding{total !== 1 ? "s" : ""}
@@ -171,7 +171,15 @@ function CountPill({ count, label, color, bg }) {
   );
 }
 
+function priced(cost) {
+  return Number.isFinite(cost.total_before) && Number.isFinite(cost.total_after);
+}
+
 function CostImpactCard({ cost }) {
+  if (!priced(cost) || cost.total_before === 0) {
+    const usd = n => Number.isFinite(n) ? '$' + n.toFixed(6) : 'unavailable';
+    return <div>Estimated per cycle {usd(cost.total_before)} → {usd(cost.total_after)}</div>;
+  }
   const pctChange = ((cost.total_after - cost.total_before) / cost.total_before * 100);
   const isDown = pctChange < 0;
   const monthSaved = cost.monthly_before - cost.monthly_after;
@@ -538,7 +546,7 @@ export default function BehavioralDiffVisualizer({ data }) {
           }}>Behavioral Diff Engine</span>
         </div>
 
-        <VerdictBanner verdict={diff.verdict} source={diff.source} target={diff.target} />
+        <VerdictBanner cost={diff.cost} verdict={diff.verdict} source={diff.source} target={diff.target} />
 
         <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
           <CostImpactCard cost={diff.cost} />

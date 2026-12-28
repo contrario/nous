@@ -18,16 +18,16 @@ import re
 import shutil
 import sys
 import tomllib
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 from pricing import (
     PricingTable,
+    _V1_TO_V2_FIELD_MAP as _V1_TO_V2_FIELD_RENAMES,
     _candidate_layers,
     _translate_v1_to_v2,
     days_since,
-    get_price_for_smt,
     lifecycle_status,
     load_pricing,
     staleness_status,
@@ -118,8 +118,8 @@ def cmd_prices_init(args: argparse.Namespace) -> int:
     shutil.copy(pkg_default, target)
     print(f"OK: created {target}")
     print(f"    source: {pkg_default}")
-    print(f"    edit verified_date as you refresh prices,")
-    print(f"    or override individual entries.")
+    print("    edit verified_date as you refresh prices,")
+    print("    or override individual entries.")
     return 0
 
 
@@ -153,9 +153,9 @@ def cmd_prices_verify(args: argparse.Namespace) -> int:
         print(f"  per 1M output tokens:  ${entry.output_per_1m}")
     elif entry.pricing_model == "per_hour":
         print(f"  per GPU-hour:          ${entry.hourly_cost}")
-        print(f"  (per_hour models not yet supported under --smt)")
+        print("  (per_hour models not yet supported under --smt)")
     elif entry.pricing_model == "free":
-        print(f"  per 1M tokens:         $0  (local/open-weights)")
+        print("  per 1M tokens:         $0  (free pricing entry)")
     print(f"  reasoning multiplier:  {entry.reasoning_token_multiplier}×")
     print()
 
@@ -283,15 +283,6 @@ def cmd_prices_age(args: argparse.Namespace) -> int:
     return 0
 
 
-_V1_TO_V2_FIELD_RENAMES: dict[str, str] = {
-    "input_per_1m_usd": "input_per_1m",
-    "output_per_1m_usd": "output_per_1m",
-    "input_cached_per_1m_usd": "input_cached_per_1m",
-    "input_cache_write_per_1m_usd": "input_cache_write_per_1m",
-    "hourly_cost_usd": "hourly_cost",
-}
-
-
 def _migrate_v1_text(src: str) -> tuple[str, dict[str, int], bool]:
     """Apply line-based v1 -> v2 rename, preserving comments verbatim.
 
@@ -300,21 +291,18 @@ def _migrate_v1_text(src: str) -> tuple[str, dict[str, int], bool]:
 
     Renames each top-of-line `<field>_usd = ...` key to drop `_usd`,
     and bumps `_schema_version = "1.0"` to `"2.0"`.
-    Comments (lines starting with `#`) and string values containing
-    these names are NOT modified because the regex anchors at
-    line-start whitespace and requires `=` immediately after.
+    The caller checks the parsed result against the expected migration
+    before writing, including any multiline string contents.
     """
     rename_map = _V1_TO_V2_FIELD_RENAMES
     counts: dict[str, int] = {k: 0 for k in rename_map}
     schema_bumped: bool = False
 
     field_pattern = re.compile(
-        r"^(\s*)("
-        + "|".join(re.escape(k) for k in rename_map)
-        + r")(\s*=)"
+        r'''^\s*(["']?)(''' + "|".join(re.escape(k) for k in rename_map) + r''')\1\s*='''
     )
     schema_pattern = re.compile(
-        r'^(\s*_schema_version\s*=\s*)"1\.0"'
+        r'''^\s*(["']?)_schema_version\1\s*=\s*(["'])(1\.0)\2'''
     )
 
     out_lines: list[str] = []
@@ -325,8 +313,8 @@ def _migrate_v1_text(src: str) -> tuple[str, dict[str, int], bool]:
             new_name = rename_map[old_name]
             counts[old_name] += 1
             line = line[:m.start(2)] + new_name + line[m.end(2):]
-        elif schema_pattern.match(line) is not None:
-            line = schema_pattern.sub(r'\g<1>"2.0"', line, count=1)
+        elif schema_match := schema_pattern.match(line):
+            line = line[:schema_match.start(3)] + "2.0" + line[schema_match.end(3):]
             schema_bumped = True
         out_lines.append(line)
     return "".join(out_lines), counts, schema_bumped
@@ -413,8 +401,12 @@ def cmd_prices_upgrade(args: argparse.Namespace) -> int:
         return 2
 
     try:
-        validated = _translate_v1_to_v2(new_data, str(input_path))
-        PricingTable.model_validate(validated)
+        if not schema_bumped or new_data.get("_schema_version") != "2.0":
+            raise ValueError("output schema is not 2.0")
+        expected = _translate_v1_to_v2(src_data, str(input_path), warn=False)
+        if new_data != expected:
+            raise ValueError("text rewrite changed unrelated data or left legacy fields")
+        PricingTable.model_validate(new_data)
     except Exception as e:
         print(
             f"ERROR: post-migration table failed validation: {e}",
@@ -425,7 +417,7 @@ def cmd_prices_upgrade(args: argparse.Namespace) -> int:
     output_path.write_text(new_text, encoding="utf-8")
 
     total_renames: int = sum(counts.values())
-    print(f"OK: migrated v1.0 -> v2.0")
+    print("OK: migrated v1.0 -> v2.0")
     print(f"  input:  {input_path}")
     print(f"  output: {output_path}")
     print(f"  schema_version bumped: {schema_bumped}")

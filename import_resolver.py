@@ -9,9 +9,9 @@ from __future__ import annotations
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
-from ast_nodes import NousProgram, ImportNode, MessageNode, SoulNode
+from ast_nodes import NousProgram, ImportNode
 
 
 PACKAGES_DIR = Path.home() / ".nous" / "packages"

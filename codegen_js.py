@@ -2,23 +2,18 @@
 NOUS CodeGen JS — Μετάφραση (Metafrasi)
 ==========================================
 Transforms the Living AST into JavaScript ES2022.
-Souls run as async functions. Channels use BroadcastChannel.
+Souls run as async functions. Channels use in-memory queues.
 HEARTBEAT = setInterval. LISTENER = message-driven.
 """
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from ast_nodes import (
-    NousProgram, WorldNode, SoulNode, MindNode, MemoryNode,
-    InstinctNode, DnaNode, HealNode, HealRuleNode, HealActionNode,
-    HealStrategy, MessageNode, NervousSystemNode, RouteNode,
-    MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
-    iter_route_edges,
-    LetNode, RememberNode, SpeakNode, GuardNode, SenseCallNode,
-    SleepNode, IfNode, ForNode, GeneNode,
-    LawCost, LawDuration, LawBool, LawInt, LawConstitutional,
-    TopologyNode, ServerNode,
+    duration_ms, heartbeat_ms,
+    NousProgram, SoulNode, HealActionNode, HealStrategy, iter_route_edges, LetNode,
+    RememberNode, SpeakNode, GuardNode, SenseCallNode, SleepNode, IfNode, ForNode,
+    LawCost,
 )
 
 
@@ -35,6 +30,7 @@ class NousCodeGenJS:
         self._listeners: set[str] = set()
         self._cost_ceiling: float = 0.10
         self._heartbeat_ms: int = 300000
+        self._memory_names: set[str] = set()
         self._analyze_topology()
 
     def _analyze_topology(self) -> None:
@@ -50,7 +46,7 @@ class NousCodeGenJS:
         if self.program.world:
             hb = self.program.world.heartbeat
             if hb:
-                self._heartbeat_ms = self._duration_to_ms(hb)
+                self._heartbeat_ms = self._timer_ms(heartbeat_ms(hb))
             for law in self.program.world.laws:
                 if isinstance(law.expr, LawCost) and law.expr.per == "cycle":
                     self._cost_ceiling = law.expr.amount
@@ -130,7 +126,7 @@ class NousCodeGenJS:
         self._dedent()
         self._emit("} else {")
         self._indent()
-        self._emit('console.warn(`Channel [${this.name}]: backpressure — queue full`);')
+        self._emit("throw new Error('Channel full: ' + this.name);")
         self._dedent()
         self._emit("}")
         self._emit("this.totalSent++;")
@@ -145,21 +141,24 @@ class NousCodeGenJS:
         self._emit("return this._queue.shift();")
         self._dedent()
         self._emit("}")
-        self._emit("return new Promise((resolve, reject) => {")
-        self._indent()
-        self._emit("this._waiters.push((msg) => { this.totalReceived++; resolve(msg); });")
-        self._emit("if (timeoutMs !== null) {")
-        self._indent()
-        self._emit("setTimeout(() => {")
-        self._indent()
-        self._emit("const idx = this._waiters.indexOf(resolve);")
-        self._emit("if (idx >= 0) this._waiters.splice(idx, 1);")
-        self._emit("resolve(null);")
-        self._dedent()
-        self._emit("}, timeoutMs);")
-        self._dedent()
-        self._emit("}")
-        self._dedent()
+        for line in """\
+return new Promise(resolve => {
+  let timer;
+  const deliver = msg => {
+    if (timer !== undefined) clearTimeout(timer);
+    this.totalReceived++;
+    resolve(msg);
+  };
+  deliver.cancel = () => {
+    const idx = this._waiters.indexOf(deliver);
+    if (idx < 0) return;
+    this._waiters.splice(idx, 1);
+    if (timer !== undefined) clearTimeout(timer);
+    resolve(null);
+  };
+  this._waiters.push(deliver);
+  if (timeoutMs !== null) timer = setTimeout(deliver.cancel, timeoutMs);""".splitlines():
+            self._emit(line)
         self._emit("});")
         self._dedent()
         self._emit("}")
@@ -223,32 +222,63 @@ class NousCodeGenJS:
         self._emit("")
         self._emit("async sense(toolName, args = {}) {")
         self._indent()
-        self._emit("if (toolName === 'http_get' && args.url) {")
-        self._indent()
-        self._emit("try {")
-        self._indent()
-        self._emit("const resp = await fetch(args.url);")
-        self._emit("return await resp.json();")
-        self._dedent()
-        self._emit("} catch(e) { return { error: e.message }; }")
-        self._dedent()
-        self._emit("} else if (toolName === 'http_post' && args.url) {")
-        self._indent()
-        self._emit("try {")
-        self._indent()
-        self._emit("const resp = await fetch(args.url, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(args.body || {}) });")
-        self._emit("return await resp.json();")
-        self._dedent()
-        self._emit("} catch(e) { return { error: e.message }; }")
-        self._dedent()
-        self._emit("}")
-        self._emit("return null;")
+        for line in """\
+if (toolName !== 'http_get' && toolName !== 'http_post') return null;
+const post = toolName === 'http_post';
+const seconds = args.timeout === undefined ? 30 : args.timeout;
+if (!Number.isSafeInteger(seconds) || seconds <= 0 || seconds > 2147483) {
+  throw Object.assign(new RangeError('Invalid HTTP duration'), {retryable: false});
+}
+if (!args.url) throw Object.assign(new TypeError('Missing HTTP URL'), {retryable: false});
+const controller = new AbortController();
+const signal = controller.signal;
+let timer;
+const deadline = new Promise((_, reject) => {
+  timer = setTimeout(() => {
+    controller.abort();
+    reject(new Error('deadline'));
+  }, seconds * 1000);
+});
+let status;
+const request = async () => {
+  const options = {signal};
+  if (post) {
+    options.method = 'POST';
+    options.redirect = 'error';
+    options.headers = {'Content-Type': 'application/json'};
+    options.body = JSON.stringify(args.body === undefined ? {} : args.body);
+  }
+  const resp = await fetch(args.url, options);
+  status = resp.status;
+  if (!resp.ok) throw new Error('HTTP status');
+  if (status === 204 || status === 205) return null;
+  const type = resp.headers.get('content-type') || '';
+  return type && !type.toLowerCase().includes('json') ? resp.text() : resp.json();
+};
+try {
+  return await Promise.race([request(), deadline]);
+} catch {
+  const timedOut = signal.aborted;
+  if (!timedOut) controller.abort();
+  const error = new Error(timedOut ? 'HTTP timeout' : 'api_error');
+  error.name = timedOut ? 'TimeoutError' : 'ApiError';
+  error.status = status;
+  error.retryable = !post;
+  throw error;
+} finally {
+  clearTimeout(timer);
+}
+""".splitlines():
+            self._emit(line)
         self._dedent()
         self._emit("}")
         self._emit("")
         self._emit("stop() {")
         self._indent()
         self._emit("this.running = false;")
+        self._emit("for (const channel of Object.values(this.channels)) {")
+        self._emit("  for (const waiter of [...channel._waiters]) waiter.cancel();")
+        self._emit("}")
         self._emit("this._intervals.forEach(id => clearInterval(id));")
         self._emit("this._intervals = [];")
         self._emit("this.log('RUNTIME', 'Shutdown complete');")
@@ -263,7 +293,6 @@ class NousCodeGenJS:
         self._emit("// ═══ Message Types ═══")
         self._emit("")
         for msg in self.program.messages:
-            fields = ", ".join(f.name for f in msg.fields)
             defaults: list[str] = []
             for f in msg.fields:
                 if f.default is not None:
@@ -293,12 +322,10 @@ class NousCodeGenJS:
             self._emit_soul(soul)
 
     def _emit_soul(self, soul: SoulNode) -> None:
-        is_listener = soul.name in self._listeners
-        wake = "LISTENER" if is_listener else "HEARTBEAT"
         self._emit("")
         self._emit(f"class Soul_{soul.name} {{")
         self._indent()
-        self._emit(f"constructor(runtime) {{")
+        self._emit("constructor(runtime) {")
         self._indent()
         self._emit(f'this.name = "{soul.name}";')
         self._emit("this._rt = runtime;")
@@ -319,13 +346,45 @@ class NousCodeGenJS:
         self._dedent()
         self._emit("}")
         self._emit("")
-        self._emit("async instinct() {")
+        self._emit("async instinct($delivery = null) {")
         self._indent()
+        for line in """\
+let $changed = $delivery !== null;
+const $sense = (tool, args) => {
+  if (tool !== 'http_get') $changed = true;
+  return this._rt.sense(tool, args);
+};
+const $receive = async channel => {
+  if ($delivery !== null && $delivery.channel === channel) {
+    const value = $delivery.value;
+    $delivery = null;
+    return value;
+  }
+  const value = await this._rt.receive(channel);
+  $changed = true;
+  return value;
+};
+try {""".splitlines():
+            self._emit(line)
+        self._indent()
+        self._memory_names = {f.name for f in soul.memory.fields} if soul.memory else set()
         if soul.instinct and soul.instinct.statements:
-            for stmt in soul.instinct.statements:
-                self._emit_statement(stmt, soul.name)
+            self._emit_block(soul.instinct.statements, soul.name)
+        self._memory_names.clear()
         self._emit("this.cycleCount++;")
-        self._emit(f'this._rt.log(this.name, `cycle ${{this.cycleCount}} complete`);')
+        self._emit("$changed = true;")
+        self._emit('this._rt.log(this.name, `cycle ${this.cycleCount} complete`);')
+        self._dedent()
+        for line in """\
+} catch (cause) {
+  if (!$changed || cause?.retryable === false) throw cause;
+  const failure = new Error(cause?.message ?? String(cause), {cause});
+  failure.name = cause?.name ?? 'Error';
+  failure.status = cause?.status;
+  failure.retryable = false;
+  throw failure;
+}""".splitlines():
+            self._emit(line)
         self._dedent()
         self._emit("}")
         self._emit("")
@@ -336,19 +395,35 @@ class NousCodeGenJS:
         if soul.heal and soul.heal.rules:
             for i, rule in enumerate(soul.heal.rules):
                 kw = "if" if i == 0 else "} else if"
-                self._emit(f'{kw} (errorType === "{rule.error_type}" || errorMsg.includes("{rule.error_type}")) {{')
+                timeout = 'errorType === "timeouterror" || error.name === "TimeoutError" || ' if rule.error_type == "timeout" else ""
+                self._emit(f'{kw} ({timeout}errorType === "{rule.error_type}" || errorMsg.includes("{rule.error_type}")) {{')
                 self._indent()
+                retry = any(a.strategy == HealStrategy.RETRY for a in rule.actions)
+                if retry:
+                    self._emit("let recovered = false;")
                 for action in rule.actions:
                     self._emit_heal_action_js(action)
-                self._emit("return true;")
+                self._emit("return recovered;" if retry else "return true;")
                 self._dedent()
             self._emit("}")
-        self._emit(f'this._rt.log(this.name, `unhandled error: ${{error.message}}`);')
+        self._emit('this._rt.log(this.name, `unhandled error: ${error.message}`);')
         self._emit("return false;")
         self._dedent()
         self._emit("}")
         self._dedent()
         self._emit("}")
+
+    def _emit_block(self, statements: list, soul_name: str, loop_var: str | None = None) -> None:
+        outer = self._memory_names.copy()
+        if loop_var is not None:
+            self._memory_names.discard(loop_var)
+        for stmt in statements:
+            self._emit_statement(stmt, soul_name)
+            if isinstance(stmt, LetNode):
+                self._memory_names.discard(stmt.name)
+            elif isinstance(stmt, SenseCallNode) and stmt.bind_name:
+                self._memory_names.discard(stmt.bind_name)
+        self._memory_names = outer
 
     def _emit_statement(self, stmt: Any, soul_name: str) -> None:
         if isinstance(stmt, LetNode):
@@ -359,13 +434,13 @@ class NousCodeGenJS:
                     src_soul = value.get("soul", "")
                     msg_type = value.get("type", "")
                     channel = f"{src_soul}_{msg_type}"
-                    self._emit(f'const {stmt.name} = await this._rt.receive("{channel}");')
+                    self._emit(f'const {stmt.name} = await $receive("{channel}");')
                     return
                 elif kind == "sense_call":
                     tool = value.get("tool", "unknown")
                     args = value.get("args", {})
                     args_str = self._args_to_js(args)
-                    self._emit(f'const {stmt.name} = await this._rt.sense("{tool}", {args_str});')
+                    self._emit(f'const {stmt.name} = await $sense("{tool}", {args_str});')
                     return
             self._emit(f"const {stmt.name} = {self._expr_to_js(value)};")
 
@@ -375,6 +450,7 @@ class NousCodeGenJS:
                 self._emit(f"this.{stmt.name} += {val};")
             else:
                 self._emit(f"this.{stmt.name} = {val};")
+            self._emit("$changed = true;")
 
         elif isinstance(stmt, SpeakNode):
             if stmt.target_world:
@@ -382,34 +458,41 @@ class NousCodeGenJS:
             else:
                 channel = f"{soul_name}_{stmt.message_type}"
             args_str = self._kv_to_js(stmt.args)
+            self._emit("$changed = true;")
             self._emit(f'await this._rt.send("{channel}", new {stmt.message_type}({{ {args_str} }}));')
 
         elif isinstance(stmt, GuardNode):
             cond = self._expr_to_js(stmt.condition)
-            self._emit(f"if (!({cond})) return;")
+            if stmt.else_action is None:
+                self._emit(f"if (!({cond})) return;")
+            else:
+                self._emit(f"if (!({cond})) {{")
+                self._indent()
+                self._emit_statement(stmt.else_action, soul_name)
+                self._emit("return;")
+                self._dedent()
+                self._emit("}")
 
         elif isinstance(stmt, SenseCallNode):
             args_str = self._args_to_js(stmt.args)
             if stmt.bind_name:
-                self._emit(f'const {stmt.bind_name} = await this._rt.sense("{stmt.tool_name}", {args_str});')
+                self._emit(f'const {stmt.bind_name} = await $sense("{stmt.tool_name}", {args_str});')
             else:
-                self._emit(f'await this._rt.sense("{stmt.tool_name}", {args_str});')
+                self._emit(f'await $sense("{stmt.tool_name}", {args_str});')
 
         elif isinstance(stmt, SleepNode):
-            self._emit(f"await new Promise(r => setTimeout(r, HEARTBEAT_MS * {stmt.cycles}));")
+            self._emit(f"await new Promise(r => setTimeout(r, {self._timer_ms(duration_ms(stmt.duration))}));")
 
         elif isinstance(stmt, IfNode):
             cond = self._expr_to_js(stmt.condition)
             self._emit(f"if ({cond}) {{")
             self._indent()
-            for s in stmt.then_body:
-                self._emit_statement(s, soul_name)
+            self._emit_block(stmt.then_body, soul_name)
             self._dedent()
             if stmt.else_body:
                 self._emit("} else {")
                 self._indent()
-                for s in stmt.else_body:
-                    self._emit_statement(s, soul_name)
+                self._emit_block(stmt.else_body, soul_name)
                 self._dedent()
             self._emit("}")
 
@@ -417,8 +500,7 @@ class NousCodeGenJS:
             iterable = self._expr_to_js(stmt.iterable)
             self._emit(f"for (const {stmt.var_name} of {iterable}) {{")
             self._indent()
-            for s in stmt.body:
-                self._emit_statement(s, soul_name)
+            self._emit_block(stmt.body, soul_name, stmt.var_name)
             self._dedent()
             self._emit("}")
 
@@ -426,20 +508,28 @@ class NousCodeGenJS:
         if action.strategy == HealStrategy.RETRY:
             max_r = action.params.get("max", 1)
             backoff = action.params.get("backoff", "fixed")
-            self._emit(f"for (let _r = 0; _r < {max_r}; _r++) {{")
+            if backoff == "exponential" and max_r > 22:
+                raise ValueError("JavaScript retry timer exceeds 2147483647 ms")
+            self._emit("if (error.retryable === false) return false;")
+            self._emit(f"for (let _r = 0; !recovered && _r < {max_r}; _r++) {{")
             self._indent()
             if backoff == "exponential":
                 self._emit("await new Promise(r => setTimeout(r, Math.pow(2, _r) * 1000));")
             else:
                 self._emit("await new Promise(r => setTimeout(r, 1000));")
-            self._emit("try { await this.instinct(); break; } catch(e) { continue; }")
+            self._emit("try { await this.instinct(); recovered = true; break; } catch(e) { if (e.retryable === false) return false; }")
             self._dedent()
             self._emit("}")
         elif action.strategy == HealStrategy.HIBERNATE:
             self._emit("await new Promise(r => setTimeout(r, HEARTBEAT_MS));")
         elif action.strategy == HealStrategy.SLEEP:
-            cycles = action.params.get("cycles", 1)
-            self._emit(f"await new Promise(r => setTimeout(r, HEARTBEAT_MS * {cycles}));")
+            if "duration" in action.params:
+                delay = str(self._timer_ms(duration_ms(action.params["duration"])))
+            else:
+                cycles = action.params["cycles"]
+                self._timer_ms(self._heartbeat_ms * cycles)
+                delay = f"HEARTBEAT_MS * {cycles}"
+            self._emit(f"await new Promise(r => setTimeout(r, {delay}));")
 
     def _emit_wiring(self) -> None:
         self._emit("// ═══ Runtime Wiring ═══")
@@ -465,14 +555,15 @@ class NousCodeGenJS:
                     if msg_type:
                         channel = f"{first_src}_{msg_type}"
                         self._emit(f"// {sname}: LISTENER on {channel}")
-                        self._emit(f"(async () => {{")
+                        self._emit("(async () => {")
                         self._indent()
                         self._emit("while (rt.running) {")
                         self._indent()
                         self._emit("try {")
                         self._indent()
-                        self._emit(f'await rt.receive("{channel}", HEARTBEAT_MS);')
-                        self._emit(f"await {sname.lower()}.instinct();")
+                        self._emit(f'const value = await rt.receive("{channel}", HEARTBEAT_MS);')
+                        self._emit("if (!rt.running || value === null) continue;")
+                        self._emit(f'await {sname.lower()}.instinct({{channel: "{channel}", value}});')
                         self._dedent()
                         self._emit(f"}} catch(e) {{ await {sname.lower()}.heal(e); }}")
                         self._dedent()
@@ -481,7 +572,7 @@ class NousCodeGenJS:
                         self._emit("})();")
             else:
                 self._emit(f"// {sname}: HEARTBEAT every {self._heartbeat_ms}ms")
-                self._emit(f"(async () => {{")
+                self._emit("(async () => {")
                 self._indent()
                 self._emit("try {")
                 self._indent()
@@ -564,6 +655,8 @@ class NousCodeGenJS:
         if isinstance(expr, (int, float)):
             return str(expr)
         if isinstance(expr, str):
+            if expr in self._memory_names:
+                return f"this.{expr}"
             if expr == "self":
                 return "this"
             if expr == "now()":
@@ -579,6 +672,8 @@ class NousCodeGenJS:
             return f"[{items}]"
         if isinstance(expr, dict):
             kind = expr.get("kind", "")
+            if kind == "null_literal":
+                return "null"
             if kind == "binop":
                 left = self._expr_to_js(expr["left"])
                 right = self._expr_to_js(expr["right"])
@@ -612,11 +707,11 @@ class NousCodeGenJS:
                 return f"({cond} ? {then} : {else_})"
             elif kind == "listen":
                 channel = f"{expr['soul']}_{expr['type']}"
-                return f'await this._rt.receive("{channel}")'
+                return f'await $receive("{channel}")'
             elif kind == "sense_call":
                 tool = expr.get("tool", "")
                 args = self._args_to_js(expr.get("args", {}))
-                return f'await this._rt.sense("{tool}", {args})'
+                return f'await $sense("{tool}", {args})'
             return str(expr)
         return str(expr)
 
@@ -668,24 +763,11 @@ class NousCodeGenJS:
     def _js_list(self, items: list[str]) -> str:
         return "[" + ", ".join(f'"{i}"' for i in items) + "]"
 
-    def _duration_to_ms(self, duration: str) -> int:
-        import re
-        m = re.match(r"(\d+)(ms|s|m|h|d)", duration)
-        if not m:
-            return 300000
-        val = int(m.group(1))
-        unit = m.group(2)
-        if unit == "ms":
-            return val
-        elif unit == "s":
-            return val * 1000
-        elif unit == "m":
-            return val * 60000
-        elif unit == "h":
-            return val * 3600000
-        elif unit == "d":
-            return val * 86400000
-        return val * 1000
+    @staticmethod
+    def _timer_ms(ms: int) -> int:
+        if ms > 2147483647:
+            raise ValueError("JavaScript timer exceeds 2147483647 ms")
+        return ms
 
 
 def generate_javascript(program: NousProgram) -> str:

@@ -21,11 +21,11 @@ def watch_file(source: Path, output: Optional[Path] = None, interval: float = 1.
         return
 
     out_path = output or source.with_suffix(".py")
-    print(f"═══ NOUS Watch Mode ═══")
+    print("═══ NOUS Watch Mode ═══")
     print(f"  Watching: {source}")
     print(f"  Output:   {out_path}")
     print(f"  Interval: {interval}s")
-    print(f"  Press Ctrl+C to stop\n")
+    print("  Press Ctrl+C to stop\n")
 
     last_mtime: float = 0.0
     last_imports_mtime: dict[str, float] = {}

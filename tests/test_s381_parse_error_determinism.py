@@ -25,6 +25,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+FIXTURES = ROOT / "tests" / "fixtures" / "parse_errors"
 PROGRAMS = ["customer_service.nous", "noosphere_migrated.nous"]
 SEEDS = list(range(8))
 CONTROL_SEED = 0
@@ -48,7 +49,7 @@ from parser import parse_nous
 
 out = {}
 for name in sys.argv[1:]:
-    src = open(name, encoding="utf-8").read()
+    src = open("tests/fixtures/parse_errors/" + name + ".txt", encoding="utf-8").read()
     try:
         parse_nous(src)
         out[name] = {"kind": "PARSED", "text": "", "sorted_block_in_text": False}
@@ -119,7 +120,7 @@ def test_cli_parse_error_same_across_hash_seeds() -> None:
     outs = []
     for seed in CLI_SEEDS:
         r = subprocess.run(
-            [sys.executable, "cli.py", "compile", "customer_service.nous"],
+            [sys.executable, "cli.py", "compile", str(FIXTURES / "customer_service.nous.txt")],
             cwd=ROOT,
             env=_env(seed),
             capture_output=True,
@@ -146,7 +147,7 @@ def test_raised_object_keeps_lark_class_and_attributes() -> None:
 
     import parser as nous_parser
 
-    src = (ROOT / "customer_service.nous").read_text(encoding="utf-8")
+    src = (FIXTURES / "customer_service.nous.txt").read_text(encoding="utf-8")
     hooked = _catch(lambda: nous_parser.parse_nous(src))
     raw = _catch(lambda: nous_parser._get_parser().parse(src))
     same_class = type(hooked) is UnexpectedToken and type(raw) is UnexpectedToken
@@ -167,7 +168,7 @@ def test_no_process_wide_patch_of_lark() -> None:
 
     import parser as nous_parser
 
-    src = (ROOT / "customer_service.nous").read_text(encoding="utf-8")
+    src = (FIXTURES / "customer_service.nous.txt").read_text(encoding="utf-8")
     _catch(lambda: nous_parser.parse_nous(src))
     classes = (lx.UnexpectedInput, lx.UnexpectedToken, lx.UnexpectedCharacters, lx.UnexpectedEOF)
     foreign = [

@@ -11,12 +11,7 @@ import textwrap
 
 import pytest
 
-from rekor_entry import (
-    NormalizedLeaf,
-    RekorEntryMalformed,
-    RekorEntryUnsupported,
-    parse_rekor_leaf,
-)
+from rekor_entry import RekorEntryMalformed, RekorEntryUnsupported, parse_rekor_leaf
 
 V2_RAW_BYTES = (
     "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2slOf8eZcj2moW2t4UFj7vCL6QpDzkDq"

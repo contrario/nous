@@ -7,7 +7,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-import logging
 import os
 import sys
 import tempfile
@@ -16,7 +15,6 @@ import traceback
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from enum import Enum
 from pathlib import Path
 from typing import Any, Literal, Optional, Union, TYPE_CHECKING
 
@@ -32,13 +30,13 @@ from io import BytesIO  # __session77_skill_export_endpoint_v1__
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 # Constants and Pydantic models live in nous_api.py
 from nous_api import (
     VERSION,
     NOUS_DIR,
     TEMPLATES_DIR,
-    LOG_FILE,
     START_TIME,
     API_KEYS,
     API_KEYS_FROM_ENV,  # __s500_legacy_env_guard_v3__
@@ -47,9 +45,7 @@ from nous_api import (
     VerifyRequest,
     RunRequest,
     ChatRequest,
-    WebhookPayload,
     DiffRequest,
-    ErrorResponse,
 )
 
 # __parse_nous_global_import_v1__
@@ -413,14 +409,25 @@ async def lifespan(app: FastAPI):
     yield
     logger.info("NOUS API shutting down")
 
+
+def _default_api_root(app: ASGIApp) -> ASGIApp:
+    """Preserve the legacy proxy prefix when the ASGI server supplies none."""
+    async def with_root(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] in ("http", "websocket") and not scope.get("root_path"):
+            scope = {**scope, "root_path": "/api"}
+        await app(scope, receive, send)
+
+    return with_root
+
+
 app = FastAPI(
-    root_path="/api",
     title="NOUS API",
     version=VERSION,
     description="HTTP API for the NOUS programming language",
     lifespan=lifespan,
 )
 
+app.add_middleware(_default_api_root)
 app.state.limiter = limiter
 
 # __s472_rate001_reply_v1__
@@ -2337,8 +2344,6 @@ async def chat_stream(request: Request, body: ChatRequest, x_api_key: Optional[s
         )
 
     async def _stream_gen():
-        nonlocal chosen_soul
-
         for tier in _public_tiers():  # __s407_public_tiers_free_only_v1__
 
             gen = tier.stream_call(system_prompt, user_prompt)
@@ -2491,9 +2496,7 @@ def _transform_diff_for_ide(
     old_program: "NousProgram",
     new_program: "NousProgram",
 ) -> dict:
-    from ast_nodes import (
-        SoulNode, RouteNode, MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
-    )
+    from ast_nodes import SoulNode
     items = result_dict.get("items", [])
     cost_data = result_dict.get("cost", {})
     per_soul_raw = cost_data.get("per_soul", [])
@@ -2629,10 +2632,10 @@ def _transform_diff_for_ide(
             "souls": souls_list,
             "total_before": total_before,
             "total_after": total_after,
-            "daily_before": round(total_before * CYCLES_PER_DAY, 2),
-            "daily_after": round(total_after * CYCLES_PER_DAY, 2),
-            "monthly_before": round(total_before * CYCLES_PER_DAY * DAYS_PER_MONTH, 2),
-            "monthly_after": round(total_after * CYCLES_PER_DAY * DAYS_PER_MONTH, 2),
+            "daily_before": None if total_before is None else round(total_before * CYCLES_PER_DAY, 2),
+            "daily_after": None if total_after is None else round(total_after * CYCLES_PER_DAY, 2),
+            "monthly_before": None if total_before is None else round(total_before * CYCLES_PER_DAY * DAYS_PER_MONTH, 2),
+            "monthly_after": None if total_after is None else round(total_after * CYCLES_PER_DAY * DAYS_PER_MONTH, 2),
         },
         "protocol": {
             "messages_added": result_dict.get("messages_added", []),
@@ -2661,10 +2664,8 @@ async def diff_source(request: Request, body: DiffRequest, x_api_key: Optional[s
     require_api_key(x_api_key)
     logger.info("diff request")
     try:
-        loop = asyncio.get_event_loop()
 
         def _run_diff() -> dict:
-            import tempfile
             from behavioral_diff import behavioral_diff
 
             old_program = parse_nous(body.original)
@@ -2699,7 +2700,6 @@ async def _webhook_chat(
     session_id: str | None = None,
 ) -> dict[str, Any]:
     """Internal chat for webhook handlers. Returns reply dict or error dict."""
-    import httpx as _hx
     session_id = session_id or str(uuid.uuid4())
     _cleanup_sessions()
 

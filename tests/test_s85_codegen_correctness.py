@@ -108,8 +108,8 @@ class TestGuardElse:
         lines = code.splitlines()
         guard_idx = next(i for i, l in enumerate(lines) if "if not ((x is not None))" in l)
         window = "\n".join(lines[guard_idx:guard_idx + 4])
-        assert "asyncio.sleep(HEARTBEAT_SECONDS * 5)" in window
-        sleep_idx = next(i for i, l in enumerate(lines) if "asyncio.sleep(HEARTBEAT_SECONDS * 5)" in l)
+        assert "asyncio.sleep(5)" in window
+        sleep_idx = next(i for i, l in enumerate(lines) if "asyncio.sleep(5)" in l)
         ret_idx = next(i for i, l in enumerate(lines[sleep_idx:], sleep_idx) if l.strip() == "return")
         assert sleep_idx < ret_idx
 

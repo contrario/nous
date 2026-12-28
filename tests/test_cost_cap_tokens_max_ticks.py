@@ -12,9 +12,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
 
-from ast_nodes import CostCap, SoulNode, TokensDecl, WorldNode
+from ast_nodes import TokensDecl, WorldNode
 from parser import parse_nous
 
 
@@ -24,15 +23,6 @@ class TestTokensParse:
     def _world(self, src: str) -> WorldNode:
         prog = parse_nous(src)
         return prog.world  # type: ignore[union-attr]
-
-    def _soul(self, prog_or_world, name: str) -> SoulNode:
-        if isinstance(prog_or_world, WorldNode):
-            container = prog_or_world
-        else:
-            container = prog_or_world
-        # Souls live on NousProgram (top-level), not WorldNode.
-        # Re-parse path: caller passes the program.
-        raise NotImplementedError
 
     def test_tokens_basic_parse(self) -> None:
         src = """

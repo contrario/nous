@@ -9,7 +9,7 @@ message Report {
 }
 
 soul Dreamer {
-    mind: claude-sonnet @ Tier0A
+    mind: claude-sonnet-4-6 @ Tier0A
     senses: [check_dream_cache]
     memory {
         cycles: int = 0

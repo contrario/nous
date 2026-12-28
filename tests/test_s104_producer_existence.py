@@ -16,8 +16,8 @@ from ast_nodes import (
     CostCap, LawSequenceNode, MindNode, NousProgram, SoulNode,
     TokensDecl, WorldNode,
 )
-from conformance import _sequence_vacuous_laws, verify_conformance
-from nous_trace import TraceEnvelope, TraceEvent
+from conformance import _sequence_vacuous_laws
+from nous_trace import TraceEnvelope
 from pricing import PricingTable
 from smt_emit import emit_smt
 from parser import parse_nous

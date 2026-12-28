@@ -16,14 +16,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 
-from replay_store import Event, EventStore
-from risk_engine import (
-    RiskEngine,
-    RiskRule,
-    RiskAssessment,
-    RiskReport,
-    render_report_text,
-)
+from replay_store import Event
+from risk_engine import RiskEngine, render_report_text
 
 
 PASS: list[str] = []

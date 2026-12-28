@@ -32,7 +32,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install NOUS dependencies
-        run: python -m pip install .
+        run: python -m pip install '.[hot]'
       - name: Compare committed inputs
         id: diff
         env:

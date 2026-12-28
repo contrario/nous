@@ -177,11 +177,21 @@ class ErrorResponse(BaseModel):
     code: str
 
 
-# === Backward-compat shim ===
-# Allows `uvicorn nous_api:app` and `from nous_api import app` to keep working
-# when HTTP server extras are installed. Silently no-ops otherwise.
-try:
-    from nous_api_server import app  # noqa: F401
-    _HTTP_SERVER_AVAILABLE: bool = True
-except ImportError:
-    _HTTP_SERVER_AVAILABLE = False
+def __getattr__(name: str) -> Any:
+    """Resolve the legacy ASGI entry point only when requested."""
+    if name == "__all__":
+        exports = [key for key in globals() if not key.startswith("_")]
+        if __getattr__("_HTTP_SERVER_AVAILABLE"):
+            exports.append("app")
+        return exports
+    if name not in {"app", "_HTTP_SERVER_AVAILABLE"}:
+        raise AttributeError(name)
+    try:
+        from nous_api_server import app
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"fastapi", "slowapi", "nous_api_server"}:
+            raise
+        if name == "_HTTP_SERVER_AVAILABLE":
+            return False
+        raise AttributeError(name) from exc
+    return app if name == "app" else True

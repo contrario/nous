@@ -25,7 +25,7 @@ soul Dispatcher {
     }
 
     instinct {
-        let alert = listen @Radar::Alert as incoming
+        let alert = listen @Radar::Watcher::Alert
         if alert.level == "critical" {
             speak Response(action: "escalate", target: alert.source)
             remember handled += 1

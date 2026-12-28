@@ -15,7 +15,6 @@ import os
 import re
 import subprocess
 import time
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
@@ -114,7 +113,6 @@ class PaperTradingFitness:
             return 0.5
 
         total_trades = portfolio.get("total_trades", 0)
-        total_pnl = portfolio.get("total_pnl", 0.0)
         balance = portfolio.get("balance", 10000.0)
         closed = portfolio.get("closed_trades", [])
 
@@ -357,7 +355,7 @@ class AevolverLive:
         try:
             EVOLUTION_LOG.parent.mkdir(parents=True, exist_ok=True)
             EVOLUTION_LOG.write_text(json.dumps(history, indent=2, default=str), encoding="utf-8")
-        except OSError as e:
+        except OSError:
             log_path = Path(self.source_path).with_suffix(".evolution.json")
             log_path.write_text(json.dumps(history, indent=2, default=str), encoding="utf-8")
             log.info(f"Evolution history saved to {log_path}")
@@ -464,7 +462,7 @@ def main() -> None:
                 await scheduler.stop()
         asyncio.run(run_daemon())
     else:
-        print(f"Usage: python3 aevolver_live.py <file.nous> [now|daemon]")
+        print("Usage: python3 aevolver_live.py <file.nous> [now|daemon]")
 
 
 if __name__ == "__main__":

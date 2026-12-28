@@ -17,11 +17,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from ast_nodes import (
-    NousProgram, SoulNode, DnaNode, GeneNode, EvolutionNode,
-    MutateBlockNode,
-)
-from validator import validate_program, ValidationResult
+from ast_nodes import NousProgram, SoulNode, DnaNode, GeneNode, MutateBlockNode
+from validator import validate_program
 
 log = logging.getLogger("nous.aevolver")
 

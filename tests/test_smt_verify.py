@@ -27,9 +27,7 @@ from ast_nodes import (
 )
 from pricing import PricingTable
 from smt_emit import emit_smt
-from smt_verify import (
-    CounterExample, SoulOverage, VerifyResult, format_verdict, verify,
-)
+from smt_verify import VerifyResult, format_verdict, verify
 
 
 z3_available = importlib.util.find_spec("z3") is not None

@@ -27,7 +27,7 @@ soul Scout {
     }
     instinct {
         remember discovered += 1
-        let data = sense http_get(url: "https://api.github.com/zen")
+        sense http_get(url: "https://api.github.com/zen")
         speak ScanData(url: "test", score: 0.95)
     }
     heal {

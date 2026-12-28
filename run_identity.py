@@ -17,8 +17,11 @@ execution influence; its consumer is wired in a later unit (axiom 11).
 from __future__ import annotations
 
 import hashlib
-from conformance_verifier import loads as _s7b_loads  # __s7b_b3_guard_v1__
 import logging  # __s111_u5_logging_import_v1__
+from pathlib import Path
+
+from nous_trace import MemoryConsultation
+from conformance_verifier import loads as _s7b_loads  # __s7b_b3_guard_v1__
 
 _s111_log = logging.getLogger("nous.memory.remedy")
 
@@ -68,7 +71,6 @@ def build_run_consultation(
     from datetime import datetime, timezone
     from memory_store import read_chain
     from memory_entry import genesis_head, chain_entry_hash
-    from nous_trace import MemoryConsultation
 
     world = world_sha256(world_name)
     soul = producing_soul_sha256(world_name, soul_name)

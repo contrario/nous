@@ -7,8 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
-from typing import Any, Optional
+from typing import Any
 
 try:
     from pydantic import BaseModel, Field
@@ -16,17 +15,10 @@ except ImportError:
     BaseModel = object
     def Field(**kw): return kw.get('default')
 
-from runtime import (
-    NousRuntime, SoulRunner, SoulWakeStrategy,
-    CircuitBreakerTripped, CostTracker, SenseCache,
-    ChannelRegistry, SenseExecutor, DistributedRuntime,
-)
+from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
 from mitosis_engine import MitosisEngine, MitosisConfig
 from immune_engine import ImmuneEngine, ImmuneConfig
-from telemetry_engine import TelemetryEngine, TelemetryConfig, SpanKind, SpanStatus
-from consciousness_engine import ConsciousnessEngine, ConsciousnessConfig
-from metabolism_engine import MetabolismEngine, MetabolismConfig
-from symbiosis_engine import SymbiosisEngine, BondConfig
+from telemetry_engine import TelemetryEngine, TelemetryConfig
 from dream_engine import DreamEngine, DreamConfig
 
 log = logging.getLogger('nous.runtime')
@@ -94,7 +86,7 @@ class Soul_Watcher:
 
     async def instinct(self) -> None:
         """Instinct cycle for Watcher"""
-        data = await self._sense("http_get", url="https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT")
+        await self._sense("http_get", url="https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT")
         self.last_price = 0.0
         self.ticks_collected = (self.ticks_collected + 1)
         await self._runtime.channels.send("Watcher_PriceSnapshot", PriceSnapshot(symbol="BTCUSDT", price=self.last_price, volume=0.0, change_pct=0.0, timestamp="now"))
@@ -102,14 +94,16 @@ class Soul_Watcher:
     async def heal(self, error: Exception) -> bool:
         error_type = type(error).__name__.lower()
         if error_type == "api_error" or "api_error" in str(error).lower():
+            _recovered = False
             for _retry in range(3):
                 await asyncio.sleep(1)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
-            return True
+            return _recovered
         log.warning(f'{self.name}: unhandled error: {error}')
         return False
 
@@ -166,22 +160,24 @@ class Soul_Strategist:
         """Instinct cycle for Strategist"""
         snapshot = await self._runtime.channels.receive("Watcher_PriceSnapshot")
         if not ((snapshot is not None)):
-            await asyncio.sleep(HEARTBEAT_SECONDS * 5)
+            await asyncio.sleep(5)
             return
         await self._runtime.channels.send("Strategist_TradeSignal", TradeSignal(symbol=snapshot.symbol, action="HOLD", confidence=0.65, reason="awaiting confirmation"))
         self.signals_generated = (self.signals_generated + 1)
 
     async def heal(self, error: Exception) -> bool:
         error_type = type(error).__name__.lower()
-        if error_type == "timeout" or "timeout" in str(error).lower():
+        if isinstance(error, TimeoutError) or error_type == "timeout" or "timeout" in str(error).lower():
+            _recovered = False
             for _retry in range(2):
                 await asyncio.sleep(1)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
-            return True
+            return _recovered
         log.warning(f'{self.name}: unhandled error: {error}')
         return False
 
@@ -205,8 +201,12 @@ class Soul_Executor:
     async def instinct(self) -> None:
         """Instinct cycle for Executor"""
         signal = await self._runtime.channels.receive("Strategist_TradeSignal")
+        await self._deliver(signal)
+
+    async def _deliver(self, signal: Any) -> None:
+        """Continue with the parcel already removed from the wake channel."""
         if not ((signal.confidence > 0.7)):
-            await asyncio.sleep(HEARTBEAT_SECONDS * 10)
+            await asyncio.sleep(10)
             return
         await self._runtime.channels.send("Executor_TradeOrder", TradeOrder(symbol=signal.symbol, side=signal.action, quantity=0.001, price=0.0, order_type="LIMIT"))
         self.orders_placed = (self.orders_placed + 1)
@@ -214,14 +214,16 @@ class Soul_Executor:
     async def heal(self, error: Exception) -> bool:
         error_type = type(error).__name__.lower()
         if error_type == "api_error" or "api_error" in str(error).lower():
+            _recovered = False
             for _retry in range(2):
                 await asyncio.sleep(1)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
-            return True
+            return _recovered
         log.warning(f'{self.name}: unhandled error: {error}')
         return False
 
@@ -246,8 +248,12 @@ class Soul_RiskGuard:
     async def instinct(self) -> None:
         """Instinct cycle for RiskGuard"""
         order = await self._runtime.channels.receive("Executor_TradeOrder")
+        await self._deliver(order)
+
+    async def _deliver(self, order: Any) -> None:
+        """Continue with the parcel already removed from the wake channel."""
         if not ((order is not None)):
-            await asyncio.sleep(HEARTBEAT_SECONDS * 15)
+            await asyncio.sleep(15)
             return
         self.shared_exposure = (self.shared_exposure + order.quantity)
         if not ((self.shared_exposure < 1.0)):
@@ -258,14 +264,16 @@ class Soul_RiskGuard:
     async def heal(self, error: Exception) -> bool:
         error_type = type(error).__name__.lower()
         if error_type == "error" or "error" in str(error).lower():
+            _recovered = False
             for _retry in range(1):
                 await asyncio.sleep(1)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
-            return True
+            return _recovered
         log.warning(f'{self.name}: unhandled error: {error}')
         return False
 
@@ -278,6 +286,7 @@ def build_runtime() -> NousRuntime:
         heartbeat_seconds=HEARTBEAT_SECONDS,
         cost_ceiling=COST_CEILING,
     )
+    rt._message_contracts = (('PriceSnapshot', (('symbol', 'string', None), ('price', 'float', None), ('volume', 'float', None), ('change_pct', 'float', None), ('timestamp', 'string', None))), ('RiskAlert', (('level', 'string', None), ('message', 'string', None), ('exposure', 'float', None), ('drawdown', 'float', None))), ('TradeOrder', (('symbol', 'string', None), ('side', 'string', None), ('quantity', 'float', None), ('price', 'float', None), ('order_type', 'string', None))), ('TradeSignal', (('symbol', 'string', None), ('action', 'string', None), ('confidence', 'float', None), ('reason', 'string', None))))
 
     # ═══ Telemetry Engine ═══
     _telemetry = TelemetryEngine(TelemetryConfig(
@@ -320,6 +329,7 @@ def build_runtime() -> NousRuntime:
         name="Executor",
         wake_strategy=SoulWakeStrategy.LISTENER,
         instinct_fn=_soul_executor.instinct,
+        delivery_fn=_soul_executor._deliver,
         heal_fn=_soul_executor.heal,
         listen_channel="Strategist_TradeSignal",
         heartbeat_seconds=HEARTBEAT_SECONDS,
@@ -332,6 +342,7 @@ def build_runtime() -> NousRuntime:
         name="RiskGuard",
         wake_strategy=SoulWakeStrategy.LISTENER,
         instinct_fn=_soul_riskguard.instinct,
+        delivery_fn=_soul_riskguard._deliver,
         heal_fn=_soul_riskguard.heal,
         listen_channel="Executor_TradeOrder",
         heartbeat_seconds=HEARTBEAT_SECONDS,
@@ -352,7 +363,8 @@ def build_runtime() -> NousRuntime:
             clone_tier="Cerebras",
             verify=True,
         ),
-        clone_factory=lambda name, tier, rt=rt: Soul_Watcher.clone_factory(name, tier, rt),
+        clone_factory=lambda name, tier, parent=_soul_watcher: Soul_Watcher.clone_factory(name, tier, parent._runtime),
+        listen_channel=None,
     )
     mitosis._configs["Watcher"].retire_trigger_fn = _soul_watcher._retire_check
     mitosis._configs["Watcher"].retire_cooldown_seconds = 120

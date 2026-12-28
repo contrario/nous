@@ -62,6 +62,13 @@ class UdsSignerClient:
     def __init__(self, socket_path: str, connect_timeout_s: float = 5.0):
         self._sock_path = socket_path
         self._conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            self._handshake(socket_path, connect_timeout_s)
+        except BaseException:
+            self.close()
+            raise
+
+    def _handshake(self, socket_path, connect_timeout_s):
         self._conn.settimeout(connect_timeout_s)
         self._conn.connect(socket_path)
         self._conn.settimeout(None)

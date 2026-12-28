@@ -8,13 +8,13 @@ Cross-world communication via shared channel bus.
 from __future__ import annotations
 
 import asyncio
-import importlib.util
 import logging
 import sys
-import tempfile
 import time
 from pathlib import Path
+from types import ModuleType
 from typing import Any
+from uuid import uuid4
 
 log = logging.getLogger("nous.multiworld")
 
@@ -25,31 +25,72 @@ class WorldInstance:
         self.compiled_code = compiled_code
         self.world_name = world_name
         self.module: Any = None
-        self.tmp_path: Path | None = None
+        self.runtime: Any = None
 
     def load_module(self) -> Any:
-        self.tmp_path = self.source_path.with_suffix(f".{self.world_name}.gen.py")
-        self.tmp_path.write_text(self.compiled_code, encoding="utf-8")
-        spec = importlib.util.spec_from_file_location(
-            f"nous_world_{self.world_name}", str(self.tmp_path)
-        )
-        if spec is None or spec.loader is None:
-            raise ImportError(f"Cannot load compiled world: {self.world_name}")
-        module = importlib.util.module_from_spec(spec)
-        module.__name__ = f"nous_world_{self.world_name}"
-        spec.loader.exec_module(module)
+        name = f"nous_world_{uuid4().hex}"
+        module = ModuleType(name)
+        module.__file__ = str(self.source_path)
         self.module = module
+        self.runtime = None
+        sys.modules[name] = module
+        try:
+            exec(compile(self.compiled_code, str(self.source_path), "exec",
+                         dont_inherit=True), module.__dict__)
+            if hasattr(module, "build_runtime"):
+                self.runtime = module.build_runtime()
+                if self.runtime.world_name != self.world_name:
+                    raise ValueError(f"World name mismatch: {self.world_name}")
+            elif not callable(getattr(module, "run_world", None)):
+                raise ValueError(f"No runtime entry point for {self.world_name}")
+        except BaseException:
+            self.cleanup()
+            raise
         return module
 
     def cleanup(self) -> None:
-        if self.tmp_path and self.tmp_path.exists():
-            self.tmp_path.unlink()
+        if self.module is not None and sys.modules.get(self.module.__name__) is self.module:
+            del sys.modules[self.module.__name__]
 
 
 class SharedChannelBus:
     def __init__(self) -> None:
         self._channels: dict[str, asyncio.Queue[Any]] = {}
-        self._subscribers: dict[str, list[asyncio.Queue[Any]]] = {}
+
+    async def connect(self, worlds: list[WorldInstance]) -> None:
+        inputs = {}
+        outputs = {}
+        for world in worlds:
+            rt = world.runtime
+            if rt is None:
+                continue
+            for runner in rt._runners:
+                runner._raise_unhandled = True
+                channel = runner._listen_channel
+                if channel and channel.startswith("@"):
+                    key = (world.world_name, channel)
+                    if key in inputs or runner._delivery is None:
+                        raise ValueError(f"Ambiguous or unsupported cross-world route: {key}")
+                    inputs[key] = world
+            for route in getattr(rt, "_cross_outputs", ()):
+                destination, sender, kind = route
+                key = (destination, f"@{world.world_name}::{sender}::{kind}")
+                outputs[key] = (world, route)
+        if inputs.keys() != outputs.keys():
+            raise ValueError(f"Unpaired cross-world routes: {sorted(inputs.keys() ^ outputs.keys())}")
+        bindings = []
+        for key, target in inputs.items():
+            source, route = outputs[key]
+            kind = route[2]
+            left = dict(source.runtime._message_contracts).get(kind)
+            right = dict(target.runtime._message_contracts).get(kind)
+            if left is None or left != right:
+                raise ValueError(f"Message contract mismatch: {key}")
+            channel = await target.runtime.channels.get(key[1])
+            binding = (channel, getattr(source.module, kind), getattr(target.module, kind))
+            bindings.append((source.runtime.channels, route, binding))
+        for registry, route, binding in bindings:
+            registry._cross_routes[route] = binding
 
     def get_queue(self, channel: str) -> asyncio.Queue[Any]:
         if channel not in self._channels:
@@ -72,66 +113,61 @@ class MultiWorldRunner:
     def __init__(self) -> None:
         self.worlds: list[WorldInstance] = []
         self.bus = SharedChannelBus()
-        self._results: dict[str, str] = {}
+        self._senses: dict[tuple[str, str], Any] = {}
+        self._running = False
 
     def add_world(self, source_path: Path, compiled_code: str, world_name: str) -> None:
+        if self._running:
+            raise RuntimeError("Cannot add a world during execution")
+        if any(w.world_name == world_name for w in self.worlds):
+            raise ValueError(f"Duplicate world: {world_name}")
         self.worlds.append(WorldInstance(source_path, compiled_code, world_name))
 
+    def register_sense(self, world: str, name: str, handler: Any) -> None:
+        if self._running or not any(w.world_name == world for w in self.worlds):
+            raise ValueError(f"Expected a registered, inactive world: {world}")
+        self._senses[world, name] = handler
+
+    async def shutdown(self) -> None:
+        for world in self.worlds:
+            if world.runtime is not None:
+                await world.runtime.shutdown()
+
     async def run_all(self) -> dict[str, str]:
-        log.info("=" * 60)
-        log.info("NOUS Multi-World Runner — %d worlds", len(self.worlds))
-        log.info("=" * 60)
-
-        for w in self.worlds:
-            log.info("  Loading: %s (%s)", w.world_name, w.source_path.name)
-            try:
-                w.load_module()
-                log.info("  Loaded:  %s ✓", w.world_name)
-            except Exception as e:
-                log.error("  Failed:  %s — %s", w.world_name, e)
-                self._results[w.world_name] = f"LOAD_ERROR: {e}"
-
-        runnable = [w for w in self.worlds if w.module is not None]
-        if not runnable:
-            log.error("No worlds loaded successfully")
-            return self._results
-
-        log.info("")
-        log.info("Starting %d worlds concurrently...", len(runnable))
-        log.info("")
-
+        if self._running:
+            raise RuntimeError("Multi-world runner already active")
+        self._running = True
+        results = {}
         try:
-            async with asyncio.TaskGroup() as tg:
-                for w in runnable:
-                    tg.create_task(self._run_world(w))
-        except* KeyboardInterrupt:
-            log.info("Multi-world stopped by user")
-        except* Exception as eg:
-            for exc in eg.exceptions:
-                log.error("World crashed: %s", exc)
+            for world in self.worlds:
+                world.load_module()
+                world.module.cross_bus = self.bus
+                for (owner, name), handler in self._senses.items():
+                    if owner == world.world_name:
+                        world.runtime.register_sense(name, handler)
+            await self.bus.connect(self.worlds)
+            async with asyncio.TaskGroup() as group:
+                for world in self.worlds:
+                    group.create_task(self._run_world(world, results))
+            return results
         finally:
-            for w in self.worlds:
-                w.cleanup()
+            try:
+                await self.shutdown()
+            finally:
+                for world in self.worlds:
+                    if world.runtime is not None:
+                        for route in getattr(world.runtime, "_cross_outputs", ()):
+                            world.runtime.channels._cross_routes.pop(route, None)
+                    world.cleanup()
+                self._running = False
 
-        return self._results
-
-    async def _run_world(self, world: WorldInstance) -> None:
-        run_fn = getattr(world.module, "run_world", None)
-        if run_fn is None:
-            self._results[world.world_name] = "ERROR: no run_world() found"
-            log.error("%s: no run_world() function", world.world_name)
-            return
-
-        log.info("[%s] Starting...", world.world_name)
-        t0 = time.perf_counter()
-        try:
-            await run_fn()
-            elapsed = time.perf_counter() - t0
-            self._results[world.world_name] = f"OK ({elapsed:.1f}s)"
-        except Exception as e:
-            elapsed = time.perf_counter() - t0
-            self._results[world.world_name] = f"ERROR: {e} ({elapsed:.1f}s)"
-            log.error("[%s] Crashed after %.1fs: %s", world.world_name, elapsed, e)
+    async def _run_world(self, world: WorldInstance, results: dict[str, str]) -> None:
+        start = time.monotonic()
+        if world.runtime is None:
+            await world.module.run_world()
+        else:
+            await world.runtime.run(install_signal_handlers=False)
+        results[world.world_name] = f"OK ({time.monotonic() - start:.1f}s)"
 
 
 async def run_multi(
@@ -139,6 +175,8 @@ async def run_multi(
     compile_fn: Any,
     parse_fn: Any,
     validate_fn: Any,
+    *,
+    senses: dict[tuple[str, str], Any] | None = None,
 ) -> int:
     runner = MultiWorldRunner()
 
@@ -161,11 +199,17 @@ async def run_multi(
         except Exception as e:
             log.error("Compile error for %s: %s", source.name, e)
 
-    if not runner.worlds:
-        log.error("No worlds compiled successfully")
+    if not runner.worlds or len(runner.worlds) != len(sources):
+        log.error("Cannot start an incomplete world set")
         return 1
 
-    results = await runner.run_all()
+    try:
+        for (world, name), handler in (senses or {}).items():
+            runner.register_sense(world, name, handler)
+        results = await runner.run_all()
+    except Exception as exc:
+        log.error("Multi-world execution failed: %s", exc)
+        return 1
     log.info("")
     log.info("=" * 60)
     log.info("Multi-World Summary:")

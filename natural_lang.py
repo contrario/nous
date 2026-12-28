@@ -7,12 +7,11 @@ Validates output through parser/validator pipeline.
 """
 from __future__ import annotations
 
-import json
 import logging
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 log = logging.getLogger("nous.natural_lang")
 
@@ -424,22 +423,22 @@ def _extract_messages(souls: list[tuple[str, str]]) -> list[tuple[str, list[tupl
 
 
 def print_generation_report(result: GenerationResult) -> None:
-    print(f"\n  ═══ NOUS Natural Language Generation ═══")
+    print("\n  ═══ NOUS Natural Language Generation ═══")
     if result.ok:
-        print(f"  Status:   GENERATED ✓")
+        print("  Status:   GENERATED ✓")
     else:
-        print(f"  Status:   FAILED ✗")
+        print("  Status:   FAILED ✗")
     print(f"  World:    {result.world_name}")
     print(f"  Souls:    {result.soul_count}")
     print(f"  Messages: {result.message_count}")
     print(f"  Routes:   {result.route_count}")
     print(f"  Attempts: {result.attempts}")
     if result.validation_errors:
-        print(f"  Errors:")
+        print("  Errors:")
         for e in result.validation_errors:
             print(f"    ✗ {e}")
     if result.validation_warnings:
-        print(f"  Warnings:")
+        print("  Warnings:")
         for w in result.validation_warnings:
             print(f"    ⚠ {w}")
     if result.error:

@@ -214,7 +214,9 @@ class TestV1LoaderIntegration:
         """Direct PricingTable.model_validate on v1 dict (post-translate)."""
         import tomllib
         data = tomllib.loads(V1_MIN_TOML)
-        translated = _translate_v1_to_v2(data, source="<test>")
+        with pytest.warns(DeprecationWarning, match=r"<test> uses schema v1[.]0") as caught:
+            translated = _translate_v1_to_v2(data, source="<test>")
+        assert len(caught) == 1
         table = PricingTable.model_validate(translated)
         e = table.models["test-model"]
         assert e.input_per_1m == Decimal("1.00")

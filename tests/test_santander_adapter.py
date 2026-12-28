@@ -307,10 +307,6 @@ def test_s216_anchored_dossier_verifies_green() -> None:
 def test_s216_verifier_total_never_raises() -> None:
     import json as _json
 
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import (
-        Ed25519PublicKey,
-    )
-
     priv = Ed25519PrivateKey.generate()
     log_priv = Ed25519PrivateKey.generate()
     block, _allowlist = _s216_synthetic_anchor(

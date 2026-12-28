@@ -413,7 +413,9 @@ def _candidate_layers(custom_path: Optional[Path]) -> list[PricingLayer]:
     ]
 
 
-def _translate_v1_to_v2(data: dict[str, Any], source: str) -> dict[str, Any]:
+def _translate_v1_to_v2(
+    data: dict[str, Any], source: str, *, warn: bool = True,
+) -> dict[str, Any]:
     """Translate a v1.0 pricing TOML dict to v2.0 in-memory.
 
     Returns a NEW dict (does not mutate input). Renames legacy
@@ -426,7 +428,7 @@ def _translate_v1_to_v2(data: dict[str, Any], source: str) -> dict[str, Any]:
 
     No-op if `_schema_version` is not "1.0".
 
-    Emits one DeprecationWarning per file when translation runs.
+    The loader warns once per translated file. Explicit upgrades set warn=False.
     """
     if data.get("_schema_version") != "1.0":
         return data
@@ -459,13 +461,14 @@ def _translate_v1_to_v2(data: dict[str, Any], source: str) -> dict[str, Any]:
         new_models[name] = new_entry
     out["models"] = new_models
 
-    warnings.warn(
-        f"pricing TOML at {source} uses schema v1.0; v2.0 renames "
-        f"`*_usd` fields to drop the suffix and unlocks non-USD "
-        f"currencies. Run `nous prices upgrade <file>` to migrate.",
-        DeprecationWarning,
-        stacklevel=3,
-    )
+    if warn:
+        warnings.warn(
+            f"pricing TOML at {source} uses schema v1.0; v2.0 renames "
+            f"`*_usd` fields to drop the suffix and unlocks non-USD "
+            f"currencies. Run `nous prices upgrade <file>` to migrate.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
     return out
 
 

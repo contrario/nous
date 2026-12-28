@@ -7,8 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
-from typing import Any, Optional
+from typing import Any
 
 try:
     from pydantic import BaseModel, Field
@@ -16,11 +15,7 @@ except ImportError:
     BaseModel = object
     def Field(**kw): return kw.get('default')
 
-from runtime import (
-    NousRuntime, SoulRunner, SoulWakeStrategy,
-    CircuitBreakerTripped, CostTracker, SenseCache,
-    ChannelRegistry, SenseExecutor, DistributedRuntime,
-)
+from runtime import NousRuntime, SoulRunner, SoulWakeStrategy
 from mitosis_engine import MitosisEngine, MitosisConfig
 
 log = logging.getLogger('nous.runtime')
@@ -55,7 +50,8 @@ class Soul_Scanner:
     def __init__(self, runtime: NousRuntime) -> None:
         self.name = "Scanner"
         self._runtime = runtime
-        self.model = "claude-sonnet"
+        self._mood = None
+        self.model = "claude-sonnet-4-6"
         self.tier = "Tier0A"
         self.senses = ['http_get']
         self.cycle_count = 0
@@ -73,25 +69,29 @@ class Soul_Scanner:
 
     async def heal(self, error: Exception) -> bool:
         error_type = type(error).__name__.lower()
-        if error_type == "timeout" or "timeout" in str(error).lower():
+        if isinstance(error, TimeoutError) or error_type == "timeout" or "timeout" in str(error).lower():
+            _recovered = False
             for _retry in range(3):
                 await asyncio.sleep(2 ** _retry)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
-            return True
+            return _recovered
         elif error_type == "api_error" or "api_error" in str(error).lower():
+            _recovered = False
             for _retry in range(2):
                 await asyncio.sleep(1)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
             log.warning(f'{self.name}: ALERT sent to ops')
-            return True
+            return _recovered
         log.warning(f'{self.name}: unhandled error: {error}')
         return False
 
@@ -119,7 +119,8 @@ class Soul_Analyzer:
     def __init__(self, runtime: NousRuntime) -> None:
         self.name = "Analyzer"
         self._runtime = runtime
-        self.model = "deepseek-v3"
+        self._mood = None
+        self.model = "deepseek-flash"
         self.tier = "Tier1"
         self.senses = ['http_post']
         self.cycle_count = 0
@@ -131,21 +132,27 @@ class Soul_Analyzer:
     async def instinct(self) -> None:
         """Instinct cycle for Analyzer"""
         msg = await self._runtime.channels.receive("Scanner_ScanResult")
+        await self._deliver(msg)
+
+    async def _deliver(self, msg: Any) -> None:
+        """Continue with the parcel already removed from the wake channel."""
         self.analyzed += 1
         if (msg.confidence > 0.8):
             await self._runtime.channels.send("Analyzer_Alert", Alert(level="high", message=msg.data))
 
     async def heal(self, error: Exception) -> bool:
         error_type = type(error).__name__.lower()
-        if error_type == "timeout" or "timeout" in str(error).lower():
+        if isinstance(error, TimeoutError) or error_type == "timeout" or "timeout" in str(error).lower():
+            _recovered = False
             for _retry in range(2):
                 await asyncio.sleep(1)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
-            return True
+            return _recovered
         log.warning(f'{self.name}: unhandled error: {error}')
         return False
 
@@ -157,6 +164,7 @@ class Soul_Analyzer:
             "error_count": getattr(self, "_error_count", 0),
             "analyzed": self.analyzed,
         }
+        if _metrics is not None: metrics["queue_depth"] = _metrics.get("queue_depth", metrics["queue_depth"])
         return (metrics.get("queue_depth", 0) > 5)
 
     @classmethod
@@ -172,8 +180,9 @@ class Soul_Reporter:
     def __init__(self, runtime: NousRuntime) -> None:
         self.name = "Reporter"
         self._runtime = runtime
-        self.model = "llama-8b"
-        self.tier = "Cerebras"
+        self._mood = None
+        self.model = "deepseek-flash"
+        self.tier = "Tier1"
         self.senses = ['http_post']
         self.cycle_count = 0
         self.reports_sent = 0
@@ -184,20 +193,26 @@ class Soul_Reporter:
     async def instinct(self) -> None:
         """Instinct cycle for Reporter"""
         alert = await self._runtime.channels.receive("Analyzer_Alert")
+        await self._deliver(alert)
+
+    async def _deliver(self, alert: Any) -> None:
+        """Continue with the parcel already removed from the wake channel."""
         self.reports_sent += 1
         await self._sense("http_post", url="https://hooks.slack.com/notify", body=alert.message)
 
     async def heal(self, error: Exception) -> bool:
         error_type = type(error).__name__.lower()
-        if error_type == "timeout" or "timeout" in str(error).lower():
+        if isinstance(error, TimeoutError) or error_type == "timeout" or "timeout" in str(error).lower():
+            _recovered = False
             for _retry in range(1):
                 await asyncio.sleep(1)
                 try:
                     await self.instinct()
+                    _recovered = True
                     break
                 except Exception:
                     continue
-            return True
+            return _recovered
         log.warning(f'{self.name}: unhandled error: {error}')
         return False
 
@@ -210,6 +225,7 @@ def build_runtime() -> NousRuntime:
         heartbeat_seconds=HEARTBEAT_SECONDS,
         cost_ceiling=COST_CEILING,
     )
+    rt._message_contracts = (('Alert', (('level', 'string', None), ('message', 'string', None))), ('ScanResult', (('source', 'string', None), ('data', 'string', None), ('confidence', 'float', '0.0'))))
 
     _soul_scanner = Soul_Scanner(rt)
     rt.add_soul(SoulRunner(
@@ -220,6 +236,7 @@ def build_runtime() -> NousRuntime:
         listen_channel=None,
         heartbeat_seconds=HEARTBEAT_SECONDS,
         tier="Tier0A",
+        model="claude-sonnet-4-6",
     ))
 
     _soul_analyzer = Soul_Analyzer(rt)
@@ -227,10 +244,12 @@ def build_runtime() -> NousRuntime:
         name="Analyzer",
         wake_strategy=SoulWakeStrategy.LISTENER,
         instinct_fn=_soul_analyzer.instinct,
+        delivery_fn=_soul_analyzer._deliver,
         heal_fn=_soul_analyzer.heal,
         listen_channel="Scanner_ScanResult",
         heartbeat_seconds=HEARTBEAT_SECONDS,
         tier="Tier1",
+        model="deepseek-flash",
     ))
 
     _soul_reporter = Soul_Reporter(rt)
@@ -238,10 +257,12 @@ def build_runtime() -> NousRuntime:
         name="Reporter",
         wake_strategy=SoulWakeStrategy.LISTENER,
         instinct_fn=_soul_reporter.instinct,
+        delivery_fn=_soul_reporter._deliver,
         heal_fn=_soul_reporter.heal,
         listen_channel="Analyzer_Alert",
         heartbeat_seconds=HEARTBEAT_SECONDS,
-        tier="Cerebras",
+        tier="Tier1",
+        model="deepseek-flash",
     ))
 
 
@@ -257,7 +278,8 @@ def build_runtime() -> NousRuntime:
             clone_tier="Groq",
             verify=True,
         ),
-        clone_factory=lambda name, tier, rt=rt: Soul_Scanner.clone_factory(name, tier, rt),
+        clone_factory=lambda name, tier, parent=_soul_scanner: Soul_Scanner.clone_factory(name, tier, parent._runtime),
+        listen_channel=None,
     )
     mitosis.register(
         "Analyzer",
@@ -269,7 +291,8 @@ def build_runtime() -> NousRuntime:
             clone_tier=None,
             verify=True,
         ),
-        clone_factory=lambda name, tier, rt=rt: Soul_Analyzer.clone_factory(name, tier, rt),
+        clone_factory=lambda name, tier, parent=_soul_analyzer: Soul_Analyzer.clone_factory(name, tier, parent._runtime),
+        listen_channel="Scanner_ScanResult",
     )
     rt._mitosis_engine = mitosis
 

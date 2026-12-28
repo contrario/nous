@@ -503,7 +503,6 @@ class Resonator:
         selected: list[tuple[Atom, float]] = []
         seen_patterns: set[str] = set()
         for atom, score in scored:
-            pattern_key = frozenset(atom.patterns[:3])
             overlap = len(set(atom.patterns) & seen_patterns)
             penalty = overlap * self.diversity_penalty
             adjusted = max(0.0, score - penalty)
@@ -689,7 +688,7 @@ class NoesisEngine:
             if oracle_response:
                 oracle_used = True
                 self._oracle_queries += 1
-                new_atoms = self.learn(oracle_response, source="oracle")
+                self.learn(oracle_response, source="oracle")
                 resonated = self.resonator.resonate(query, self.lattice, top_k=top_k)
         if not oracle_used:
             self._lattice_queries += 1
@@ -942,11 +941,7 @@ class NoesisSoul:
         return self.engine.search_atoms(query, top_k=top_k)
 
 import noesis_quality_patch
-
-import noesis_quality_patch
-import noesis_quality_patch
 import noesis_reasoning_patch
-import noesis_scaling_patch
 import noesis_scaling_patch
 import noesis_autofeeding_patch
 import noesis_sources_patch      # Phase 7

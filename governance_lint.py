@@ -221,7 +221,6 @@ class GovernanceLinter:
         except (TypeError, ValueError):
             weight = 0.0
         action = str(getattr(p, "action", "log_only") or "log_only")
-        inject_as = getattr(p, "inject_as", None)
         inject_message = getattr(p, "message", None)
         try:
             window = int(getattr(p, "window", 0))

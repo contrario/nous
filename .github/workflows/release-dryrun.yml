@@ -30,8 +30,7 @@ jobs:
       - name: Install (runtime extras + build + pytest; confirm floor on first dry-run)
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e '.[all]'
-          python -m pip install pytest build pyflakes  # __s162_p1_pyflakes_added__
+          python -m pip install -e '.[all,dev]' build  # __s162_p1_pyflakes_added__
       - name: Suite count, release.py phase 1 and phase 2 commands (read, not gated)
         run: |
           umask 022
@@ -54,8 +53,7 @@ jobs:
       - name: Install (runtime extras + build + pytest; confirm floor on first dry-run)
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e '.[all]'
-          python -m pip install pytest build pyflakes  # __s162_p1_pyflakes_added__
+          python -m pip install -e '.[all,dev]' build  # __s162_p1_pyflakes_added__
       - name: Gate + build + wheel-gate + install-smoke (no provenance, no operator key)
         run: |
           umask 022

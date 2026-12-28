@@ -24,9 +24,9 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import os
 import sys
 from pathlib import Path
+from types import ModuleType
 from typing import Any, Optional
 
 from replay_store import EventStore, EventStoreError, Event
@@ -127,8 +127,8 @@ def cmd_replay_summary(args: argparse.Namespace) -> int:
         }
         print(json.dumps(out, indent=2))
         return 0
-    print(f"NOUS event log summary")
-    print(f"=" * 60)
+    print("NOUS event log summary")
+    print("=" * 60)
     print(f"path:           {path}")
     print(f"total events:   {len(events)}")
     print(f"seq range:      {first.seq_id} → {last.seq_id}")
@@ -136,12 +136,12 @@ def cmd_replay_summary(args: argparse.Namespace) -> int:
     print(f"chain status:   {'intact' if ok else f'BROKEN at seq={bad_seq}'}")
     if not ok:
         print(f"chain reason:   {reason}")
-    print(f"")
-    print(f"souls:")
+    print("")
+    print("souls:")
     for s in sorted(souls):
         print(f"  {s:<30} {souls[s]:>6} events, {len(cycles_per_soul[s]):>4} cycles")
-    print(f"")
-    print(f"event kinds:")
+    print("")
+    print("event kinds:")
     for k in sorted(kinds):
         print(f"  {k:<30} {kinds[k]:>6}")
     return 0 if ok else 2
@@ -303,7 +303,7 @@ def cmd_replay_mutate(args: argparse.Namespace) -> int:
 
     if program.world is None or program.world.replay is None:
         print(
-            f"error: mutated source must declare a world {{ replay {{ ... }} }} block",
+            "error: mutated source must declare a world { replay { ... } } block",
             file=sys.stderr,
         )
         return 1
@@ -312,24 +312,16 @@ def cmd_replay_mutate(args: argparse.Namespace) -> int:
     program.world.replay.mode = "replay"
     program.world.replay.path = str(log_path.resolve())
 
-    out_path = Path(f"/tmp/nous_mutate_{os.getpid()}.py")
     try:
         # __mutate_codegen_api_v1__
         codegen = NousCodeGen(program)
         py_source = codegen.generate()
-        out_path.write_text(py_source, encoding="utf-8")
     except Exception as exc:
         print(f"error: codegen failed: {exc}", file=sys.stderr)
         return 1
 
-    import importlib.util
-
     # __mutate_manual_instinct_v1__
-    spec = importlib.util.spec_from_file_location("nous_mutated", out_path)
-    if spec is None or spec.loader is None:
-        print(f"error: cannot load generated module", file=sys.stderr)
-        return 1
-    mod = importlib.util.module_from_spec(spec)
+    mod = ModuleType("nous_mutated")
     divergence: Optional[Exception] = None
 
     cycles_per_soul: dict[str, int] = {}
@@ -339,32 +331,29 @@ def cmd_replay_mutate(args: argparse.Namespace) -> int:
 
     from runtime import UnpriceableSoulModel  # __s366_mutate_build_refusal_v1__
     try:
-        spec.loader.exec_module(mod)
+        exec(compile(py_source, "<nous_mutated>", "exec", dont_inherit=True), mod.__dict__)
         if not hasattr(mod, "build_runtime"):
-            print(f"error: generated module has no build_runtime()", file=sys.stderr)
+            print("error: generated module has no build_runtime()", file=sys.stderr)
             return 1
         import asyncio
 
         async def _drive() -> None:
             rt = mod.build_runtime()
-            for soul_name, n_cycles in cycles_per_soul.items():
-                cls = getattr(mod, f"Soul_{soul_name}", None)
-                if cls is None:
-                    raise RuntimeError(
-                        f"mutated source does not define Soul_{soul_name} "
-                        f"(baseline log recorded {n_cycles} cycles for it)"
-                    )
-                soul = cls(rt)
-                for _ in range(n_cycles):
-                    await soul.instinct()
+            with rt.replay_ctx.store:
+                for soul_name, n_cycles in cycles_per_soul.items():
+                    cls = getattr(mod, f"Soul_{soul_name}", None)
+                    if cls is None:
+                        raise RuntimeError(
+                            f"mutated source does not define Soul_{soul_name} "
+                            f"(baseline log recorded {n_cycles} cycles for it)"
+                        )
+                    soul = cls(rt)
+                    for _ in range(n_cycles):
+                        await soul.instinct()
 
         asyncio.run(_drive())
     except UnpriceableSoulModel as exc:
         print(f"error: cannot build the runtime for {src_path}: {exc}", file=sys.stderr)
-        try:
-            out_path.unlink()
-        except OSError:
-            pass
         return 1
     except Exception as exc:
         divergence = exc
@@ -384,14 +373,9 @@ def cmd_replay_mutate(args: argparse.Namespace) -> int:
         print(f"mutate: {src_path} vs baseline {log_path}")
         print(f"  baseline events: {len(baseline_events)}")
         if divergence is None:
-            print(f"  EQUIVALENT — mutation replays cleanly through baseline")
+            print("  EQUIVALENT — mutation replays cleanly through baseline")
         else:
             print(f"  DIVERGENT — {type(divergence).__name__}: {divergence}")
-
-    try:
-        out_path.unlink()
-    except OSError:
-        pass
 
     return 4 if divergence is not None else 0
 

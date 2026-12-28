@@ -12,16 +12,10 @@ import math
 from typing import Any
 
 from ast_nodes import (
-    NousProgram, WorldNode, SoulNode, MindNode, MemoryNode,
-    InstinctNode, DnaNode, HealNode, HealRuleNode, HealActionNode,
-    HealStrategy, MessageNode, NervousSystemNode, RouteNode,
-    MatchRouteNode, FanInNode, FanOutNode, FeedbackNode,
-    iter_route_edges,
-    EvolutionNode, PerceptionNode, LetNode, RememberNode,
-    SpeakNode, GuardNode, SenseCallNode, SleepNode, IfNode, ForNode,
-    GeneNode, LawCost, LawDuration, LawBool, LawInt, LawConstitutional,
-    TopologyNode, ServerNode,
-    PolicyNode,
+    duration_seconds,
+    NousProgram, SoulNode, HealActionNode, HealStrategy, iter_route_edges,
+    LetNode, RememberNode, SpeakNode, GuardNode, SenseCallNode, SleepNode,
+    IfNode, ForNode, LawCost, LawDuration, LawBool, LawInt, LawConstitutional,
 )
 
 
@@ -32,7 +26,10 @@ class NousCodeGen:
         self.program = program
         self.indent_level = 0
         self.lines: list[str] = []
+        self._uses_clock = False
+        self._typing_names: set[str] = set()
         self._current_memory_fields: set[str] = set()
+        self._metric_names: set[str] = set()
         self._current_locals: set[str] = set()
         self._sender_attr = "name"
         self._needs_sender_ref = False
@@ -46,16 +43,18 @@ class NousCodeGen:
         self._entrypoints: set[str] = set()
         self._listeners: set[str] = set()
         self._cost_ceiling: float = 0.10
-        self._heartbeat_seconds: int = 300
+        self._heartbeat_seconds: int | float = 300
+        self._cross_inputs: dict[str, str] = {}
+        self._cross_outputs: set[tuple[str, str, str]] = set()
         self._analyze_topology()
 
 
 
     def _emit_mood_engine_import(self) -> None:
-        has_emotions = any(s.emotions for s in self.program.souls)
+        has_emotions = any(s.emotions and s.emotions.enabled for s in self.program.souls)
         if not has_emotions:
             return
-        self._emit("from mood_engine import MoodEngine, MoodConfig, build_from_ast")
+        self._emit("from mood_engine import MoodEngine, MoodConfig")
 
     def _emit_mood_engine_init(self, emotions_node) -> None:
         if emotions_node is None:
@@ -140,12 +139,23 @@ class NousCodeGen:
 
         soul_names = {s.name for s in self.program.souls}
         self._listeners = soul_names & set(self._incoming.keys())
+        for soul in self.program.souls:
+            if not soul.instinct or not soul.instinct.statements:
+                continue
+            first = soul.instinct.statements[0]
+            if isinstance(first, LetNode) and isinstance(first.value, dict):
+                expr = first.value
+                if expr.get("kind") == "listen" and expr.get("world"):
+                    if soul.name in self._listeners:
+                        raise ValueError(f"Ambiguous local and cross-world wake route for {soul.name}")
+                    self._cross_inputs[soul.name] = self._cross_channel(expr)
+                    self._listeners.add(soul.name)
         self._entrypoints = soul_names - self._listeners
 
         if self.program.world:
             hb = self.program.world.heartbeat
             if hb:
-                self._heartbeat_seconds = self._duration_to_seconds(hb)
+                self._heartbeat_seconds = duration_seconds(hb, heartbeat=True)
             for law in self.program.world.laws:
                 if isinstance(law.expr, LawCost) and law.expr.per == "cycle":
                     self._cost_ceiling = law.expr.amount
@@ -159,9 +169,9 @@ class NousCodeGen:
             and getattr(self.program.world.replay, "mode", "off") != "off"
         )
         self._node_filter = node_filter
-        self._emit_header()
-        self._emit_imports()
-        self._emit_blank()
+        self.lines.clear()
+        self._uses_clock = False
+        self._typing_names.clear()
         self._emit_law_constants()
         self._emit_blank()
         self._emit_policy_constants()
@@ -185,6 +195,11 @@ class NousCodeGen:
             self._emit("return name if depth == 0 and value is sender else value")
             self._dedent()
         self._emit_main()
+        body, self.lines = self.lines, []
+        self._emit_header()
+        self._emit_imports()
+        self._emit_blank()
+        self.lines.extend(body)
         return "\n".join(self.lines)
 
     def _emit(self, text: str = "") -> None:
@@ -204,19 +219,23 @@ class NousCodeGen:
 
     def _emit_header(self) -> None:
         world_name = self.program.world.name if self.program.world else "Unknown"
-        self._emit(f'"""')
+        self._emit('"""')
         self._emit(f"NOUS Generated Code — {world_name}")
-        self._emit(f"Auto-generated from .nous source. Do not edit manually.")
-        self._emit(f"Runtime: Python 3.11+ asyncio | Event-Driven Architecture")
-        self._emit(f'"""')
+        self._emit("Auto-generated from .nous source. Do not edit manually.")
+        self._emit("Runtime: Python 3.11+ asyncio | Event-Driven Architecture")
+        self._emit('"""')
 
     def _emit_imports(self) -> None:
         self._emit("from __future__ import annotations")
         self._emit_blank()
         self._emit("import asyncio")
         self._emit("import logging")
-        self._emit("import time")
-        self._emit("from typing import Any, Optional")
+        if self._uses_clock:
+            self._emit("import time")
+        if self.program.souls:
+            self._typing_names.add("Any")
+        if self._typing_names:
+            self._emit("from typing import " + ", ".join(sorted(self._typing_names)))
         self._emit_blank()
         self._emit("try:")
         self._indent()
@@ -228,37 +247,24 @@ class NousCodeGen:
         self._emit("def Field(**kw): return kw.get('default')")
         self._dedent()
         self._emit_blank()
-        self._emit("from runtime import (")
-        self._indent()
-        self._emit("NousRuntime, SoulRunner, SoulWakeStrategy,")
-        self._emit("CircuitBreakerTripped, CostTracker, SenseCache,")
-        self._emit("ChannelRegistry, SenseExecutor, DistributedRuntime,")
-        self._dedent()
-        self._emit(")")
-        has_mitosis = any(s.mitosis for s in self.program.souls)
-        if has_mitosis:
+        distributed = bool(self.program.topology and self.program.topology.servers)
+        runtime_names = ["NousRuntime"]
+        if self.program.souls:
+            runtime_names.extend(["SoulRunner", "SoulWakeStrategy"])
+        if distributed:
+            runtime_names.append("DistributedRuntime")
+        self._emit("from runtime import " + ", ".join(runtime_names))
+        if not distributed and any(s.mitosis for s in self.program.souls):
             self._emit("from mitosis_engine import MitosisEngine, MitosisConfig")
-        has_immune = any(s.immune_system for s in self.program.souls)
-        if has_immune:
+        if not distributed and any(s.immune_system for s in self.program.souls):
             self._emit("from immune_engine import ImmuneEngine, ImmuneConfig")
         has_telemetry = self.program.world and self.program.world.telemetry and self.program.world.telemetry.enabled
-        has_telemetry = self.program.world and self.program.world.telemetry and self.program.world.telemetry.enabled
         if has_telemetry:
-            self._emit("from telemetry_engine import TelemetryEngine, TelemetryConfig, SpanKind, SpanStatus")
-        has_consciousness = any(s.consciousness for s in self.program.souls)
-        if has_consciousness:
-            self._emit("from consciousness_engine import ConsciousnessEngine, ConsciousnessConfig")
+            self._emit("from telemetry_engine import TelemetryEngine, TelemetryConfig")
         self._emit_mood_engine_import()
-        has_metabolism = any(s.metabolism for s in self.program.souls)
-        if has_metabolism:
-            self._emit("from metabolism_engine import MetabolismEngine, MetabolismConfig")
-        has_symbiosis = any(s.symbiosis for s in self.program.souls)
-        if has_symbiosis:
-            self._emit("from symbiosis_engine import SymbiosisEngine, BondConfig")
-        has_dream = any(s.dream_system for s in self.program.souls)
-        if has_dream:
+        if not distributed and any(s.dream_system for s in self.program.souls):
             self._emit("from dream_engine import DreamEngine, DreamConfig")
-        if getattr(self, "_replay_on", False):
+        if not distributed and self._replay_on:
             self._emit("from types import SimpleNamespace as _ReplaySimpleNamespace")
         self._emit_blank()
         self._emit("log = logging.getLogger('nous.runtime')")
@@ -335,6 +341,10 @@ class NousCodeGen:
             self._emit_blank()
             self._emit_soul(soul)
 
+    @staticmethod
+    def _cross_channel(expr: dict) -> str:
+        return f"@{expr['world']}::{expr['soul']}::{expr['type']}"
+
     def _delivery_binding(self, soul: SoulNode) -> str | None:
         if self.program.topology and self.program.topology.servers:
             return None
@@ -348,6 +358,10 @@ class NousCodeGen:
         expr = first.value
         if expr.get("kind") != "listen" or first.name == "self":
             return None
+        if expr.get("world"):
+            if soul.memory and any(f.name == "_deliver" for f in soul.memory.fields):
+                return None
+            return first.name
         src, kind = expr.get("soul"), expr.get("type")
         if not src or not kind or self._incoming.get(soul.name) != [src]:
             return None
@@ -465,6 +479,8 @@ class NousCodeGen:
         self._indent()
         self._emit(f'"""Instinct cycle for {soul.name}"""')
         binding = self._delivery_binding(soul)
+        if soul.name in self._cross_inputs and not binding:
+            raise ValueError(f"Unsupported cross-world listener mode for {soul.name}")
         if binding:
             self._emit_statement(soul.instinct.statements[0], soul.name)
             self._emit(f"await self._deliver({binding})")
@@ -514,16 +530,18 @@ class NousCodeGen:
         if soul.heal and soul.heal.rules:
             for i, rule in enumerate(soul.heal.rules):
                 keyword = "if" if i == 0 else "elif"
-                self._emit(f'{keyword} error_type == "{rule.error_type}" or "{rule.error_type}" in str(error).lower():')
+                timeout = "isinstance(error, TimeoutError) or " if rule.error_type == "timeout" else ""
+                self._emit(f'{keyword} {timeout}error_type == "{rule.error_type}" or "{rule.error_type}" in str(error).lower():')
                 self._indent()
                 for action in rule.actions:
                     self._emit_heal_action(action)
-                self._emit("return True")
+                retry = any(a.strategy == HealStrategy.RETRY for a in rule.actions)
+                self._emit("return _recovered" if retry else "return True")
                 self._dedent()
-            self._emit(f"log.warning(f'{{self.name}}: unhandled error: {{error}}')")
+            self._emit("log.warning(f'{self.name}: unhandled error: {error}')")
             self._emit("return False")
         else:
-            self._emit(f"log.warning(f'{{self.name}}: no heal rules, error: {{error}}')")
+            self._emit("log.warning(f'{self.name}: no heal rules, error: {error}')")
             self._emit("return False")
         self._dedent()
 
@@ -534,16 +552,15 @@ class NousCodeGen:
 
         self._dedent()
 
-    def _emit_mitosis_methods(self, soul: SoulNode) -> None:
-        m = soul.mitosis
-        self._emit("def _mitosis_check(self, _metrics=None) -> bool:")
+    def _emit_metric_check(self, soul: SoulNode, method: str, expression: Any) -> None:
+        self._emit(f"def {method}(self, _metrics=None) -> bool:")
         self._indent()
         self._emit("metrics = {")
         self._indent()
-        self._emit(f'"cycle_count": self.cycle_count,')
-        self._emit(f'"queue_depth": getattr(self, "_queue_depth", 0),')
-        self._emit(f'"latency": getattr(self, "_last_latency", 0.0),')
-        self._emit(f'"error_count": getattr(self, "_error_count", 0),')
+        self._emit('"cycle_count": self.cycle_count,')
+        self._emit('"queue_depth": getattr(self, "_queue_depth", 0),')
+        self._emit('"latency": getattr(self, "_last_latency", 0.0),')
+        self._emit('"error_count": getattr(self, "_error_count", 0),')
         if soul.memory:
             for f in soul.memory.fields:
                 self._emit(f'"{f.name}": self.{f.name},')
@@ -551,59 +568,44 @@ class NousCodeGen:
         self._emit("}")
         if self._delivery_binding(soul):
             self._emit('if _metrics is not None: metrics["queue_depth"] = _metrics.get("queue_depth", metrics["queue_depth"])')
-        trigger_code = self._expr_to_python(m.trigger)
-        trigger_code = trigger_code.replace("scan_count", 'metrics.get("scan_count", 0)')
-        trigger_code = trigger_code.replace("queue_depth", 'metrics.get("queue_depth", 0)')
-        trigger_code = trigger_code.replace("latency", 'metrics.get("latency", 0)')
-        trigger_code = trigger_code.replace("error_count", 'metrics.get("error_count", 0)')
-        trigger_code = trigger_code.replace("cycle_count", 'metrics.get("cycle_count", 0)')
-        if soul.memory:
-            for f in soul.memory.fields:
-                if f.name not in ("scan_count", "queue_depth", "latency", "error_count", "cycle_count"):
-                    trigger_code = trigger_code.replace(f.name, f'metrics.get("{f.name}", 0)')
-        self._emit(f"return {trigger_code}")
+        previous = self._metric_names
+        self._metric_names = self._current_memory_fields | {
+            "scan_count", "queue_depth", "latency", "error_count", "cycle_count",
+        }
+        try:
+            self._emit(f"return {self._expr_to_python(expression)}")
+        finally:
+            self._metric_names = previous
         self._dedent()
         self._emit_blank()
 
+    def _emit_mitosis_methods(self, soul: SoulNode) -> None:
+        m = soul.mitosis
+        self._emit_metric_check(soul, "_mitosis_check", m.trigger)
         if m.retire_trigger is not None:
-            self._emit("def _retire_check(self, _metrics=None) -> bool:")
-            self._indent()
-            self._emit("metrics = {")
-            self._indent()
-            self._emit(f'"cycle_count": self.cycle_count,')
-            self._emit(f'"queue_depth": getattr(self, "_queue_depth", 0),')
-            self._emit(f'"latency": getattr(self, "_last_latency", 0.0),')
-            self._emit(f'"error_count": getattr(self, "_error_count", 0),')
-            if soul.memory:
-                for f in soul.memory.fields:
-                    self._emit(f'"{f.name}": self.{f.name},')
-            self._dedent()
-            self._emit("}")
-            if self._delivery_binding(soul):
-                self._emit('if _metrics is not None: metrics["queue_depth"] = _metrics.get("queue_depth", metrics["queue_depth"])')
-            retire_code = self._expr_to_python(m.retire_trigger)
-            retire_code = retire_code.replace("scan_count", 'metrics.get("scan_count", 0)')
-            retire_code = retire_code.replace("queue_depth", 'metrics.get("queue_depth", 0)')
-            retire_code = retire_code.replace("latency", 'metrics.get("latency", 0)')
-            retire_code = retire_code.replace("error_count", 'metrics.get("error_count", 0)')
-            retire_code = retire_code.replace("cycle_count", 'metrics.get("cycle_count", 0)')
-            if soul.memory:
-                for f in soul.memory.fields:
-                    if f.name not in ("scan_count", "queue_depth", "latency", "error_count", "cycle_count"):
-                        retire_code = retire_code.replace(f.name, f'metrics.get("{f.name}", 0)')
-            self._emit(f"return {retire_code}")
-            self._dedent()
-            self._emit_blank()
+            self._emit_metric_check(soul, "_retire_check", m.retire_trigger)
 
         self._emit("@classmethod")
         self._emit("def clone_factory(cls, clone_name: str, clone_tier: str | None, runtime: NousRuntime) -> 'Soul_" + soul.name + "':")
         self._indent()
-        self._emit(f"clone = cls(runtime)")
+        self._emit("clone = cls(runtime)")
         self._emit(f"clone.{self._sender_attr} = clone_name")
         if soul.mind:
             self._emit(f'clone.tier = clone_tier or "{soul.mind.tier.value}"')
-        self._emit(f"return clone")
+        self._emit("return clone")
         self._dedent()
+
+    def _emit_block(self, statements: list, soul_name: str, loop_var: str | None = None) -> None:
+        outer = self._current_locals.copy()
+        if loop_var is not None:
+            self._current_locals.add(loop_var)
+        self._indent()
+        if not statements:
+            self._emit("pass")
+        for stmt in statements:
+            self._emit_statement(stmt, soul_name)
+        self._dedent()
+        self._current_locals = outer
 
     def _emit_statement(self, stmt: Any, soul_name: str) -> None:  # dream_cache_inject
         if isinstance(stmt, LetNode):
@@ -614,6 +616,11 @@ class NousCodeGen:
                     src_soul = value.get("soul", "")
                     msg_type = value.get("type", "")
                     channel = f"{src_soul}_{msg_type}"
+                    if value.get("world"):
+                        channel = self._cross_channel(value)
+                        first = self._find_soul(soul_name).instinct.statements[0]
+                        if stmt is not first:
+                            raise ValueError("Cross-world listen must lead the instinct")
                     self._emit(f'{stmt.name} = await self._runtime.channels.receive("{channel}")')
                     return
                 elif kind == "resonate":
@@ -628,7 +635,7 @@ class NousCodeGen:
                     gt = value.get("guard_threshold")
                     if gf and gt is not None:
                         self._emit(f"if {stmt.name}.{gf} < {gt}:")
-                        self._emit(f"    pass")
+                        self._emit("    pass")
                     return
                 elif kind == "sense_call":
                     tool = value.get("tool", "unknown")
@@ -652,7 +659,7 @@ class NousCodeGen:
             else:
                 self._emit(f"self.{stmt.name} = {val}")
             if _replay_on:
-                self._emit(f'self._runtime.replay_ctx.record_memory_write(')
+                self._emit('self._runtime.replay_ctx.record_memory_write(')
                 self._indent()
                 self._emit(f'"{soul_name}", self.cycle_count, "{stmt.name}",')
                 self._emit(f'_old_{stmt.name}, self.{stmt.name},')
@@ -661,7 +668,11 @@ class NousCodeGen:
 
         elif isinstance(stmt, SpeakNode):
             if stmt.target_world:
-                channel = f"cross_{stmt.target_world}_{stmt.message_type}"
+                route = (stmt.target_world, soul_name, stmt.message_type)
+                self._cross_outputs.add(route)
+                args = self._kv_to_python(stmt.args, stmt.message_type)
+                self._emit(f"await self._runtime.channels.send_cross({route!r}, {stmt.message_type}({args}))")
+                return
             else:
                 channel = f"{soul_name}_{stmt.message_type}"
             args_str = self._kv_to_python(stmt.args, stmt.message_type)
@@ -690,35 +701,20 @@ class NousCodeGen:
                 self._emit(f'await self._sense("{stmt.tool_name}", {args_str})')
 
         elif isinstance(stmt, SleepNode):
-            self._emit(f"await asyncio.sleep(HEARTBEAT_SECONDS * {stmt.cycles})")
+            self._emit(f"await asyncio.sleep({duration_seconds(stmt.duration)})")
 
         elif isinstance(stmt, IfNode):
             cond = self._expr_to_python(stmt.condition)
             self._emit(f"if {cond}:")
-            self._indent()
-            if stmt.then_body:
-                for s in stmt.then_body:
-                    self._emit_statement(s, soul_name)
-            else:
-                self._emit("pass")
-            self._dedent()
+            self._emit_block(stmt.then_body, soul_name)
             if stmt.else_body:
                 self._emit("else:")
-                self._indent()
-                for s in stmt.else_body:
-                    self._emit_statement(s, soul_name)
-                self._dedent()
+                self._emit_block(stmt.else_body, soul_name)
 
         elif isinstance(stmt, ForNode):
             iterable = self._expr_to_python(stmt.iterable)
             self._emit(f"for {stmt.var_name} in {iterable}:")
-            self._indent()
-            if stmt.body:
-                for s in stmt.body:
-                    self._emit_statement(s, soul_name)
-            else:
-                self._emit("pass")
-            self._dedent()
+            self._emit_block(stmt.body, soul_name, stmt.var_name)
 
         elif isinstance(stmt, dict):
             kind = stmt.get("kind", "")
@@ -729,6 +725,7 @@ class NousCodeGen:
         if action.strategy == HealStrategy.RETRY:
             max_r = action.params.get("max", 1)
             backoff = action.params.get("backoff", "fixed")
+            self._emit("_recovered = False")
             self._emit(f"for _retry in range({max_r}):")
             self._indent()
             if backoff == "exponential":
@@ -738,6 +735,7 @@ class NousCodeGen:
             self._emit("try:")
             self._indent()
             self._emit("await self.instinct()")
+            self._emit("_recovered = True")
             self._emit("break")
             self._dedent()
             self._emit("except Exception:")
@@ -761,8 +759,11 @@ class NousCodeGen:
             target = action.params.get("target", "")
             self._emit(f"log.info(f'{{self.name}}: falling back to {target}')")
         elif action.strategy == HealStrategy.SLEEP:
-            cycles = action.params.get("cycles", 1)
-            self._emit(f"await asyncio.sleep(HEARTBEAT_SECONDS * {cycles})")
+            if "duration" in action.params:
+                delay = str(duration_seconds(action.params["duration"]))
+            else:
+                delay = f"HEARTBEAT_SECONDS * {action.params['cycles']}"
+            self._emit(f"await asyncio.sleep({delay})")
         elif action.strategy == HealStrategy.ALERT:
             channel = action.params.get("channel", "")
             self._emit(f"log.warning(f'{{self.name}}: ALERT sent to {channel}')")
@@ -799,11 +800,11 @@ class NousCodeGen:
         self._emit(f'"""Build event-driven runtime for {world_name}"""')
         if getattr(self, "_replay_on", False):
             self._emit_replay_config_block()
-        self._emit(f"rt = NousRuntime(")
+        self._emit("rt = NousRuntime(")
         self._indent()
         self._emit(f'world_name="{world_name}",')
-        self._emit(f"heartbeat_seconds=HEARTBEAT_SECONDS,")
-        self._emit(f"cost_ceiling=COST_CEILING,")
+        self._emit("heartbeat_seconds=HEARTBEAT_SECONDS,")
+        self._emit("cost_ceiling=COST_CEILING,")
         if getattr(self, "_replay_on", False):
             self._emit("replay_config=_replay_config,")
         self._dedent()
@@ -817,6 +818,8 @@ class NousCodeGen:
             for msg in sorted(self.program.messages, key=lambda msg: msg.name)
         )
         self._emit(f"rt._message_contracts = {contracts!r}")
+        if self._cross_outputs:
+            self._emit(f"rt._cross_outputs = {tuple(sorted(self._cross_outputs))!r}")
         self._emit_custom_sense_registration()
         has_telemetry = self.program.world and self.program.world.telemetry and self.program.world.telemetry.enabled
         if has_telemetry:
@@ -824,9 +827,9 @@ class NousCodeGen:
             self._emit_blank()
             self._emit("# ═══ Telemetry Engine ═══")
             endpoint_str = f'"{t.endpoint}"' if t.endpoint else "None"
-            self._emit(f"_telemetry = TelemetryEngine(TelemetryConfig(")
+            self._emit("_telemetry = TelemetryEngine(TelemetryConfig(")
             self._indent()
-            self._emit(f"enabled=True,")
+            self._emit("enabled=True,")
             self._emit(f'exporter="{t.exporter}",')
             self._emit(f"endpoint={endpoint_str},")
             self._emit(f"sample_rate={t.sample_rate},")
@@ -834,8 +837,8 @@ class NousCodeGen:
             self._emit(f"trace_llm={t.trace_llm},")
             self._emit(f"buffer_size={t.buffer_size},")
             self._dedent()
-            self._emit(f"))")
-            self._emit(f"rt._telemetry_engine = _telemetry")
+            self._emit("))")
+            self._emit("rt._telemetry_engine = _telemetry")
         self._emit_blank()
 
         wake_channels: dict[str, str] = {}
@@ -856,9 +859,11 @@ class NousCodeGen:
                         if msg_type:
                             listen_ch = f'"{first_src}_{msg_type}"'
 
+            if sname in self._cross_inputs:
+                listen_ch = repr(self._cross_inputs[sname])
             wake_channels[sname] = listen_ch
             self._emit(f"_soul_{sname.lower()} = Soul_{sname}(rt)")
-            self._emit(f"rt.add_soul(SoulRunner(")
+            self._emit("rt.add_soul(SoulRunner(")
             self._indent()
             self._emit(f'name="{sname}",')
             self._emit(f"wake_strategy={wake},")
@@ -867,7 +872,7 @@ class NousCodeGen:
                 self._emit(f"delivery_fn=_soul_{sname.lower()}._deliver,")
             self._emit(f"heal_fn=_soul_{sname.lower()}.heal,")
             self._emit(f"listen_channel={listen_ch},")
-            self._emit(f"heartbeat_seconds=HEARTBEAT_SECONDS,")
+            self._emit("heartbeat_seconds=HEARTBEAT_SECONDS,")
             self._emit(f"tier={tier},")
             self._emit('model="' + (soul.mind.model if soul.mind else "unknown") + '",')  # __s365_p3_emit_model_a_v1__
             self._dedent()
@@ -885,23 +890,23 @@ class NousCodeGen:
                     sn = soul.name
                     cooldown_s = self._duration_to_seconds(m.cooldown)
                     tier_str = f'"{m.clone_tier}"' if m.clone_tier else "None"
-                    self._emit(f"mitosis.register(")
+                    self._emit("mitosis.register(")
                     self._indent()
                     self._emit(f'"{sn}",')
-                    self._emit(f"MitosisConfig(")
+                    self._emit("MitosisConfig(")
                     self._indent()
                     self._emit(f"trigger_fn=_soul_{sn.lower()}._mitosis_check,")
-                    self._emit(f'trigger_expr="",')
+                    self._emit('trigger_expr="",')
                     self._emit(f"max_clones={m.max_clones},")
                     self._emit(f"cooldown_seconds={cooldown_s},")
                     self._emit(f"clone_tier={tier_str},")
                     self._emit(f"verify={m.verify},")
                     self._dedent()
-                    self._emit(f"),")
+                    self._emit("),")
                     self._emit(f"clone_factory=lambda name, tier, parent=_soul_{sn.lower()}: Soul_{sn}.clone_factory(name, tier, parent._runtime),")
                     self._emit(f"listen_channel={wake_channels[sn]},")
                     self._dedent()
-                    self._emit(f")")
+                    self._emit(")")
                     if m.retire_trigger is not None:
                         retire_cd = self._duration_to_seconds(m.retire_cooldown)
                         self._emit(f"mitosis._configs[\"{sn}\"].retire_trigger_fn = _soul_{sn.lower()}._retire_check")
@@ -921,10 +926,10 @@ class NousCodeGen:
                     sn = soul.name
                     dm_model = ds.dream_mind.model if ds.dream_mind else "deepseek-v4-flash"
                     dm_tier = ds.dream_mind.tier.value if ds.dream_mind else "Tier1"
-                    self._emit(f"dream.register(")
+                    self._emit("dream.register(")
                     self._indent()
                     self._emit(f'"{sn}",')
-                    self._emit(f"DreamConfig(")
+                    self._emit("DreamConfig(")
                     self._indent()
                     self._emit(f"enabled={ds.enabled},")
                     self._emit(f"trigger_idle_sec={ds.trigger_idle_sec},")
@@ -933,7 +938,7 @@ class NousCodeGen:
                     self._emit(f"max_cache={ds.max_cache},")
                     self._emit(f"speculation_depth={ds.speculation_depth},")
                     self._dedent()
-                    self._emit(f"),")
+                    self._emit("),")
                     self._dedent()
                     self._emit(")")
             self._emit("rt._dream_engine = dream")
@@ -959,17 +964,17 @@ class NousCodeGen:
                 if soul.immune_system:
                     im = soul.immune_system
                     sn = soul.name
-                    self._emit(f"immune.register(")
+                    self._emit("immune.register(")
                     self._indent()
                     self._emit(f'"{sn}",')
-                    self._emit(f"ImmuneConfig(")
+                    self._emit("ImmuneConfig(")
                     self._indent()
                     self._emit(f"adaptive_recovery={im.adaptive_recovery},")
                     self._emit(f"share_with_clones={im.share_with_clones},")
                     lifespan_s = self._duration_to_seconds(im.antibody_lifespan)
                     self._emit(f"antibody_lifespan_seconds={lifespan_s},")
                     self._dedent()
-                    self._emit(f"),")
+                    self._emit("),")
                     self._dedent()
                     self._emit(")")
             self._emit("rt._immune_engine = immune")
@@ -1034,16 +1039,16 @@ class NousCodeGen:
         self._emit_blank()
         self._emit("if node_info:")
         self._indent()
-        self._emit(f"rt = DistributedRuntime(")
+        self._emit("rt = DistributedRuntime(")
         self._indent()
         self._emit(f'world_name="{world_name}",')
-        self._emit(f"heartbeat_seconds=HEARTBEAT_SECONDS,")
-        self._emit(f"cost_ceiling=COST_CEILING,")
-        self._emit(f"node_name=node_name,")
-        self._emit(f'node_host=node_info["host"],')
-        self._emit(f'node_port=node_info["port"],')
-        self._emit(f"topology=TOPOLOGY,")
-        self._emit(f'local_souls=node_info["souls"],')
+        self._emit("heartbeat_seconds=HEARTBEAT_SECONDS,")
+        self._emit("cost_ceiling=COST_CEILING,")
+        self._emit("node_name=node_name,")
+        self._emit('node_host=node_info["host"],')
+        self._emit('node_port=node_info["port"],')
+        self._emit("topology=TOPOLOGY,")
+        self._emit('local_souls=node_info["souls"],')
         self._dedent()
         self._emit(")")
         self._emit("rt.set_route_map(ROUTES, SPEAK_CHANNELS)")
@@ -1051,11 +1056,11 @@ class NousCodeGen:
         self._dedent()
         self._emit("else:")
         self._indent()
-        self._emit(f"rt = NousRuntime(")
+        self._emit("rt = NousRuntime(")
         self._indent()
         self._emit(f'world_name="{world_name}",')
-        self._emit(f"heartbeat_seconds=HEARTBEAT_SECONDS,")
-        self._emit(f"cost_ceiling=COST_CEILING,")
+        self._emit("heartbeat_seconds=HEARTBEAT_SECONDS,")
+        self._emit("cost_ceiling=COST_CEILING,")
         self._dedent()
         self._emit(")")
         has_telemetry = self.program.world and self.program.world.telemetry and self.program.world.telemetry.enabled
@@ -1064,9 +1069,9 @@ class NousCodeGen:
             self._emit_blank()
             self._emit("# ═══ Telemetry Engine ═══")
             endpoint_str = f'"{t.endpoint}"' if t.endpoint else "None"
-            self._emit(f"_telemetry = TelemetryEngine(TelemetryConfig(")
+            self._emit("_telemetry = TelemetryEngine(TelemetryConfig(")
             self._indent()
-            self._emit(f"enabled=True,")
+            self._emit("enabled=True,")
             self._emit(f'exporter="{t.exporter}",')
             self._emit(f"endpoint={endpoint_str},")
             self._emit(f"sample_rate={t.sample_rate},")
@@ -1074,8 +1079,8 @@ class NousCodeGen:
             self._emit(f"trace_llm={t.trace_llm},")
             self._emit(f"buffer_size={t.buffer_size},")
             self._dedent()
-            self._emit(f"))")
-            self._emit(f"rt._telemetry_engine = _telemetry")
+            self._emit("))")
+            self._emit("rt._telemetry_engine = _telemetry")
         self._emit("local_set = None")
         self._dedent()
         self._emit_blank()
@@ -1100,14 +1105,14 @@ class NousCodeGen:
             self._emit(f"if local_set is None or \"{sname}\" in local_set:")
             self._indent()
             self._emit(f"_soul_{sname.lower()} = Soul_{sname}(rt)")
-            self._emit(f"rt.add_soul(SoulRunner(")
+            self._emit("rt.add_soul(SoulRunner(")
             self._indent()
             self._emit(f'name="{sname}",')
             self._emit(f"wake_strategy={wake},")
             self._emit(f"instinct_fn=_soul_{sname.lower()}.instinct,")
             self._emit(f"heal_fn=_soul_{sname.lower()}.heal,")
             self._emit(f"listen_channel={listen_ch},")
-            self._emit(f"heartbeat_seconds=HEARTBEAT_SECONDS,")
+            self._emit("heartbeat_seconds=HEARTBEAT_SECONDS,")
             self._emit(f"tier={tier},")
             self._emit('model="' + (soul.mind.model if soul.mind else "unknown") + '",')  # __s365_p3_emit_model_b_v1__
             self._dedent()
@@ -1181,9 +1186,12 @@ class NousCodeGen:
         if isinstance(expr, (int, float)):
             return str(expr)
         if isinstance(expr, str):
+            if expr in self._metric_names:
+                return f'metrics.get("{expr}", 0)'
             if expr == "self":
                 return "self"
             if expr == "now()":
+                self._uses_clock = True
                 return "time.time()"
             if expr.startswith('"') or expr.startswith("'"):
                 return expr
@@ -1252,6 +1260,8 @@ class NousCodeGen:
                 args = self._kv_to_python(expr.get("args", {}), msg_type)
                 return f"{msg_type}({args})"
             elif kind == "listen":
+                if expr.get("world"):
+                    raise ValueError("Cross-world listen must lead the instinct")
                 channel = f"{expr['soul']}_{expr['type']}"
                 return f'await self._runtime.channels.receive("{channel}")'
             elif kind == "sense_call":
@@ -1283,6 +1293,7 @@ class NousCodeGen:
             return str(val)
         if isinstance(val, str):
             if val == "now()":
+                self._uses_clock = True
                 return "time.time()"
             if val.startswith('"'):
                 return val
@@ -1353,6 +1364,7 @@ class NousCodeGen:
             inner = self._type_to_python(type_expr[:-1])
             if "SoulRef" in type_expr:
                 return f"{inner} | None"
+            self._typing_names.add("Optional")
             return f"Optional[{inner}]"
         if type_expr.startswith("[") and type_expr.endswith("]"):
             inner = self._type_to_python(type_expr[1:-1])
@@ -1362,24 +1374,12 @@ class NousCodeGen:
             "timestamp": "float", "duration": "float", "currency": "float",
             "SoulRef": "str", "ToolRef": "str",
         }
+        if type_expr == "Any":
+            self._typing_names.add("Any")
         return mapping.get(type_expr, type_expr)
 
-    def _duration_to_seconds(self, duration: str) -> int:
-        if duration.endswith("ms"):
-            return max(1, int(duration[:-2]) // 1000)
-        unit = duration[-1]
-        val = int(duration[:-1])
-        if unit == "s":
-            return val
-        elif unit == "m":
-            return val * 60
-        elif unit == "h":
-            return val * 3600
-        elif unit == "d":
-            return val * 86400
-        return val
-
-
+    def _duration_to_seconds(self, duration: str) -> int | float:
+        return duration_seconds(duration)
 
     # __codegen_policy_v1__
     def _emit_policy_constants(self) -> None:
@@ -1492,10 +1492,10 @@ class CodegenSemanticError(Exception):  # __session85_undefined_gate_codegen_v1_
 
 def undefined_name_gate_available() -> bool:  # __s497_w1_gate_skip_honest_v1__
     try:
-        import pyflakes.api  # noqa: F401
+        import pyflakes.api as api
     except ModuleNotFoundError:
         return False
-    return True
+    return callable(getattr(api, "check", None))
 
 
 def check_undefined_names(

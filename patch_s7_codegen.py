@@ -24,7 +24,6 @@ old_emit_return = '''        self._emit("return rt")'''
 
 # Find the build_runtime's return statement
 # Insert symbiosis engine before the final return
-import re
 # Find "rt._mitosis_engine = mitosis" line and the section after all engines
 # Better approach: add after dream engine section, before return
 

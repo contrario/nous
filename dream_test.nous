@@ -10,7 +10,7 @@ message Prediction {
 }
 
 soul Oracle {
-    mind: claude-sonnet @ Tier0A
+    mind: claude-sonnet-4-6 @ Tier0A
     senses: [http_get, dream_cache]
     memory {
         cycles: int = 0

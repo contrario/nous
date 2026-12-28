@@ -203,9 +203,12 @@ def test_an_error_beside_an_injection_is_recorded(tmp_path) -> None:
 
 def test_an_error_that_lets_the_action_proceed_is_no_trigger(tmp_path) -> None:
     ctx = replay_runtime.build_context("record", str(tmp_path / "l.jsonl"))
-    ctx.set_intervention_engine(
-        InterventionEngine([_rule("P", BAD)], {"P": "log_only"}))
-    assert ctx._intervention_check("S", 1, "sense.invoke", {}) is None
+    try:
+        ctx.set_intervention_engine(
+            InterventionEngine([_rule("P", BAD)], {"P": "log_only"}))
+        assert ctx._intervention_check("S", 1, "sense.invoke", {}) is None
+    finally:
+        ctx.store.close()
 
 
 def test_a_recorded_error_event_does_not_break_the_replay(tmp_path) -> None:
@@ -313,11 +316,14 @@ def test_a_generated_program_that_records_stops_the_sense(
         ran.append(tool)
         return "ok"
 
-    rt.sense_executor = types.SimpleNamespace(call=call)
-    soul = rt._runners[0]._instinct.__self__
-    with pytest.raises(InterventionBlocked):
-        asyncio.run(soul._sense("http_get", url="http://x"))
-    assert ran == []
+    try:
+        rt.sense_executor = types.SimpleNamespace(call=call)
+        soul = rt._runners[0]._instinct.__self__
+        with pytest.raises(InterventionBlocked):
+            asyncio.run(soul._sense("http_get", url="http://x"))
+        assert ran == []
+    finally:
+        rt.replay_ctx.store.close()
 
 
 # U2 ------------------------------------------------------------------------
@@ -391,6 +397,7 @@ def test_a_config_reference_that_does_not_generate_is_named(
     ("config.a", {"a": 5}), ("config.a", {"a": '"x"'}), ("config.a", {"a": "x"}),
     ("config.a", {"a": '"'}), ("config.a", {"a": [1]}), ("config.a", {}),
     ("law.a", {"a": 5}), ("a", {"a": 5}), ("config.a.b", {"a": 5}),
+    ("config.a.b", {"a.b": 5}), ("config.a", {"a": float("inf")}),
 ])
 def test_the_validator_and_codegen_agree_on_a_config_literal(
         path, config) -> None:

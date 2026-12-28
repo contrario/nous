@@ -12,10 +12,8 @@ from __future__ import annotations
 from _v3pin import manifest_signer_args  # __nt_v3_classes_tests_v1__
 
 import io
-import os
 import zipfile
 from pathlib import Path
-from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient

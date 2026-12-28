@@ -12,7 +12,7 @@ if old in content and '_check_symbiosis' not in content:
     content = content.replace(old, new)
 
 old_check_mitosis = '''    def _check_mitosis(self, soul: SoulNode) -> None:'''
-new_check_symbiosis = '''    def _check_symbiosis(self, soul: SoulNode) -> None:
+new_check_symbiosis = r'''    def _check_symbiosis(self, soul: SoulNode) -> None:
         loc = f"soul {soul.name} > symbiosis"
         sym = soul.symbiosis
         soul_names = {s.name for s in self.program.souls}

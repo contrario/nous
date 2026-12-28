@@ -47,7 +47,7 @@ from conformance_verifier import StrictJsonError as _S7B_SJE  # __s7b_b_catch_v1
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from parser import parse_nous_file
 from validator import validate_program
@@ -88,7 +88,7 @@ def _parse_and_validate(source: Path, typecheck: bool = True) -> tuple:
             print(f"      {e}")
         print(f"\nValidation FAILED: {len(vresult.errors)} errors")
         return None, None, None, 1
-    print(f"      Validation PASS")
+    print("      Validation PASS")
 
     if typecheck:
         print("[3/4] Type checking...")
@@ -121,7 +121,7 @@ def cmd_compile(args: argparse.Namespace) -> int:
 
     target = getattr(args, "target", "python")
     if target in ("js", "wasm"):
-        print(f"[4/4] Generating JavaScript...")
+        print("[4/4] Generating JavaScript...")
         from codegen_js import generate_javascript
         code = generate_javascript(program)
         out_path = Path(args.output) if args.output else source.with_suffix(".mjs" if target == "js" else ".html")
@@ -159,7 +159,7 @@ def cmd_compile(args: argparse.Namespace) -> int:
         tmp = f.name
     try:
         py_compile.compile(tmp, doraise=True)
-        print(f"      py_compile PASS")
+        print("      py_compile PASS")
     except py_compile.PyCompileError as e:
         print(f"      py_compile FAIL: {e}")
         return 1
@@ -217,10 +217,10 @@ def _run_hot_reload(source: Path) -> int:
     import tempfile
     import py_compile as _pyc
 
-    print(f"\n  ═══ NOUS Hot Reload Mode ═══")
+    print("\n  ═══ NOUS Hot Reload Mode ═══")
     print(f"  Source:  {source}")
     print(f"  Edit {source.name}, save, and souls swap live.")
-    print(f"  Press Ctrl+C to stop.\n")
+    print("  Press Ctrl+C to stop.\n")
 
     src_text = source.read_text(encoding="utf-8")
     program = parse_nous(src_text)
@@ -278,7 +278,7 @@ def _run_hot_reload(source: Path) -> int:
     world_name = program.world.name if program.world else "Unknown"
     print(f"  World:   {world_name}")
     print(f"  Souls:   {len(program.souls)}")
-    print(f"  Hot reload active (polling every 2s)\n")
+    print("  Hot reload active (polling every 2s)\n")
 
     try:
         asyncio.run(rt.run())
@@ -346,10 +346,6 @@ def cmd_docker(args: argparse.Namespace) -> int:
     app_py.write_text(code, encoding="utf-8")
 
     soul_names = [s.name for s in program.souls]
-    soul_senses: list[str] = []
-    for s in program.souls:
-        soul_senses.extend(s.senses)
-    unique_senses = sorted(set(soul_senses))
 
     env_vars: dict[str, str] = {}
     if program.world and program.world.config:
@@ -372,14 +368,14 @@ def cmd_docker(args: argparse.Namespace) -> int:
     (out_dir / ".env").write_text(env_file, encoding="utf-8")
 
     print(f"      Output: {out_dir}/")
-    print(f"        Dockerfile          (multi-stage)")
+    print("        Dockerfile          (multi-stage)")
     print(f"        docker-compose.yml  (tag: {tag})")
     print(f"        app.py              ({len(code.splitlines())} lines)")
-    print(f"        requirements.txt")
-    print(f"        healthcheck.py")
+    print("        requirements.txt")
+    print("        healthcheck.py")
     if env_vars:
         print(f"        .env                ({len(env_vars)} vars)")
-    print(f"\n✓ Docker artifacts generated")
+    print("\n✓ Docker artifacts generated")
     print(f"\n  Build:  cd {out_dir} && docker compose build")
     print(f"  Run:    cd {out_dir} && docker compose up -d")
     print(f"  Health: curl http://localhost:{port}/health")
@@ -597,7 +593,7 @@ def cmd_info(args: argparse.Namespace) -> int:
         return 1
     result = validate_program(program)
     w = program.world
-    print(f"═══ NOUS Program Info ═══")
+    print("═══ NOUS Program Info ═══")
     print(f"File:       {source.name}")
     print(f"World:      {w.name if w else 'None'}")
     print(f"Heartbeat:  {w.heartbeat if w else 'N/A'}")
@@ -650,7 +646,7 @@ def cmd_bridge(args: argparse.Namespace) -> int:
             print(f"  {e}")
         return 1
     bridge = NoosphereBridge(program)
-    report = bridge.analyze()
+    report = bridge.analyze(source)
     print(report)
     return 0
 
@@ -751,7 +747,7 @@ def cmd_fmt(args: argparse.Namespace) -> int:
 
 
 def cmd_build(args: argparse.Namespace) -> int:
-    from workspace import open_workspace, Workspace, WorkspaceConfig, load_config, init_workspace, print_workspace_report
+    from workspace import open_workspace, print_workspace_report
     from codegen import generate_python
     ws = open_workspace()
     if ws is None:
@@ -773,7 +769,7 @@ def cmd_build(args: argparse.Namespace) -> int:
             tmp = f.name
         try:
             py_compile.compile(tmp, doraise=True)
-            print(f"\n  py_compile PASS")
+            print("\n  py_compile PASS")
         except py_compile.PyCompileError as e:
             print(f"\n  py_compile FAIL: {e}")
             return 1
@@ -854,7 +850,7 @@ def cmd_create(args: argparse.Namespace) -> int:
     result = generate_from_description(description, use_llm=use_llm)
     print_generation_report(result)
     if result.ok:
-        print(f"\n  Generated source:\n")
+        print("\n  Generated source:\n")
         for line in result.source.splitlines():
             print(f"    {line}")
         if args.output:
@@ -1074,7 +1070,7 @@ def cmd_dream(args: argparse.Namespace) -> int:
         print()
     verified = len([i for i in dream_items if i.severity == "PROVEN"])
     errors = len([i for i in dream_items if i.severity == "ERROR"])
-    print(f"  \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550")
+    print("  \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550")
     print(f"  {len(dream_souls)} soul(s) with dream system | {verified} verified, {errors} errors")
     return 1 if errors else 0
 
@@ -1126,7 +1122,7 @@ def cmd_immune(args: argparse.Namespace) -> int:
     verified = len([i for i in immune_items if i.severity == "PROVEN"])
     errors = len([i for i in immune_items if i.severity == "ERROR"])
     warnings = len([i for i in immune_items if i.severity == "WARNING"])
-    print(f"  ══════════════════════════════════════")
+    print("  ══════════════════════════════════════")
     print(f"  {len(immune_souls)} soul(s) with immune system")
     print(f"  Verification: {verified} verified, {warnings} warnings, {errors} errors")
     return 1 if errors else 0
@@ -1403,7 +1399,7 @@ def cmd_mitosis(args: argparse.Namespace) -> int:
     print(f"\n  ═══ NOUS Mitosis Analysis — {world_name} ═══")
     print()
 
-    from verifier import verify_program, TIER_COSTS
+    from verifier import verify_program
     vresult = verify_program(program, _verify_pricing(args))  # __s364_p2_cli_mitosis_v1__
 
     for soul in mitosis_souls:
@@ -1432,7 +1428,7 @@ def cmd_mitosis(args: argparse.Namespace) -> int:
     errors = len([i for i in mitosis_items if i.severity == "ERROR"])
     warnings = len([i for i in mitosis_items if i.severity == "WARNING"])
     total_clones = sum(s.mitosis.max_clones for s in mitosis_souls)
-    print(f"  ══════════════════════════════════════")
+    print("  ══════════════════════════════════════")
     print(f"  {len(mitosis_souls)} soul(s) with mitosis | {total_clones} max clones")
     print(f"  Verification: {verified} verified, {warnings} warnings, {errors} errors")
     return 1 if errors else 0
@@ -1440,14 +1436,18 @@ def cmd_mitosis(args: argparse.Namespace) -> int:
 
 def cmd_diff(args: argparse.Namespace) -> int:
     """Behavioral diff between two .nous files."""
-    from behavioral_diff import diff_files
-    output = diff_files(
-        args.file,
-        args.target,
-        output_json=getattr(args, 'json_output', False),
-        verdict=getattr(args, 'verdict', False),  # __s171_leg1_cli_diff_verdict_v1__
-        threshold_pct=getattr(args, 'threshold_pct', None),
-    )
+    from behavioral_diff import MaterialityError, diff_files
+    try:
+        output = diff_files(
+            args.file,
+            args.target,
+            output_json=getattr(args, 'json_output', False),
+            verdict=getattr(args, 'verdict', False),  # __s171_leg1_cli_diff_verdict_v1__
+            threshold_pct=getattr(args, 'threshold_pct', None),
+        )
+    except MaterialityError as exc:
+        print(f"REFUSED: {exc}", file=sys.stderr)
+        return 1
     print(output)
     return 0
 
@@ -1735,7 +1735,7 @@ def cmd_memory(args: argparse.Namespace) -> int:  # __s106_cmd_memory_v1__
 
 
 def build_parser() -> "argparse.ArgumentParser":  # __s104_build_parser_v1__
-    ap = argparse.ArgumentParser(prog="nous", description="NOUS — The Living Language v2.0")
+    ap = argparse.ArgumentParser(prog="nous", description=f"NOUS — The Living Language v{VERSION}")
     sub = ap.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("compile", help="Compile .nous to Python")
@@ -1875,7 +1875,7 @@ def build_parser() -> "argparse.ArgumentParser":  # __s104_build_parser_v1__
     p.add_argument("--coverage-threshold", metavar="EXPR", default=None, help="Also prove policy coverage over this NOUS threshold expression (--smt only); binds coverage sha into the manifest, REFUTED fails closed")  # __s115_coverage_threshold_arg_v1__
     p.add_argument("--supersedes", metavar="PATH", default=None, help="Predecessor signed manifest this run supersedes (envelope-binding; --smt only). Verifies the predecessor Ed25519 signature and binds its canonical-body sha256 as prior_digest. REFUSED on invalid predecessor signature or no-op re-binding. The offline verifier is the actual guard; this is admission control.")  # __s119_supersedes_flag_v1__
     p.add_argument("--chain-coverage", metavar="MODE", default=None, choices=["full"], help="Chain coverage mode (--smt --supersedes only). 'full' carries per-link source.nous and re-derives each prior link's blocking net from its carried source, proving net containment across every hop (prior-link coverage completeness remains signature-attested); requires --supersedes. Omitted: threshold-only chain (byte-identical to prior behavior).")  # __s127_chain_coverage_flag_v1__  # __s128_chain_help_honesty_v1__
-    p.add_argument("--materiality-against", metavar="PATH", default=None, dest="materiality_against", help="Classify this build's change vs a PRIOR .nous source (behavioral diff -> minor/material) and emit a sha-pinned materiality.json carried in the dossier. Classification, not an Article 25 proof; orthogonal to --supersedes (which binds the proof leg). Refused with --gap-witness. Omitted: no classification emitted (byte-identical).")  # __s171_materiality_arg_v1__
+    p.add_argument("--materiality-against", metavar="PATH", default=None, dest="materiality_against", help="Compare with PRIOR and bind a minor or material verdict in materiality.json. An indeterminate result stops signing. Use --supersedes separately for envelope binding. Incompatible with --gap-witness.")  # __s171_materiality_arg_v1__
     p.add_argument("--materiality-threshold-pct", dest="materiality_threshold_pct", type=float, default=10.0, help="Absolute total cost delta percent at or above which --materiality-against classifies the change as material (default 10.0).")  # __s171_materiality_arg_v1__
     p.add_argument("--pce", metavar="PATH", default=None, dest="pce", help="Bind a predetermined-change envelope (EU AI Act Article 43(4) / Annex IV 2(f)) into the signed manifest. Validates well-formedness (envelope.parse_envelope), sha-pins it as pce_sha256, and writes pce.json next to the manifest; build_dossier carries it and the offline verifier evidences cumulative membership (WITHIN/OUTSIDE, monitor not gate). Requires --pce-baseline. Refused with --gap-witness. Omitted: byte-identical.")  # __s190_pce_arg_v1__
     p.add_argument("--pce-baseline", metavar="PATH", default=None, dest="pce_baseline", help="Committed baseline obligations canon the --pce envelope binds to; its sha256 must equal the envelope baseline_canon_sha256. Written as baseline.canon next to the manifest.")  # __s190_pce_arg_v1__
@@ -1964,7 +1964,7 @@ def build_parser() -> "argparse.ArgumentParser":  # __s104_build_parser_v1__
     p.add_argument("file", help="Original .nous file")
     p.add_argument("target", help="Modified .nous file")
     p.add_argument("--json", dest="json_output", action="store_true", help="Output as JSON")
-    p.add_argument("--verdict", action="store_true", help="Append a materiality classification (minor vs material) advising the governance route; classification, not an Article 25 proof. Default output is unchanged without this flag.")  # __s171_leg1_diff_verdict_args_v1__
+    p.add_argument("--verdict", action="store_true", help="Report materiality. Missing prices can make the classification indeterminate.")  # __s171_leg1_diff_verdict_args_v1__
     p.add_argument("--threshold-pct", dest="threshold_pct", type=float, default=10.0, help="Absolute total cost delta percent at or above which --verdict classifies a change as material (default 10.0).")  # __s171_leg1_diff_verdict_args_v1__
 
     # __cli_replay_register_v1__
@@ -2138,7 +2138,6 @@ def cmd_build_witness(args: "argparse.Namespace") -> int:  # __s196_incd_build_w
         write_witness_sidecar,
         WitnessProducerError,
     )
-    from envelope_ledger import default_store_path
 
     if not getattr(args, "from_store", False):
         print(

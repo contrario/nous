@@ -479,7 +479,7 @@ def _build_readme(
         # JSON (pricing.canonical.json), not the raw TOML, which ships
         # verbatim for human reading only.
         f"- pricing.canonical.json: `{manifest.pricing_sha256}`\n",
-        f"- pricing.toml (verbatim, informational; not the hashed form)\n",
+        "- pricing.toml (verbatim, informational; not the hashed form)\n",
         f"- smt_spec:               `{manifest.smt_spec_sha256}`\n",
         "\n",
         "## Verdict\n",

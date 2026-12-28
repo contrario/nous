@@ -1,12 +1,8 @@
 """
 NOUS S189 -- ML-DSA-44 (C2SP 0x06) cosignature core primitives.
 
-Gamma Increment 1. Additive and availability-gated: ML-DSA support requires
-cryptography >= 49 built against a PQC-enabled OpenSSL. On a runtime without
-it (e.g. Server A on cryptography 46) the module is dark and this file SKIPS;
-the Ed25519 leg is unaffected and an 0x06 line is ignored (not fatal) by the
-Ed25519 verifier.
-
+The message layout test runs on every supported installation. The remaining
+tests require a backend capable of generating ML-DSA-44 keys.
 The ML-DSA-44 signed message is a structured cosigned_message (NOT the Ed25519
 text message). No external known-answer vector is published, so the byte layout
 is pinned here against a hand-computed vector derived field-by-field from the
@@ -21,6 +17,7 @@ import hashlib
 import importlib.util
 
 import pytest
+from cryptography.exceptions import UnsupportedAlgorithm
 
 from continuity_cosign import (
     count_verified_cosignatures,
@@ -32,24 +29,21 @@ from continuity_cosign import (
 from rekor_checkpoint import Checkpoint
 
 
-def _probe_mldsa() -> bool:
+def _mldsa_skip_reason() -> str:
     if importlib.util.find_spec(
         "cryptography.hazmat.primitives.asymmetric.mldsa"
     ) is None:
-        return False
+        return "cryptography mldsa module unavailable"
     try:
         from cryptography.hazmat.primitives.asymmetric import mldsa
         mldsa.MLDSA44PrivateKey.generate()
-        return True
-    except Exception:
-        return False
+    except UnsupportedAlgorithm:
+        return "backend does not support ML-DSA-44 key generation"
+    return ""
 
 
-mldsa_available = _probe_mldsa()
-needs_mldsa = pytest.mark.skipif(
-    not mldsa_available,
-    reason="ML-DSA-44 unavailable (needs cryptography>=49 + PQC OpenSSL)",
-)
+_skip_reason = _mldsa_skip_reason()
+needs_mldsa = pytest.mark.skipif(bool(_skip_reason), reason=_skip_reason)
 
 
 # c2sp.org/tlog-cosignature example checkpoint values.
@@ -89,7 +83,6 @@ def _envelope_with_line(line: str, root_b64: str = _ROOT_B64) -> str:
     return f"{_ORIGIN}\n{_SIZE}\n{root_b64}\n\n{line}\n"
 
 
-@needs_mldsa
 def test_cosigned_message_byte_exact_kat() -> None:
     msg = mldsa_cosigned_message(_NAME, _TS, _ORIGIN, _SIZE, _ROOT_HASH)
     assert msg.hex() == _KAT_HEX
