@@ -68,10 +68,10 @@ class Soul_Collector:
         self.collected += 1
         await self._runtime.channels.send("Collector_DataPacket", DataPacket(source="collector", payload=raw, confidence=0.85))
 
-    async def heal(self, error: Exception) -> bool:
+    async def heal(self, error: Exception) -> bool | None:
         error_type = type(error).__name__.lower()
         if isinstance(error, TimeoutError) or error_type == "timeout" or "timeout" in str(error).lower():
-            _recovered = False
+            _recovered = None
             for _retry in range(3):
                 await asyncio.sleep(2 ** _retry)
                 try:
@@ -82,7 +82,7 @@ class Soul_Collector:
                     continue
             return _recovered
         elif error_type == "api_error" or "api_error" in str(error).lower():
-            _recovered = False
+            _recovered = None
             for _retry in range(2):
                 await asyncio.sleep(1)
                 try:
@@ -140,10 +140,10 @@ class Soul_Processor:
         self.processed += 1
         await self._runtime.channels.send("Processor_ProcessedResult", ProcessedResult(status="ok", output=msg.payload))
 
-    async def heal(self, error: Exception) -> bool:
+    async def heal(self, error: Exception) -> bool | None:
         error_type = type(error).__name__.lower()
         if isinstance(error, TimeoutError) or error_type == "timeout" or "timeout" in str(error).lower():
-            _recovered = False
+            _recovered = None
             for _retry in range(2):
                 await asyncio.sleep(1)
                 try:
@@ -182,10 +182,10 @@ class Soul_Reporter:
         self.reports += 1
         await self._sense("http_post", url="https://hooks.slack.com/notify", body=result.output)
 
-    async def heal(self, error: Exception) -> bool:
+    async def heal(self, error: Exception) -> bool | None:
         error_type = type(error).__name__.lower()
         if isinstance(error, TimeoutError) or error_type == "timeout" or "timeout" in str(error).lower():
-            _recovered = False
+            _recovered = None
             for _retry in range(1):
                 await asyncio.sleep(1)
                 try:

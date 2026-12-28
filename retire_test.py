@@ -66,10 +66,10 @@ class Soul_Scanner:
         await self._sense("http_get", url="https://api.github.com/zen")
         await self._runtime.channels.send("Scanner_ScanResult", ScanResult(url="test", status=200))
 
-    async def heal(self, error: Exception) -> bool:
+    async def heal(self, error: Exception) -> bool | None:
         error_type = type(error).__name__.lower()
         if error_type == "error" or "error" in str(error).lower():
-            _recovered = False
+            _recovered = None
             for _retry in range(1):
                 await asyncio.sleep(1)
                 try:
@@ -135,10 +135,10 @@ class Soul_Analyzer:
         self.analysis_count += 1
         await self._runtime.channels.send("Analyzer_AnalysisResult", AnalysisResult(summary="done", score=0.9))
 
-    async def heal(self, error: Exception) -> bool:
+    async def heal(self, error: Exception) -> bool | None:
         error_type = type(error).__name__.lower()
         if error_type == "error" or "error" in str(error).lower():
-            _recovered = False
+            _recovered = None
             for _retry in range(1):
                 await asyncio.sleep(1)
                 try:
@@ -198,10 +198,10 @@ class Soul_Reporter:
         """Instinct cycle for Reporter"""
         self.report_count += 1
 
-    async def heal(self, error: Exception) -> bool:
+    async def heal(self, error: Exception) -> bool | None:
         error_type = type(error).__name__.lower()
         if error_type == "error" or "error" in str(error).lower():
-            _recovered = False
+            _recovered = None
             for _retry in range(1):
                 await asyncio.sleep(1)
                 try:

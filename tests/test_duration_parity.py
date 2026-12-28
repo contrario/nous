@@ -55,7 +55,7 @@ def test_python_delays(monkeypatch, hb, body, action, expected):
     soul = mod.Soul_Check(SimpleNamespace())
     asyncio.run(soul.instinct())
     soul.instinct = fail
-    assert asyncio.run(soul.heal(TimeoutError())) is (not action.startswith("retry(3"))
+    assert asyncio.run(soul.heal(TimeoutError())) is (None if action.startswith("retry(3") else True)
     assert delays == expected
 
 

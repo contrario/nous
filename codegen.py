@@ -524,7 +524,7 @@ class NousCodeGen:
         self._dedent()
         self._emit_blank()
 
-        self._emit("async def heal(self, error: Exception) -> bool:")
+        self._emit("async def heal(self, error: Exception) -> bool | None:")
         self._indent()
         self._emit("error_type = type(error).__name__.lower()")
         if soul.heal and soul.heal.rules:
@@ -725,7 +725,7 @@ class NousCodeGen:
         if action.strategy == HealStrategy.RETRY:
             max_r = action.params.get("max", 1)
             backoff = action.params.get("backoff", "fixed")
-            self._emit("_recovered = False")
+            self._emit("_recovered = None")  # __s523_retry_exhausted_v1__
             self._emit(f"for _retry in range({max_r}):")
             self._indent()
             if backoff == "exponential":

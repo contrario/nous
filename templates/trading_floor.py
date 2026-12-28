@@ -91,10 +91,10 @@ class Soul_Watcher:
         self.ticks_collected = (self.ticks_collected + 1)
         await self._runtime.channels.send("Watcher_PriceSnapshot", PriceSnapshot(symbol="BTCUSDT", price=self.last_price, volume=0.0, change_pct=0.0, timestamp="now"))
 
-    async def heal(self, error: Exception) -> bool:
+    async def heal(self, error: Exception) -> bool | None:
         error_type = type(error).__name__.lower()
         if error_type == "api_error" or "api_error" in str(error).lower():
-            _recovered = False
+            _recovered = None
             for _retry in range(3):
                 await asyncio.sleep(1)
                 try:
@@ -165,10 +165,10 @@ class Soul_Strategist:
         await self._runtime.channels.send("Strategist_TradeSignal", TradeSignal(symbol=snapshot.symbol, action="HOLD", confidence=0.65, reason="awaiting confirmation"))
         self.signals_generated = (self.signals_generated + 1)
 
-    async def heal(self, error: Exception) -> bool:
+    async def heal(self, error: Exception) -> bool | None:
         error_type = type(error).__name__.lower()
         if isinstance(error, TimeoutError) or error_type == "timeout" or "timeout" in str(error).lower():
-            _recovered = False
+            _recovered = None
             for _retry in range(2):
                 await asyncio.sleep(1)
                 try:
@@ -211,10 +211,10 @@ class Soul_Executor:
         await self._runtime.channels.send("Executor_TradeOrder", TradeOrder(symbol=signal.symbol, side=signal.action, quantity=0.001, price=0.0, order_type="LIMIT"))
         self.orders_placed = (self.orders_placed + 1)
 
-    async def heal(self, error: Exception) -> bool:
+    async def heal(self, error: Exception) -> bool | None:
         error_type = type(error).__name__.lower()
         if error_type == "api_error" or "api_error" in str(error).lower():
-            _recovered = False
+            _recovered = None
             for _retry in range(2):
                 await asyncio.sleep(1)
                 try:
@@ -261,10 +261,10 @@ class Soul_RiskGuard:
             return
         self.alerts_fired = (self.alerts_fired + 1)
 
-    async def heal(self, error: Exception) -> bool:
+    async def heal(self, error: Exception) -> bool | None:
         error_type = type(error).__name__.lower()
         if error_type == "error" or "error" in str(error).lower():
-            _recovered = False
+            _recovered = None
             for _retry in range(1):
                 await asyncio.sleep(1)
                 try:

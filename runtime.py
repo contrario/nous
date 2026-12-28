@@ -465,7 +465,7 @@ class SoulRunner:
         name: str,
         wake_strategy: str,
         instinct_fn: Callable[..., Coroutine[Any, Any, None]],
-        heal_fn: Callable[[Exception], Coroutine[Any, Any, bool]],
+        heal_fn: Callable[[Exception], Coroutine[Any, Any, bool | None]],
         listen_channel: Optional[str] = None,
         heartbeat_seconds: float = 300.0,
         tier: str = "Tier1",
@@ -557,7 +557,11 @@ class SoulRunner:
                             recovered = True
                     except Exception as ie:
                         log.error(f"Soul [{self.name}]: immune engine error: {ie}")
-                if not recovered:
+                if recovered is None:  # __s523_retry_exhausted_v1__ a rule matched, its retries failed
+                    log.warning(f"Soul [{self.name}]: did not recover, retries used up; next cycle")
+                    if self.wake_strategy == SoulWakeStrategy.HEARTBEAT:
+                        await self._sleep_or_shutdown(self._heartbeat)
+                elif not recovered:
                     log.critical(f"Soul [{self.name}]: unrecoverable, stopping")
                     self._alive = False
                     if self._raise_unhandled:

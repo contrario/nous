@@ -303,7 +303,8 @@ An Ed25519 verification result says nothing about whether an ML-DSA-44
 cosignature was present or valid. Integrating both checks and reporting their
 results separately remains future work.
 
-NOUS pins `cryptography==51.0.1`, which includes the `mldsa` module. The [cryptography changelog](https://cryptography.io/en/51.0.1/changelog/)
+NOUS accepts `cryptography>=42,<52`; older versions in that range have no
+`mldsa` module, and the ML-DSA-44 helpers then raise `CosignatureError`. The [cryptography changelog](https://cryptography.io/en/51.0.1/changelog/)
 documents the module in 47 with AWS-LC and BoringSSL support, followed by
 OpenSSL 3.5+ support in 48. A successful import alone does not establish that
 a given backend can generate ML-DSA-44 keys.

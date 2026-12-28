@@ -704,7 +704,8 @@ def phase_wheel_gate(whl: Path, version: str) -> None:
                                 "uds_signer_client.py",  # __s256_uds_signer_client_wheelgate_v1__
                                 "annex_iv_map.py",  # __s135_annex_iv_map_wheelgate_v1__  # __s105_compiled_trace_wheelgate_v1__ __s105_trace_anchor_wheelgate_v1__ __s105_memory_entry_wheelgate_v1__ __s105_memory_keyring_wheelgate_v1__ __s105_memory_store_wheelgate_v1__ __s105_memory_index_wheelgate_v1__  # __phase2_stage6_wheelgate_v1__
                                 "aevolver.py",  # __pkg001_s475_wheelgate_v1__
-                                "nous_migrate_config.py"]
+                                "nous_migrate_config.py",
+                                "multiworld.py"]  # __s523_multiworld_wheelgate_v1__
     with zipfile.ZipFile(whl) as z:
         names = z.namelist()
         missing: list[str] = [r for r in required if not any(n.endswith(r) for n in names)]

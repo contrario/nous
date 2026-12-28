@@ -7,10 +7,34 @@
 
 ### Changed
 
-- This candidate requires `cryptography==51.0.1`. Install in a
-  separate environment if other applications require an older version.
-  The offline ledger verifier still checks Ed25519 signatures only for
-  its operator and witness signing paths.
+These can stop a program that ran on 15.0.0, or change what it does:
+
+- A policy, guard or condition with three or more operands is read whole.
+  15.0.0 and earlier kept the first two operands of a `&&` or `||` chain
+  and dropped the rest with no error, so a `block` policy written as
+  `a || b || c` let the action run when only `c` was true.
+- `if ... else` runs one branch. 15.0.0 put both bodies under the `if`.
+- A chained comparison such as `0 < x < 10` is refused by the parser.
+  15.0.0 checked only its first half. Write `0 < x && x < 10`.
+- `sleep 5s` in an instinct or a heal rule lasts five seconds. 15.0.0
+  slept five heartbeats. `sleep 5 cycle` in a heal rule counts heartbeats.
+- A heartbeat below one second is kept. 15.0.0 raised `500ms` to one
+  second, so such a program can now make twice the calls, at twice the cost.
+- A `retry` that never succeeds is no longer reported as recovered. When
+  its retries are used up a heartbeat soul logs `did not recover` and goes
+  on one heartbeat later; 15.0.0 started the next cycle at once, so a soul
+  with a dead API called it every second or two. An immune engine is asked
+  first. An error no heal rule matches still stops the soul.
+- Generated Python differs from 15.0.0 for the same source, so
+  `nous conformance verify` on a trace made by 15.0.0 fails its
+  codegen_binding check here. Verify it with the version its manifest names.
+- `cryptography` up to 51 is accepted (`>=42,<52`). The offline ledger
+  verifier still checks Ed25519 signatures only.
+
+### Known limits
+
+- In a program with a `topology` a listener is still not woken by the
+  messages sent to it, as in 15.0.0.
 
 ### Fixed
 

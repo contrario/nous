@@ -64,10 +64,10 @@ class Soul_Dreamer:
         self.cycles += 1
         await self._runtime.channels.send("Dreamer_Report", Report(source="dreamer", data="cycle done"))
 
-    async def heal(self, error: Exception) -> bool:
+    async def heal(self, error: Exception) -> bool | None:
         error_type = type(error).__name__.lower()
         if isinstance(error, TimeoutError) or error_type == "timeout" or "timeout" in str(error).lower():
-            _recovered = False
+            _recovered = None
             for _retry in range(2):
                 await asyncio.sleep(2 ** _retry)
                 try:
