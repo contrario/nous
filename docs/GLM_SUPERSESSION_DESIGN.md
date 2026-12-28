@@ -36984,3 +36984,227 @@ document itself.
             The six entries dated 2026-12-21 need a new read before
             2027-03-22. The next record: D521's own landing, the
             closing RULE 0 and the seal of the seat S520.
+
+  - S522 the number the operator gave the record of the release 15.0.0,
+    written by the seat S522: D521's landing; policies that failed
+    open; PR 3; the message a listener lost; the release B1 to B10; a
+    regression harness that read nothing; the guide's Section 5; the
+    misses and the slips; what is owed
+
+    R24 GOVERNS EVERY VALUE BELOW. THIS RECORD WAS WRITTEN BY THE SEAT
+    S522, ON 12-28, from its own running log and evidence. A path that
+    starts s522/ names a file of S522's evidence, which its seal
+    carries; one that starts s520/ a file of S520's. A value ON A or ON
+    B was printed there by a command the operator ran and pasted back;
+    the pastes are kept in that evidence, but for the two that D522-13
+    names. Times are UTC; each section names its day. Each run, control
+    and readback below evidences; nothing here is a Z3 or Farkas
+    result. The builder of this record read every digest below from its
+    file and found every other number in a cited file, in a running log
+    or in git.
+
+    D522-1  WHAT D521 DOES NOT HOLD. D521 landed as 67dc4424 on 12-23:
+            ON A, G2 (s520/obj1/d521/ona/g2_paste.txt 73bee0d1), 5737
+            passed, 13 skipped at both; G4
+            (s520/obj1/d521/ona/g4_paste.txt d8d5fdd5), FFLIVE_GREEN.
+            S520's seal, checked here on 12-27 (s522/sealv/sc_out.txt
+            fa76ab42): GREEN. S522's opening RULE 0
+            (s522/r0/rec_open_out.txt 553a6b79): 21 rows of 21. The
+            number 522 counted free before use
+            (s522/numbers/rec522_out.txt e6c79d14). A CORRECTION to
+            D521-13, which names two repositories left in /root by the
+            misplaced paste: four small stray files were left beside
+            them; S520 moved its own leftovers to /root/s520_leftovers
+            on 12-23.
+
+    D522-2  THE OBJECT AND THE GATE, 12-27. The operator brought a talk
+            with another model about a runtime cost guard. Its premise
+            was measured, not assumed: a blocking policy whose signal
+            raises an error did not block (s522/obj1/x1_out.txt
+            eb5defaa); none of the six blocking policies that ship
+            blocks at any gate, and of 47 generated programs none sends
+            a model call through one (s522/obj1/x2_out.txt 76656828); a
+            memory field is written before its policy is asked
+            (s522/obj1/x3_out.txt b0e2c919). So no cost guard was
+            built: there is no gate on a model call to hang it on. The
+            Gate (s522/obj1/GATE_OBJ1.md ef113e25) carries an
+            amendment, since its first text was wrong on memory.write.
+            The operator's ruling: phase 1, policies fail closed; phase
+            2 and 3 named, not begun.
+
+    D522-3  PHASE 1, POLICIES FAIL CLOSED, 12-27. Commit 7ed82763 on
+            67dc4424. An errored signal of a block or abort_cycle
+            policy stops the action; three warnings, PL008 to PL010,
+            say when a policy cannot act; verify-coverage prints
+            ENFORCEABLE or DECLARED ONLY beside its verdict. The tests
+            were red first and 28 of 28 mutants were killed. A log with
+            the audit event of a policy that let its action proceed did
+            not replay; that is mended with it. ON A, G2
+            (s522/obj1/pl/ona/g2_paste.txt 11475693): 5737 passed at
+            the parent, 5787 at the branch. G3 (s522/obj1/pl/g3_out.txt
+            5d7dcfe4). The live tree waited for the release, since two
+            served pages describe what PyPI's 14.0.0 did not do.
+
+    D522-4  PR 3 AND THE RULING ON 15.0.0, 12-27. The operator ruled
+            one release, 15.0.0, with his PR 3 merged first and without
+            the R10 lane's "14.0.1 candidate". PR 3 at e8c626bc was
+            merged as 0e9057c1; PL009 was then wrong for a signal that
+            reads world.config, mended in e7ec7acb. FOUND: a hot reload
+            that changed a policy kept the old one with no word
+            (s522/obj1/m/hot_reload_probe.py c27028e8); it is now
+            refused, 5de51923. ON A, G2 (s522/obj1/m/ona/g2_paste.txt
+            153941f9): 5787 and 5963 passed, and one RED leg, the
+            compare. Its cause was the pin, not the branch: pytest
+            writes long test ids otherwise from one version to the
+            next, and the sort follows the locale; both of A's digests
+            were made again here (s522/obj1/m/ids.py 880b00ed). The
+            operator took main to 5de51923 knowing this
+            (s522/obj1/m/ff_out.txt 6d4c74fd). Later compares leave the
+            ids out.
+
+    D522-5  THE LOST MESSAGE, 12-27. Found while the release notes were
+            written: the runner took one message to wake a soul and
+            dropped it, and the instinct's listen took the next, so on
+            14.0.0 a local listener handled 3 of 6 messages
+            (s522/obj1/rel/x/lost.py b014cf7d). PR 3 mended one shape
+            of listener and three others stayed. The release stopped
+            for it at the operator's word. Commit 4fdc3401, runtime.py:
+            the first listen of a cycle gets the message that woke it.
+            Red first, 12 of 14; mutants 9 of 9; 6 of 6 in all four
+            shapes. A program runs up to twice as many cycles as
+            before, and its cost can double; the notes say so first.
+            Since which release the loss was there was not measured.
+
+    D522-6  THE RELEASE AND B1, 12-28. Commit da1e7166: the version
+            15.0.0, the floor 5976, the notes the operator approved
+            (s522/obj1/rel/NOTES_15_0_0.md 16700fc0), short ids for two
+            tests. ON A, G2 (s522/obj1/rel/ona/g2_paste.txt 17fda136):
+            5963 and 5977 passed, the 14 new lines. The sitting: G4
+            (s522/obj1/rel/sit/ona/g4.txt 04f0f40a); D3
+            (s522/obj1/rel/sit/ona/d3.txt e1c4f81a), three pages; R6
+            (s522/obj1/rel/sit/ona/r6.txt af8dc01f), the metadata
+            15.0.0; G5 (s522/obj1/rel/sit/ona/g5.txt be0560ab),
+            nous-api restarted, MainPID 892118 to 876953, health
+            15.0.0.
+
+    D522-7  B3, THE REGISTRY, 12-28. 203 entries, the seven of 15.0.0
+            equal to 14.0.0's. ON A, built and signed
+            (s522/obj1/rel/b3/ona/b3a_paste.txt 3245de09), then
+            anchored (s522/obj1/rel/b3/ona/b3b_paste.txt 5287b22d):
+            log_index 426540008. Commit 1dc86d0f carries the registry
+            19fecd70 and its sidecar. ON A, G2
+            (s522/obj1/rel/b3c/ona/g2.txt c9e797e1), G4
+            (s522/obj1/rel/b3c/ona/g4.txt ab2e139b) and D3
+            (s522/obj1/rel/b3c/ona/d3.txt ad0e20da). The integrity run
+            of 10:00:23Z: CLEAN, 641 of 641.
+
+    D522-8  B4, AND A HARNESS THAT READ NOTHING, 12-28. ON A,
+            release.py --check went RED at 3 of 10: regression_harness
+            named three programs whose generated code had changed. They
+            are files git ignores, present on A alone, and the baseline
+            named them; PR 3 changed the generated code on purpose and
+            could not renew what it did not have. The 56 shipped
+            programs showed 0 diffs at every commit since 14.0.0. MY
+            ERROR came to light with it: the harness skips any path
+            that has a folder named build, as this seat's had, so each
+            "harness OK" I had reported before 09:48Z on 12-28 had read
+            no file. It counts absent files and does not fail on them.
+            Commit e555b900 takes the three entries out of the
+            baseline. ON A, G2 (s522/obj1/rel/rb/ona/g2.txt 03c13d91),
+            where the harness now runs in the clone and its counts are
+            pinned; B4 again (s522/obj1/rel/b4/ona/b4_2.txt e89cd1a0):
+            all gates green for v15.0.0.
+
+    D522-9  THE DRY RUN, THE TAG, PYPI AND B, 12-28. DR, run
+            52276192417 (s522/obj1/rel/dr/log.txt c055a5c0): green. The
+            tag v15.0.0, object 8371b20b to e555b900, made and pushed
+            from the operator's computer
+            (s522/obj1/rel/tag/ona/runA.txt 719fe8d1,
+            s522/obj1/rel/tag/ona/runB.txt 96bd6b55). The release run
+            52308368826 (s522/obj1/rel/relrun/log.txt 9790a792); the
+            operator approved the publish in the browser. PyPI:
+            nous-lang 15.0.0, the wheel f492edaf and the sdist
+            d12a2ac3, the release build's and DR's, with their PEP 740
+            provenance; the published wheel in a clean venv handles 6
+            of 6 in all four shapes. B8 ON B
+            (s522/obj1/rel/b8/ona/r8a.txt befa3080,
+            s522/obj1/rel/b8/ona/r8b.txt 834df227): the tree at
+            e555b900, guard 59, nous-api as nousapi, PID 2820216 to
+            4177747, health 15.0.0.
+
+    D522-10 B9 AND B9L, THE RELEASE VSA, 12-28. Rehearsed here on the
+            release's own tree with a throwaway key
+            (s522/obj1/rel/b9/reh_out.txt aa84bd40). ON A, B9a
+            (s522/obj1/rel/b9/ona/b9a_paste.txt cd857339): FACTS 18/18,
+            vsaPayloadSha256 b2a445d1; the rehearsal's payload with A's
+            time put in hashes to the same value, so what was signed is
+            what was rehearsed. B9b (s522/obj1/rel/b9/ona/b9b_paste.txt
+            ca8bd639): anchored, log_index 428916372, tree_size
+            428916383, FACTS 21/21, TAR_SHA 39f8c24c. The pack checked
+            offline here (s522/obj1/rel/b9/vo15/rows_out.txt cc725598):
+            13 of 13. B9L: commit 3af5fd99, 12 A and 1 M, the census of
+            test_s502 with them (FG-S510-A). ON A, G2
+            (s522/obj1/rel/b9l/ona/g2.txt 7ae9b1ac): 5977 passed at the
+            parent, 5979 at the branch, the four census lines; D3
+            (s522/obj1/rel/b9l/ona/d3.txt c056eaf6): COPIED 12 EQUAL
+            12, index.json fae58e88. IR2 (s522/obj1/rel/b9l/ona/ir2.txt
+            e18dd0f9): the 16:30:57Z run CLEAN, 653 of 653; the public
+            index.json fae58e88.
+
+    D522-11 B10, THE COLD AUDIT, 12-28. ON B, as nobody, in an empty
+            environment (s522/obj1/rel/b10/ona/b10.txt 8516ea02):
+            RESULT 5/5, both tampered copies FAIL at the inclusion leg,
+            AUDIT_RC 0; checked here: 19 of 19.
+
+    D522-12 THE GUIDE'S SECTION 5, IN THIS RECORD'S COMMIT.
+            docs/VERIFYING_A_RELEASE.md named 14.0.0; it names 15.0.0
+            and the B10 run of 12-28. No deploy: docs/ is not served.
+
+    D522-13 THE MISSES, each logged and read before the next act. The
+            check of 5de51923 on A was predicted green and had one RED
+            leg (D522-4). 36 files were predicted there and 37 were
+            changed; 5929 passed at the first merge and it was 5931.
+            nous-bot was assumed to run a script of the tree; it runs
+            its own, which imports no NOUS module. The wheel built here
+            is not the runner's bytes, which its workflow does not
+            claim. /root/s520_b9 was predicted present on A and had
+            been moved. TWO PASTES are not in the evidence as files,
+            the first B4 (RED, 3 of 10) and the integrity run of
+            10:00:23Z; their values stand in the running log alone.
+
+    D522-14 THE SLIPS, MINE. None changed a published byte. The void
+            harness of D522-8 is the worst: a check that says OK with
+            nothing read, reported to the operator as a result. Because
+            of it main carried, from 0e9057c1 to e555b900, a baseline
+            that fails on A. "Sort order ruled out", written in the
+            log, was wrong. The phase 1 tool ran python from /tmp,
+            writable by all on A; the later ones run from /. The first
+            whole-suite run at 3af5fd99 ran on its parent, a fetch
+            having failed; it showed because 5979 had been predicted
+            and 5977 came. Fixture cases that could not fail were
+            mended when seen; one, a file whose owner is changed, had
+            been used once already. Several reads ran before they were
+            named, N585, N591, N592, N621, N635, N636 and N641 among
+            them. The log's line of 16:07:39Z on 12-28 says that a
+            message of the operator held no pame; it did, and the next
+            line is the right one.
+
+    D522-15 WHAT IS OWED. The operator's: the branches s522-pl,
+            s522-m3, s522-wake, s522-b3, s522-rb, s522-b9l and this
+            record's in contrario/nous, with those D521-15 names, where
+            they remain; on A and B, the kits of this seat in /root and
+            the temporary directories of its runs, and
+            /root/s520_leftovers. For a Gate of their own, none begun:
+            a listener under a topology is never woken by the messages
+            sent to it, 0 of 6; the JavaScript target handles 6 of 13;
+            policies are asked only while a run is recorded, a memory
+            field is written before its policy is asked, and no model
+            call passes a gate; the signed trace does not carry the
+            decision. The harness should fail on an absent file and not
+            skip by a folder's name. tests/listener_delivery is not in
+            the sdist. nous-langchain 0.3.0 accepts 15.0.0 by its
+            bound; its tests were not run against it. Dates:
+            gpt-4o-mini is refused from 2027-01-15; on 2027-03-01 the
+            daily check turns RED for the six entries dated 2026-12-21,
+            refused from 2027-03-22. The next record: D522's own
+            landing, the closing RULE 0 and the seal of the seat S522.
