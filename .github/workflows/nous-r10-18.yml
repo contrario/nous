@@ -1,4 +1,4 @@
-name: NOUS R10.93 unreleased version check
+name: NOUS R10.103 offline scheduler verification
 on:
   push:
     branches: ['verify/r10-18-1d7daffc']
@@ -28,120 +28,41 @@ jobs:
           set -euo pipefail
           root="$RUNNER_TEMP/nous"
           gate="$GITHUB_WORKSPACE/.github/r10"
-          base=04eb145c3c291f228dd3d1544928df6ab9cee8b1
-          candidate=e8c626bc84476ce4597808238c453ad94b11ef89
-          git cat-file -e "$candidate^{commit}" || git fetch --no-tags origin refs/heads/integration/r10-listener-delivery
-          test "$(git rev-parse "$base^{tree}")" = "221730446f86cbc8425c7a39bc55c0d24df83a09"
-          test "$(git rev-parse "$candidate^{tree}")" = "719d62f85267df999402b407e9c7f54ddb8ebb97"
-          git diff --check "$base" "$candidate"
+          candidate=75c5caab1155f87109ce1d805f1c764b9e967a7d
+          test "$(git rev-parse "$candidate^{tree}")" = "d7d8b6bd1ce6ee39fa8a5f7445b69ae5c5e246b4"
           git worktree add --detach "$root" "$candidate"
           cd "$root"
-          echo "42342dd828ac702a96f239b0dba90d4bbd4feaabb707abc77794c1ff408139b4  $gate/NOUS_R10_35.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_35.patch"
-          test "$(git write-tree)" = 7a517f7c5bc799b2f27e7be576bbe58f3356e567
-          echo "067960808fb02e822bfc60575b39ccb29f9042386d641bc3556ab4c3dd6f694b  $gate/NOUS_R10_35_superbrain.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_35_superbrain.patch"
-          test "$(git write-tree)" = 5c436096d02d9ef9c164968b05eec84000008a34
-          echo "25e4122205dd6f93fec8fe42e7fdb18de3af141ff3ef7a7017253c2730bbcf75  $gate/NOUS_R10_37.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_37.patch"
-          test "$(git write-tree)" = 79a68e45fc8686c501f0f56b810a93f6c711e567
-          echo "e835fbe429d96d75171ba7446e32fcca66a1b56d8ea67b4ff965d76d64e3dfd5  $gate/NOUS_R10_37_baseline.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_37_baseline.patch"
-          test "$(git write-tree)" = 66572aaedbf014dcb0a1682b54dc68ee6b4cf7e1
-          echo "23a958988c8c03430a66f0f2faaf3d05153f3bfe05263c52b11f0c0d79cc0b47  $gate/NOUS_R10_38.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_38.patch"
-          test "$(git write-tree)" = 4cecf2910fcd3d372557d464cc24fe19027488b0
-          echo "4444b93e411811131592266386698c41ee8eadae2ebce03180736e8949edf68c  $gate/NOUS_R10_39.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_39.patch"
-          test "$(git write-tree)" = 6217372417744593029cfca5a5917fdb5f71ccd6
-          echo "49976d40f8ce8b1fba9c8f7a3ff2324e573e1e748d369fc06126a58f27b00c78  $gate/NOUS_R10_39_baseline.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_39_baseline.patch"
-          test "$(git write-tree)" = 35458c9163fcab8c5871a0d29a4875273b2e6574
-          echo "5570393a90595435a69716a79a36e5a168285ed55f4d6c6966825b2c2fda0aa7  $gate/NOUS_R10_41.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_41.patch"
-          test "$(git write-tree)" = d433183d5e4ebbd30a931c0e3bbd46aa9c602fdd
-          echo "14371e655eec681df1cd93dbef8aad842bc37e7360e50a80f3da5c0490f4452e  $gate/NOUS_R10_42.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_42.patch"
-          test "$(git write-tree)" = bcbe64c390f4986a31550cbc9491dda2d621da20
-          echo "bbc2b9e9cf60300265e3a4361dda82dde150297f9db5ed0058734bdd2e054e83  $gate/NOUS_R10_43.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_43.patch"
-          test "$(git write-tree)" = 4910ac9aed577c0d7f182ad08a8c6a2374be7575
-          echo "5a22817408def7a0b9ac41b8037022b8d8d5f9d128b264bbb9ba28e394f13b29  $gate/NOUS_R10_44.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_44.patch"
-          test "$(git write-tree)" = 0718663c80b324eb90e3d2e33de9393fcece7d83
-          echo "83aab0f0facea8670ef5ef9e8ebcf97e8844d808898b89b083995c0824d47041  $gate/NOUS_R10_44_paths.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_44_paths.patch"
-          test "$(git write-tree)" = 4233adca68f03c741d9a507b72abc399062ffbac
-          echo "b1dd4fc8cd8ea8c5309f7893d0c1a03ff3a39fc92140efb4f466494cc6d1b1da  $gate/NOUS_R10_44_to_46.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_44_to_46.patch"
-          test "$(git write-tree)" = 63cd35545026499c5b03804049df18395aa2570e
-          echo "f6191ef8d4f32ea0b6e6d5b7b9ae5c3562569cb28895839ccf48b4ed0e300a69  $gate/NOUS_R10_47_models.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_47_models.patch"
-          test "$(git write-tree)" = bfc64b46a60864e439e0aeae011d6a5955b534ca
-          echo "1bca675ccc6c0a3051fd8b525402d4bad8167b8b1e62a745e0f526beb4624c85  $gate/R10_68.patch" | sha256sum -c -
-          git apply --index "$gate/R10_68.patch"
+          echo "760c4ff83b069b18ba165ae17ec223258927c940582a65e6b8e21680f010cfd1  $gate/combined_from_PR4.patch" | sha256sum -c -
+          git apply --index "$gate/combined_from_PR4.patch"
           git diff --cached --check
-          test "$(git write-tree)" = 985c91e9bac98401f8cbae47f82c1df8f6c23d74
-          echo "f33587635c4c49166387ec75ee7111ee69677fde3cd668ce079c694011300efc  $gate/NOUS_R10_70.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_70.patch"
-          git diff --cached --check
-          test "$(git write-tree)" = e43978e3adc91dd17e06146b07958443bb637978
-          echo "a7d9924d7092bfb120a4cb5bf2a34c22e0fc8a57f36d4e6f75b157ad0a51f292  $gate/NOUS_R10_72.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_72.patch"
-          test "$(git write-tree)" = 6e53cc9b563c7b2f9fb40d419e2d9a9b2632531d
-          echo "30a84a885aa14248e481ad9f68fb534b787e165ad42dabf470c2edb2eaba3365  $gate/NOUS_R10_73.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_73.patch"
-          test "$(git write-tree)" = 777d775e920ec15fa2430a2281d1471d9c6cce13
-          echo "383837a46b73d18a52bb3a0d203b0e9d8f77d58f7c7e7e978383d28533e7a0e4  $gate/NOUS_R10_76.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_76.patch"
-          test "$(git write-tree)" = cd4dc5bdb32f4d6caaec8eadfb0b7a90fd44fd41
-          echo "3086d8609357d7b962ff711625d50f7202a0cae6151fbabdad4ba5da55250c99  $gate/NOUS_R10_78.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_78.patch"
-          test "$(git write-tree)" = f9e518e9c1a9f9f3f4f3e0a3de569479272df843
-          echo "e29a2a819f5d8f7894537d20f1847cd4e119a1f26f1516c9356a9229db2639f1  $gate/NOUS_R10_79.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_79.patch"
-          test "$(git write-tree)" = 0ec316d4efe9948b849a30b7a89f0f34134796d5
-          echo "a450e0f8e5c5cc1db2d9394efad33e48c3809241d8e7983180f50f0929980e25  $gate/NOUS_R10_79_vsa.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_79_vsa.patch"
-          test "$(git write-tree)" = 0d1f1712d37c313f2a743049a4a2673c8c4040ba
-          echo "52335d239727a0efc36bfde4183a63d17de539a148b7deefe5bc8765bbb71892  $gate/NOUS_R10_81.patch" | sha256sum -c -
-          git apply --index "$gate/NOUS_R10_81.patch"
-          test "$(git write-tree)" = 98d51d86ce43c1d9830b60981aeff8d9f6fa0fce
-          git diff --cached --check
-          echo "7754a52a5f26bbc384066864506b54ddcd6b98bf56b6c851c99e6839cd37a4da  $gate/after81.patch" | sha256sum -c -
-          git apply --index "$gate/after81.patch"
-          test "$(git write-tree)" = d83660cebe5452b63c1b5c9386e5b76eafdde6d0
-          git diff --cached --check
-          echo "cf07c0491d04100a98ece57dd56dc52336e5a2aef539419839fb29f0d33df96f  $gate/after92.patch" | sha256sum -c -
-          git apply --index "$gate/after92.patch"
-          test "$(git write-tree)" = d7d8b6bd1ce6ee39fa8a5f7445b69ae5c5e246b4
-          git diff --cached --check
+          test "$(git write-tree)" = fee47fedd2ec3dcc53b030cfc08719830735b7a9
           git write-tree | tee "$RUNNER_TEMP/tree.txt"
           command -v rsync
           python -m venv "$RUNNER_TEMP/checkenv"
           py="$RUNNER_TEMP/checkenv/bin/python"
           "$py" -m pip install --only-binary=:all: --require-hashes -r "$gate/lock75-${PY_MINOR/./}.txt" -r "$gate/lock75-${CRYPTO%%.*}.txt"
           echo "$RUNNER_TEMP/checkenv/bin" >> "$GITHUB_PATH"
-      - name: Build and install migration wheel
+      - name: Build and install candidate wheel
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/nous"
           gate="$GITHUB_WORKSPACE/.github/r10"
-          bash "$gate/install93.sh"
-      - name: Verify all 6403 identities and require ML-DSA
+          bash "$gate/install103.sh"
+      - name: Verify all 6468 identities and require ML-DSA
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/nous"
           gate="$GITHUB_WORKSPACE/.github/r10"
+          python -B regression_harness.py verify
           python -B -m pytest -q -Werror tests/ --tb=short -r fs --junitxml="$RUNNER_TEMP/full.xml"
-          python -B "$gate/check93.py" "$RUNNER_TEMP"
+          python -B "$gate/check103.py" "$RUNNER_TEMP"
           git diff --exit-code --quiet
-          test "$(git write-tree)" = d7d8b6bd1ce6ee39fa8a5f7445b69ae5c5e246b4
+          test "$(git write-tree)" = fee47fedd2ec3dcc53b030cfc08719830735b7a9
       - name: Retain reports
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: r10-93-${{ matrix.python }}
+          name: r10-103-${{ matrix.python }}
           path: |
             ${{ runner.temp }}/full.xml
             ${{ runner.temp }}/verified.json
