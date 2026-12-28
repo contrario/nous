@@ -5,6 +5,8 @@
 ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
 
 
+## [16.0.0]  <!-- __s523_changelog_v16_0_0__ -->
+
 ### Changed
 
 These can stop a program that ran on 15.0.0, or change what it does:
@@ -28,6 +30,9 @@ These can stop a program that ran on 15.0.0, or change what it does:
 - Generated Python differs from 15.0.0 for the same source, so
   `nous conformance verify` on a trace made by 15.0.0 fails its
   codegen_binding check here. Verify it with the version its manifest names.
+- `nous diff` prices each soul by its model, not by its tier. With no price
+  for a model the JSON costs are null, and `--verdict` can answer
+  `indeterminate`. `nous verify --materiality-against` then signs nothing.
 - `cryptography` up to 51 is accepted (`>=42,<52`). The offline ledger
   verifier still checks Ed25519 signatures only.
 
@@ -38,36 +43,22 @@ These can stop a program that ran on 15.0.0, or change what it does:
 
 ### Fixed
 
-- `nous --help` now reads the same version as `nous version`.
-
+- `nous --help` reads the same version as `nous version`.
 - The in-process [multi-world runner](docs/MULTIWORLD.md) loads generated
   runtimes and connects qualified sends to matching listeners before startup.
-  Regenerate both ends. Unbound sends now fail instead of entering a local queue.
-
-- `nous diff --json` emits machine-readable results with or without
-  `--verdict`. The pull request report reads the same findings and
-  per-cycle estimates. Missing or invalid comparisons fail the check.
-  Added and removed files are listed separately from comparisons.
-
-- Python generation resolves declared scalar `world.config` values and
-  rejects missing or unsupported references. GateAlpha uses quoted action
-  strings, per-row filters and named handler arguments. Deeply nested
-  sends can supply a missing wake channel for a single local message type.
-- Python message fields declared as `SoulRef` now encode the sending soul's
-  instance name when the value is `self`. Clones use their assigned names.
-- Hot reload checks generated Python for undefined names before replacing
-  live callbacks. Install `nous-lang[hot]` or `nous-lang[all]` to use
-  `nous run --hot`. See [hot reload](docs/HOT_RELOAD.md).
-
-- Generated JavaScript now passes the wake message to the first matching
-  listen and clears timed-out waiters. Full channels reject sends. The
-  built-in HTTP tools enforce a deadline and report errors to heal.
-  Automatic retries stop after a write, send or completed receive.
-- Duration literals use their declared units. Subsecond heartbeats can
-  increase call frequency and cost. Recompile from source to update timers.
-  Use an explicit cycle count for heartbeat-relative heal delays.
-- Compound conditions preserve every operand. Write chained comparisons as
-  two comparisons joined with &&.
+  Regenerate both ends. Unbound sends fail instead of entering a local queue.
+  `multiworld` and the five `stdlib` packages are now in the wheel.
+- Generated JavaScript passes the wake message to the first matching
+  listen, so a listener handles every message, not every second one. It
+  clears timed-out waiters. Full channels reject sends. The built-in HTTP
+  tools enforce a deadline and report errors to heal. Automatic retries stop
+  after a write, send or completed receive.
+- A `mind` accepts a dotted model version, such as `gemini-2.5-flash`.
+- A dossier anchored in Rekor v2 can carry the signed evidence files
+  (materiality, change envelope, trace bundle and the others), and its
+  offline verifier checks them.
+- `regression_harness.py verify` fails on a file added to or missing from
+  the tree, and compiles programs with a replay block.
 
 ## [15.0.0]  <!-- __s522_changelog_v15_0_0__ -->
 
