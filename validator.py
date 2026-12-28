@@ -67,6 +67,7 @@ class NousValidator:
 
     def validate(self) -> ValidationResult:
         self._check_world_exists()
+        self._check_imports()  # __s523_import_refused_v1__
         self._check_telemetry()
         self._check_policies()
         self._collect_names()
@@ -76,6 +77,7 @@ class NousValidator:
         self._check_perception()
         self._check_speak_listen_types()
         self._check_nervous_system_cycles()
+        self._check_topology_listeners()
         self._check_noesis()
         self._check_custom_senses()
         self._check_replay()
@@ -87,6 +89,31 @@ class NousValidator:
     def _check_world_exists(self) -> None:
         if self.program.world is None:
             self.result.error("W001", "No world declaration found. Every .nous file must define exactly one world.")
+
+    def _check_imports(self) -> None:
+        for imp in self.program.imports:
+            name = imp.path or imp.package
+            self.result.error(
+                "IMP001",
+                f"import '{name}' is not followed here: nothing in it would be compiled. "
+                "Put its souls and messages in this file, or build a workspace with nous build.",
+                "import",
+            )
+
+    def _check_topology_listeners(self) -> None:
+        if not (self.program.topology and self.program.topology.servers):
+            return
+        for soul in self.program.souls:
+            if soul.instinct and any(
+                isinstance(s, LetNode) and isinstance(s.value, dict) and s.value.get("kind") == "listen"
+                for s in soul.instinct.statements
+            ):
+                self.result.warn(
+                    "TP001",
+                    f"Soul {soul.name} listens in a program with a topology: "
+                    "messages sent to it do not wake it.",
+                    f"soul {soul.name}",
+                )
 
     def _collect_names(self) -> None:
         for soul in self.program.souls:

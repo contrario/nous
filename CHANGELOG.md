@@ -30,6 +30,10 @@ These can stop a program that ran on 15.0.0, or change what it does:
 - Generated Python differs from 15.0.0 for the same source, so
   `nous conformance verify` on a trace made by 15.0.0 fails its
   codegen_binding check here. Verify it with the version its manifest names.
+- A program with an `import` is refused by `nous validate`, `compile`, `run`
+  and `verify` (IMP001). 15.0.0 compiled it without the imported file and
+  said nothing, even when the file did not exist.
+- `nous run` exits 1 when validation refuses the program; it exited 0.
 - `nous diff` prices each soul by its model, not by its tier. With no price
   for a model the JSON costs are null, and `--verdict` can answer
   `indeterminate`. `nous verify --materiality-against` then signs nothing.
@@ -39,16 +43,17 @@ These can stop a program that ran on 15.0.0, or change what it does:
 ### Known limits
 
 - In a program with a `topology` a listener is still not woken by the
-  messages sent to it, as in 15.0.0.
-- `nous validate`, `nous compile` and `nous run` do not follow `import`, as
-  in 15.0.0. Nothing of the imported file is compiled, no error says so,
-  and a file that does not exist is not reported. Keep the souls and the
-  policies a program needs in one file.
+  messages sent to it, as in 15.0.0. Validation now warns (TP001).
+- `import` works only in `nous watch`, and in `nous build` between files of
+  one workspace. An imported file's own world, with its laws and policies,
+  is never merged: `nous watch` refuses such an import.
 - The five `stdlib` packages name models that have no price here, so a
   runtime built from them is refused.
 
 ### Fixed
 
+- `nous watch` keeps the `topology`, `noesis` and custom senses of a program
+  that has an import.
 - `nous --help` reads the same version as `nous version`.
 - The in-process [multi-world runner](docs/MULTIWORLD.md) loads generated
   runtimes and connects qualified sends to matching listeners before startup.

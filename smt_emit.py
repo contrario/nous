@@ -538,6 +538,12 @@ def emit_smt(
             f"--smt-margin out of range: {margin_pct} (must be 0..99)"
         )
 
+    if prog.imports:  # __s523_import_refused_v1__
+        raise EmitError(
+            "the program has an import: a bound that leaves out its souls "
+            "would not hold for the whole program"
+        )
+
     world = _validate_world(prog)
     souls = _validate_souls(prog)
     _validate_currency_consistency(world, pricing)  # __session69_smt_currency_consistency_v1__

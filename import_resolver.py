@@ -97,6 +97,12 @@ class ImportResolver:
             if imported_program is None:
                 return
             self._resolved[path_key] = imported_program
+            if imported_program.world is not None:
+                self.errors.append(ImportError(
+                    "IM006",
+                    f"{resolved_path.name} declares its own world: its laws and policies would be left out",
+                    str(from_file),
+                ))
 
             for sub_imp in imported_program.imports:
                 self._resolve_import(sub_imp, resolved_path)
@@ -160,14 +166,11 @@ class ImportResolver:
             return None
 
     def _merge_all(self, main_program: NousProgram) -> NousProgram:
-        merged = NousProgram(
-            world=main_program.world,
-            nervous_system=main_program.nervous_system,
-            evolution=main_program.evolution,
-            perception=main_program.perception,
-            tests=list(main_program.tests),
-            imports=list(main_program.imports),
-        )
+        # Every part of the main file stays; its imports are resolved here.
+        merged = main_program.model_copy(update={
+            "messages": [], "souls": [], "imports": [],
+            "tests": list(main_program.tests),
+        })
         seen_messages: set[str] = set()
         seen_souls: set[str] = set()
 

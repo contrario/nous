@@ -261,6 +261,7 @@ class Workspace:
         seen_messages: set[str] = set()
         seen_souls: set[str] = set()
 
+        known = {f.path.resolve() for f in source_files}
         programs_ordered: list[tuple[str, NousProgram]] = []
         if entry_file and entry_file.program:
             programs_ordered.append((entry_file.relative, entry_file.program))
@@ -302,7 +303,13 @@ class Workspace:
                     else:
                         merged.nervous_system.routes.extend(prog.nervous_system.routes)
 
-            merged.imports.extend(prog.imports)
+            here = (self.config.root / rel_path).parent
+            merged.imports.extend(
+                imp for imp in prog.imports
+                if not imp.path or not {
+                    (here / imp.path).resolve(), (self.config.root / imp.path).resolve(),
+                } & known
+            )
             merged.tests.extend(prog.tests)
 
         self.result.merged = merged

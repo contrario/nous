@@ -194,8 +194,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         except _GateErr as _gate_exc:
             print(f"semantic gate FAIL: CodegenSemanticError: {_gate_exc}", file=sys.stderr)
             return 1
-        run_program(str(source), mode=mode, max_cycles=cycles, daily_budget=budget, emit_trace=getattr(args, "emit_trace", False), consult_memory=getattr(args, "consult_memory", False), apply_remedy=getattr(args, "apply_remedy", False))  # __nous_n2b_cli_thread_v1__  # __s107_u5_cli_thread_v1__  # __s111_u6_cli_thread_v1__
-        return 0
+        report = run_program(str(source), mode=mode, max_cycles=cycles, daily_budget=budget, emit_trace=getattr(args, "emit_trace", False), consult_memory=getattr(args, "consult_memory", False), apply_remedy=getattr(args, "apply_remedy", False))  # __nous_n2b_cli_thread_v1__  # __s107_u5_cli_thread_v1__  # __s111_u6_cli_thread_v1__
+        return 0 if report else 1
     except KeyboardInterrupt:
         print("\n\nWorld stopped by user.")
         return 0
