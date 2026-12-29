@@ -115,7 +115,7 @@ class TrustRootSignature(BaseModel):
 
 
 class AttestationPinningRecord(BaseModel):
-    model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
+    model_config = ConfigDict(strict=True, extra="forbid", frozen=True, protected_namespaces=())
 
     apr_schema_version: int = Field(default=APR_SCHEMA_VERSION)
     scheme: Literal["pinned_tee_key_v1", "phala_response_sig_v1"]  # __s146_u3_apr_scheme_v1__

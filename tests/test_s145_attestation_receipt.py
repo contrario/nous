@@ -347,3 +347,14 @@ def test_verify_attestation_ecdsa_reserved_refused():
     )
     assert verdict.attested is False
     assert "not supported by verifier v1" in verdict.reason
+
+
+@pytest.mark.parametrize("record", [
+    nous_trace.InferenceReceipt, attest_apr.AttestationPinningRecord,
+])
+def test_model_id_namespace_and_validation_contract(record):
+    assert "model_id" in record.model_fields
+    assert record.model_config["strict"] is True
+    assert record.model_config["frozen"] is True
+    assert record.model_config["extra"] == "forbid"
+    assert record.model_config.get("protected_namespaces") == ()
