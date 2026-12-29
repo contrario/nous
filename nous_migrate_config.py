@@ -10,6 +10,7 @@ Usage:
 """
 from __future__ import annotations
 
+import json as _json
 import re
 import sys
 from pathlib import Path
@@ -33,10 +34,10 @@ def _warn(msg: str) -> None:
     print("nous migrate: " + msg, file=sys.stderr)
 
 
-def _load_yaml(path: Path) -> dict:
+def _load_yaml(path: Path) -> Any:
     import yaml
     with open(path) as f:
-        return yaml.safe_load(f) or {}
+        return yaml.safe_load(f)
 
 
 def _load_toml(path: Path) -> dict:
@@ -52,22 +53,24 @@ def _load_toml(path: Path) -> dict:
 
 def load_agent_config(path: Path) -> Optional[dict]:
     try:
-        if path.suffix == ".yaml" or path.suffix == ".yml":
-            return _load_yaml(path)
+        if path.suffix in (".yaml", ".yml"):
+            config = _load_yaml(path)
         elif path.suffix == ".toml":
-            return _load_toml(path)
-    except Exception as e:
-        print(f"  Warning: could not load {path.name}: {e}", file=sys.stderr)
+            config = _load_toml(path)
+        else:
+            return None
+        if isinstance(config, dict):
+            return config
+        _warn(f"skipped {path.name}: expected a mapping")
+    except Exception as exc:
+        _warn(f"could not load {path.name} ({type(exc).__name__})")
     return None
 
 
 def detect_tier(config: dict) -> str:
     model_raw = config.get("model", config.get("llm", ""))
     model = _extract_model_string(model_raw).lower()
-    provider_raw = config.get("provider", "")
-    if isinstance(provider_raw, dict):
-        provider_raw = provider_raw.get("name", provider_raw.get("provider", ""))
-    provider = str(provider_raw).lower()
+    provider = str(_provider_name(config.get("provider", ""))).lower()
 
     if "claude" in model and "anthropic" in provider:
         return "Tier0A"
@@ -84,18 +87,69 @@ def detect_tier(config: dict) -> str:
     return "Tier1"
 
 
+def _provider_name(value: Any) -> Any:
+    if isinstance(value, dict):
+        return value.get("name", value.get("provider"))
+    return value
+
+
+def _model_source(value: Any) -> tuple[Any, list[Any]]:
+    providers = []
+    keys = ("model", "primary", "name", "id")
+    seen: set[int] = set()
+    while isinstance(value, dict):
+        if id(value) in seen:
+            return None, providers
+        seen.add(id(value))
+        if "provider" in value:
+            providers.append(_provider_name(value["provider"]))
+        choices = [value[k] for k in keys if k in value]
+        if not choices:
+            return None, providers
+        value = next((v for v in choices if isinstance(v, str)), choices[0])
+    return value.strip(" ") if isinstance(value, str) else value, providers
+
+
 def _extract_model_string(val: Any) -> str:
-    if isinstance(val, str):
-        return val
-    if isinstance(val, dict):
-        for key in ("model", "primary", "name", "id"):
-            if key in val and isinstance(val[key], str):
-                return val[key]
-        for key in ("model", "primary", "name", "id"):
-            if key in val:
-                return _extract_model_string(val[key])
-        return "unknown"
-    return str(val)
+    raw, _ = _model_source(val)
+    return raw if isinstance(raw, str) else "unknown"
+
+
+_SOURCE_MODEL = re.compile(r"[A-Za-z0-9_\u0370-\u03FF][A-Za-z0-9_.:/+\u0370-\u03FF-]{0,255}")
+_PROVIDER = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
+
+
+_CREDENTIAL = re.compile(
+    r"(?:^|[./:+_-])(?:sk[-_]|gh[pousr]_|github_pat_|hf_|xox[baprs]-|"
+    r"glpat-|AIza[\w-]{30}|(?:AKIA|ASIA)[A-Z0-9]{16}|eyJ[\w-]+\.eyJ|"
+    r"(?:api[_-]?key|password|secret|access[_-]?token)[:_-])",
+    re.ASCII | re.IGNORECASE,
+)
+
+
+def _safe_model(raw: Any) -> bool:
+    return (isinstance(raw, str) and bool(_SOURCE_MODEL.fullmatch(raw))
+            and "//" not in raw and not _CREDENTIAL.search(raw))
+
+
+def _identity_note(config: dict, name: str, model: str) -> str | None:
+    raw, nested = _model_source(config.get("model", config.get("llm")))
+    provider = _provider_name(config.get("provider"))
+    providers = nested + ([provider] if "provider" in config else [])
+    if not _safe_model(raw) or any(
+        not isinstance(v, str) or not _PROVIDER.fullmatch(v) or _CREDENTIAL.search(v)
+        for v in providers
+    ):
+        _warn(f"{name}: model identity omitted, review source identifiers")
+        return None
+    if raw == model and not providers:
+        return None
+    if raw != model or nested:
+        _warn(f"{name}: review model normalization and provider before use")
+    identity: dict[str, Any] = {"model": raw, "provider": provider}
+    if nested:
+        identity["nested_providers"] = nested
+    return "    # nous-migration-v1 " + _json.dumps(identity, sort_keys=True, ensure_ascii=True)
 
 
 def _sanitize_model_name(raw: str) -> str:
@@ -117,10 +171,13 @@ def _sanitize_model_name(raw: str) -> str:
 
 def detect_model_name(config: dict) -> str:
     model_raw = config.get("model", config.get("llm", "unknown"))
-    model_str = _extract_model_string(model_raw)
+    model_str, _ = _model_source(model_raw)
+    if not _safe_model(model_str):
+        _warn("invalid model identifier, wrote unknown")
+        return "unknown"
     model = _sanitize_model_name(model_str)
-    if _MODEL.fullmatch(model) is None:
-        _warn("model %r is not a NOUS model name; wrote unknown" % (model_str,))
+    if _MODEL.fullmatch(model) is None or _CREDENTIAL.search(model):
+        _warn("invalid NOUS model name, wrote unknown")
         return "unknown"
     return model
 
@@ -133,7 +190,7 @@ def extract_tools(config: dict) -> list[str]:
             if isinstance(t, str):
                 result.append(t)
             elif isinstance(t, dict):
-                result.append(t.get("name", t.get("id", str(t))))
+                result.append(t.get("name", t.get("id", "")))
         return result
     return []
 
@@ -141,7 +198,7 @@ def extract_tools(config: dict) -> list[str]:
 def config_to_soul(config: dict, agent_id: str, *, used: set[str] | None = None) -> str:
     name = _to_pascal(str(agent_id))
     if not _is_name(name):
-        raise ValueError("agent_id %r is not a NOUS name" % (agent_id,))
+        raise ValueError("agent_id is not a NOUS name")
     if used is not None:
         base = name
         index = 1
@@ -158,7 +215,7 @@ def config_to_soul(config: dict, agent_id: str, *, used: set[str] | None = None)
         if _is_name(t):
             tools.append(t)
         else:
-            _warn("dropped tool %r: not a NOUS name" % (t,))
+            _warn("dropped tool: not a NOUS name")
     temperature = config.get("temperature", config.get("temperature_default", 0.1))
     if not isinstance(temperature, (int, float)):
         temperature = 0.1
@@ -174,6 +231,9 @@ def config_to_soul(config: dict, agent_id: str, *, used: set[str] | None = None)
 
     lines = []
     lines.append(f"soul {name} {{")
+    note = _identity_note(config, name, model)
+    if note:
+        lines.append(note)
     lines.append(f"    mind: {model} @ {tier}")
 
     if tools:
