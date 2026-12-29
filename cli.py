@@ -795,33 +795,23 @@ def cmd_migrate(args: argparse.Namespace) -> int:
     if not source.exists():
         print(f"Error: file not found: {source}", file=sys.stderr)
         return 1
-    if source.suffix == ".py":
-        from migrate_v2 import migrate_python, print_migration_report
-        output = Path(args.output) if args.output else source.with_suffix(".nous")
-        result = migrate_python(source, output)
-        print_migration_report(result)
-        if result.ok:
-            print(f"\nOutput: {output}")
-            return 0
+    output = Path(args.output) if args.output else None
+    force = getattr(args, "force", False)
+    from nous_migrate_config import MigrationRefused, run  # __pkg001_s475_cli_v1__
+    if source.suffix != ".py" or source.is_dir():
+        return run(source, output, force=force)
+    from migrate_v2 import migrate_python, print_migration_report
+    output = output or source.with_suffix(".nous")  # __s524_migrate_cli_v1__
+    try:
+        result = migrate_python(source, output, force=force)
+    except (MigrationRefused, OSError) as exc:
+        print(f"nous migrate: {exc}", file=sys.stderr)
         return 1
-    else:
-        from nous_migrate_config import migrate_file, migrate_directory  # __pkg001_s475_cli_v1__
-        if source.is_dir():
-            output = Path(args.output) if args.output else None
-            report = migrate_directory(source, output)
-            print(report)
-        else:
-            soul = migrate_file(source)
-            if soul:
-                if args.output:
-                    Path(args.output).write_text(soul, encoding="utf-8")
-                    print(f"Written: {args.output}")
-                else:
-                    print(soul)
-            else:
-                print(f"Could not migrate: {source}")
-                return 1
-        return 0
+    print_migration_report(result)
+    if not result.ok:
+        return 1
+    print(f"\nOutput: {output}")
+    return 0
 
 
 def cmd_viz(args: argparse.Namespace) -> int:
@@ -1844,6 +1834,7 @@ def build_parser() -> "argparse.ArgumentParser":  # __s104_build_parser_v1__
     p = sub.add_parser("migrate", help="Migrate Python/YAML agents to .nous")
     p.add_argument("file", help="Python file, YAML file, or directory")
     p.add_argument("-o", "--output", default=None, help="Output .nous path")
+    p.add_argument("--force", action="store_true", help="Replace an existing output file")
 
     p = sub.add_parser("viz", help="Visualize nervous system as HTML graph")
     p.add_argument("file", nargs="?", default=None, help=".nous file (or omit for workspace)")

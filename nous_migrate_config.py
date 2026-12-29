@@ -11,8 +11,11 @@ Usage:
 from __future__ import annotations
 
 import json as _json
+import os as _os
 import re
 import sys
+import tempfile as _tempfile
+from decimal import Decimal as _Decimal
 from pathlib import Path
 from typing import Any, Optional
 
@@ -32,6 +35,57 @@ def _is_name(value: Any) -> bool:
 
 def _warn(msg: str) -> None:
     print("nous migrate: " + msg, file=sys.stderr)
+
+
+class MigrationRefused(ValueError):
+    """Nothing was written; the message holds no value of the source."""
+
+
+def check_program(text: str, souls: list[str]) -> None:
+    """Refuse a text that NOUS would not accept, or that declares other
+    souls than these.  # __s524_migrate_gate_v1__"""
+    from parser import parse_nous
+    from validator import validate_program
+    try:
+        program = parse_nous(text)
+    except Exception as exc:
+        raise MigrationRefused(
+            f"the result does not parse ({type(exc).__name__}); nothing written") from None
+    if [s.name for s in program.souls] != souls:
+        raise MigrationRefused("the result declares other souls than the source; nothing written")
+    errors = validate_program(program).errors
+    if errors:
+        codes = ", ".join(sorted({e.code for e in errors}))
+        raise MigrationRefused(f"the result does not validate ({codes}); nothing written")
+
+
+def write_program(path: Path, text: str, *, force: bool = False,
+                  source: Optional[Path] = None) -> None:
+    """Write a new file; replace an existing one only with force, and the
+    source never.  # __s524_migrate_write_v1__"""
+    path = Path(path)
+    if source is not None and path.exists() and path.samefile(source):
+        raise MigrationRefused("the output is the source; nothing written")
+    if not force:
+        try:
+            with open(path, "x", encoding="utf-8") as f:
+                f.write(text)
+        except FileExistsError:
+            raise MigrationRefused(
+                f"{path} exists; nothing written (--force replaces it)") from None
+        return
+    path = path.resolve()
+    fd, tmp = _tempfile.mkstemp(dir=path.parent, prefix=".nous-migrate-")
+    try:
+        with _os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        umask = _os.umask(0)
+        _os.umask(umask)
+        _os.chmod(tmp, path.stat().st_mode & 0o777 if path.exists() else 0o666 & ~umask)
+        _os.replace(tmp, path)
+    except BaseException:
+        _os.unlink(tmp)
+        raise
 
 
 def _load_yaml(path: Path) -> Any:
@@ -198,6 +252,10 @@ def _identity_note(config: dict, name: str, model: str, tier: str) -> str | None
     return "    # nous-migration-v1 " + _json.dumps(identity, sort_keys=True, ensure_ascii=True)
 
 
+def _writable_model(model: str) -> bool:
+    return _MODEL.fullmatch(model) is not None and not _CREDENTIAL.search(model)
+
+
 def _sanitize_model_name(raw: str) -> str:
     raw = raw.strip()
     for ch in ("'", '"', "{", "}", "[", "]", ","):
@@ -228,24 +286,83 @@ def _detect_model_name(config: dict, prefix: str) -> str:
         _warn(f"{prefix}invalid {field} identifier, wrote unknown")
         return "unknown"
     model = _sanitize_model_name(model_str)
-    if _MODEL.fullmatch(model) is None or _CREDENTIAL.search(model):
+    if not _writable_model(model):
         _warn(f"{prefix}invalid {field} for NOUS, wrote unknown")
         return "unknown"
     return model
 
 
 def extract_tools(config: dict) -> list[str]:
-    return [tool for _, tool in _tool_entries(config)]
+    return [tool for _, tool in _tool_entries(config) if isinstance(tool, str)]
 
 
 def _tool_entries(config: dict):
     tools = config.get("tools", [])
     if isinstance(tools, list):
         for index, tool in enumerate(tools, 1):
-            if isinstance(tool, str):
-                yield index, tool
-            elif isinstance(tool, dict):
+            if isinstance(tool, dict):
                 yield index, tool.get("name", tool.get("id", ""))
+            else:
+                yield index, tool
+
+
+_AGENT_KEYS = {"role", "goal", "backstory", "llm", "model"}
+_CARRIED = {"agent_id", "model", "tools", "provider", "temperature", "max_tokens"}
+_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}")
+
+
+def _many_agents(config: dict) -> bool:
+    """One file that holds several agents, as CrewAI's agents.yaml does."""
+    if "model" in config or "llm" in config:
+        return False
+    group = config.get("agents", config)
+    entries = list(group.values()) if isinstance(group, dict) else group
+    return (isinstance(entries, list) and bool(entries)
+            and all(isinstance(e, dict) and _AGENT_KEYS & e.keys() for e in entries))
+
+
+def _unmapped(config: dict) -> list[str]:
+    """The top-level keys that reach neither the program nor a warning of
+    their own, by name; a name that could hold a value is only counted."""
+    carried = _CARRIED | (set() if "model" in config else {"llm"})
+    if "temperature" not in config:
+        carried.add("temperature_default")
+    names, more = [], 0
+    for key, value in config.items():
+        if key in carried:
+            continue
+        if key == "_genesis" and isinstance(value, dict) and set(value) == {"genome_version"}:
+            key = "_genesis.genome_version"
+        elif not (isinstance(key, str) and _KEY.fullmatch(key)) or _CREDENTIAL.search(key):
+            more += 1
+            continue
+        names.append(key)
+    return names + ([f"{more} more"] if more else [])
+
+
+def _plain(value: Any) -> str:
+    """A number without an exponent; the grammar has none."""
+    return format(_Decimal(repr(value)), "f")
+
+
+def _number(name: str, config: dict, keys: tuple[str, ...], default: Any,
+            low: float, high: float, span: tuple[Any, Any], whole: bool) -> str:
+    """A dna gene. A usable value is kept and the range opened to hold it;
+    any other gives the default. Both are said."""
+    key = next((k for k in keys if k in config), None)
+    value = default if key is None else config[key]
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not low <= value <= high  # a nan is in no range
+            or (whole and value != int(value))):
+        _warn(f"{name}: {key} is not a usable number, wrote {default}")
+        value = default
+    if whole:
+        value = int(value)
+    bottom, top = min(span[0], value), max(span[1], value)
+    if (bottom, top) != span:
+        _warn(f"{name}: {key} is outside {span[0]} to {span[1]}, the gene's range was opened to hold it")
+    text = [_plain(v) for v in (value, bottom, top)]
+    return f"{text[0]} ~ [{text[1]}, {text[2]}]"
 
 
 def config_to_soul(config: dict, agent_id: str, *, used: set[str] | None = None) -> str:
@@ -264,21 +381,20 @@ def config_to_soul(config: dict, agent_id: str, *, used: set[str] | None = None)
     model = _detect_model_name(config, f"{name}: ")
     tier = detect_tier(config)
     tools = []
+    listed = config.get("tools")
+    if listed is not None and not isinstance(listed, list):
+        _warn(f"{name}: tools is not a list, dropped")
     for index, t in _tool_entries(config):
         if _is_name(t):
             tools.append(t)
+            if isinstance(listed[index - 1], dict) and len(listed[index - 1]) > 1:
+                _warn(f"{name}: tool #{index}: only its name was migrated")
         else:
             _warn(f"{name}: dropped tool #{index}: not a NOUS name")
-    temperature = config.get("temperature", config.get("temperature_default", 0.1))
-    if not isinstance(temperature, (int, float)):
-        temperature = 0.1
-    max_tokens = config.get("max_tokens", 1500)
-    if not isinstance(max_tokens, (int, float)):
-        max_tokens = 1500
-    omitted = [key for key in ("max_cost", "max_steps") if key in config]
-    genesis = config.get("_genesis")
-    if isinstance(genesis, dict) and "genome_version" in genesis:
-        omitted.append("_genesis.genome_version")
+    temperature = _number(name, config, ("temperature", "temperature_default"),
+                          0.1, 0, 2, (0.0, 1.0), False)
+    max_tokens = _number(name, config, ("max_tokens",), 1500, 1, 10**9, (500, 8000), True)
+    omitted = _unmapped(config)
     if omitted:
         _warn(f"{name}: not migrated: {', '.join(omitted)}")
 
@@ -290,7 +406,7 @@ def config_to_soul(config: dict, agent_id: str, *, used: set[str] | None = None)
     lines.append(f"    mind: {model} @ {tier}")
 
     if tools:
-        tool_str = ", ".join(tools[:10])
+        tool_str = ", ".join(tools)
         lines.append(f"    senses: [{tool_str}]")
 
     lines.append("")
@@ -307,8 +423,8 @@ def config_to_soul(config: dict, agent_id: str, *, used: set[str] | None = None)
 
     lines.append("")
     lines.append("    dna {")
-    lines.append(f"        temperature: {temperature} ~ [0.0, 1.0]")
-    lines.append(f"        max_tokens: {max_tokens} ~ [500, 8000]")
+    lines.append(f"        temperature: {temperature}")
+    lines.append(f"        max_tokens: {max_tokens}")
     lines.append("    }")
 
     lines.append("")
@@ -329,18 +445,53 @@ def migrate_file(path: Path, *, used: set[str] | None = None) -> Optional[str]:
 
     agent_id = config.get("agent_id", path.stem)
     try:
+        if _many_agents(config):
+            raise ValueError("it holds several agents; put each in a file of its own")
         return config_to_soul(config, agent_id, used=used)
     except ValueError as e:
         _warn("skipped %s: %s" % (path.name, e))
         return None
 
 
-def migrate_directory(agents_dir: Path, output_path: Optional[Path] = None) -> str:
+def _program(world: str, header: list[str], souls: list[str]) -> str:
+    if not _is_name(world):
+        _warn("world name %r is not a NOUS name; wrote Migrated" % (world,))
+        world = "Migrated"
+    lines = [f"# {world}.nous — " + header[0], *header[1:], "",
+             f"world {world} {{",
+             "    law CostCeiling = $0.50 per cycle",
+             "    law MaxLatency = 90s",
+             "    heartbeat = 5m",
+             "}",
+             ""]
+    for soul in souls:
+        lines += [soul, ""]
+    text = "\n".join(lines)
+    check_program(text, [soul.split(None, 2)[1] for soul in souls])
+    return text
+
+
+def migrate_single(path: Path, output_path: Optional[Path] = None, *,
+                   force: bool = False) -> str:
+    """One config as a whole program, checked before it is written."""
+    soul = migrate_file(path)
+    if soul is None:
+        raise MigrationRefused(f"no agent read from {path.name}; nothing written")
+    text = _program(_to_pascal(path.stem.replace(" ", "_")),
+                    ["Auto-migrated from 1 YAML/TOML config", "# Generated by NOUS Migration Tool"],
+                    [soul])
+    if output_path is not None:
+        write_program(output_path, text, force=force, source=path)
+    return text
+
+
+def migrate_directory(agents_dir: Path, output_path: Optional[Path] = None, *,
+                      force: bool = False) -> str:
     configs = list(agents_dir.glob("*.yaml")) + list(agents_dir.glob("*.yml")) + list(agents_dir.glob("*.toml"))
     configs.sort(key=lambda p: (p.stem, p.name))
 
     if not configs:
-        return f"No agent configs found in {agents_dir}"
+        raise MigrationRefused(f"no agent configs in {agents_dir}; nothing written")
 
     souls: list[str] = []
     skipped: list[str] = []
@@ -353,34 +504,14 @@ def migrate_directory(agents_dir: Path, output_path: Optional[Path] = None) -> s
         else:
             skipped.append(cfg_path.name)
 
-    world_name = agents_dir.parent.name.replace("-", "_").replace(" ", "_")
-    world_name = _to_pascal(world_name)
-    if not _is_name(world_name):
-        _warn("world name %r is not a NOUS name; wrote Migrated" % (world_name,))
-        world_name = "Migrated"
+    if not souls:
+        raise MigrationRefused(f"no agent read from {agents_dir}; nothing written")
+    world_name = _to_pascal(agents_dir.parent.name.replace(" ", "_"))
     source = str(agents_dir).replace("\r", " ").replace("\n", " ")
-
-    lines = [
-        f"# {world_name}.nous — Auto-migrated from {len(souls)} YAML/TOML configs",
-        "# Generated by NOUS Migration Tool",
-        f"# Source: {source}",
-        "",
-        f"world {world_name} {{",
-        "    law CostCeiling = $0.50 per cycle",
-        "    law MaxLatency = 90s",
-        "    heartbeat = 5m",
-        "}",
-        "",
-    ]
-
-    for soul in souls:
-        lines.append(soul)
-        lines.append("")
-
-    result = "\n".join(lines)
-
+    result = _program(world_name, [f"Auto-migrated from {len(souls)} YAML/TOML configs",
+                                   "# Generated by NOUS Migration Tool", f"# Source: {source}"], souls)
     if output_path:
-        output_path.write_text(result, encoding="utf-8")
+        write_program(output_path, result, force=force)
 
     summary = [
         "═══ NOUS Migration Report ═══",
@@ -401,7 +532,7 @@ def _to_pascal(name: str) -> str:
 
 def main() -> int:
     if len(sys.argv) < 2:
-        print("Usage: python3 migrate.py <path-to-agents-dir-or-file> [-o output.nous]")
+        print("Usage: python3 migrate.py <path-to-agents-dir-or-file> [-o output.nous] [--force]")
         return 1
 
     target = Path(sys.argv[1])
@@ -411,24 +542,23 @@ def main() -> int:
         if idx + 1 < len(sys.argv):
             output = Path(sys.argv[idx + 1])
 
-    if target.is_dir():
-        result = migrate_directory(target, output)
-        print(result)
-    elif target.is_file():
-        soul = migrate_file(target)
-        if soul:
-            if output:
-                output.write_text(soul, encoding="utf-8")
-                print(f"Written: {output}")
-            else:
-                print(soul)
-        else:
-            print(f"Could not migrate: {target}")
-            return 1
-    else:
+    if not target.exists():
         print(f"Not found: {target}")
         return 1
+    return run(target, output, force="--force" in sys.argv)
 
+
+def run(target: Path, output: Optional[Path] = None, *, force: bool = False) -> int:
+    """The command: a file or a directory, to stdout or to a new file."""
+    try:
+        if target.is_dir():
+            print(migrate_directory(target, output, force=force))
+        else:
+            text = migrate_single(target, output, force=force)
+            print(f"Written: {output}" if output else text)
+    except (MigrationRefused, OSError) as exc:
+        _warn(str(exc))
+        return 1
     return 0
 
 

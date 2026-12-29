@@ -8,23 +8,28 @@ state dicts → memory, LLM clients → mind, queues → routes.
 from __future__ import annotations
 
 import ast
+import math
+import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
+
+from nous_migrate_config import (
+    _CREDENTIAL, _SENSITIVE_WORD, MigrationRefused, _is_name, _plain,
+    _safe_model, _sanitize_model_name, _writable_model, check_program, detect_tier,
+    write_program,
+)
 
 
-MODEL_PATTERNS: dict[str, tuple[str, str]] = {
-    "claude": ("claude-sonnet", "Tier0A"),
-    "anthropic": ("claude-sonnet", "Tier0A"),
-    "gpt-4": ("gpt-4o", "Tier0B"),
-    "gpt-3": ("gpt-3.5-turbo", "Tier0B"),
-    "openai": ("gpt-4o", "Tier0B"),
-    "deepseek": ("deepseek-r1", "Tier1"),
-    "gemini": ("gemini-flash", "Tier2"),
-    "ollama": ("llama3", "Tier3"),
-    "llama": ("llama3", "Tier3"),
-    "mistral": ("mistral", "Tier1"),
-}
+# __s524_migrate_python_v1__ The model is the source's own string, never a
+# likeness of it: from a name that says model, else a string that is a
+# model's name with a number in it.
+MODEL_NAMES = {"model", "model_name", "model_id", "llm", "llm_model", "deployment"}
+MODEL_SHAPE = re.compile(
+    r"(?:[A-Za-z0-9_.-]+/)*(?:claude|gpt|chatgpt|gemini|gemma|deepseek|llama|mistral|"
+    r"mixtral|qwen|o[1-9])[A-Za-z0-9_.:-]*", re.ASCII | re.IGNORECASE)
+PROVIDERS = {"anthropic", "openai", "ollama", "openrouter"}
 
 SENSE_PATTERNS: dict[str, str] = {
     "httpx.AsyncClient": "http_request",
@@ -40,11 +45,13 @@ SENSE_PATTERNS: dict[str, str] = {
     "slack_sdk": "send_slack",
     "redis": "redis_query",
     "psycopg": "db_query",
+    "psycopg2": "db_query",
     "sqlite3": "db_query",
     "sqlalchemy": "db_query",
     "boto3": "aws_call",
     "google.cloud": "gcp_call",
     "websocket": "ws_connect",
+    "websockets": "ws_connect",
     "bs4": "scrape_html",
     "selenium": "browser_action",
     "pandas": "data_process",
@@ -61,6 +68,8 @@ class DetectedSoul:
     tier: str = "Tier1"
     senses: list[str] = field(default_factory=list)
     memory_fields: list[tuple[str, str, str]] = field(default_factory=list)
+    lost_fields: list[str] = field(default_factory=list)
+    models: list[str] = field(default_factory=list)
     has_loop: bool = False
     has_queue_get: bool = False
     has_queue_put: bool = False
@@ -106,6 +115,8 @@ class PythonAnalyzer(ast.NodeVisitor):
         self._class_map: dict[str, DetectedSoul] = {}
         self._inside_class: bool = False
         self._queue_wiring: list[tuple[str, str, str]] = []
+        self._aliases: dict[str, str] = {}
+        self._constants: dict[str, str] = {}
 
     def analyze(self, tree: ast.AST) -> None:
         self._scan_imports(tree)
@@ -120,9 +131,19 @@ class PythonAnalyzer(ast.NodeVisitor):
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     self.imports.append(alias.name)
+                    root = alias.name.split(".")[0]
+                    self._aliases[alias.asname or root] = alias.name if alias.asname else root
             elif isinstance(node, ast.ImportFrom):
-                if node.module:
+                if node.module and not node.level:
                     self.imports.append(node.module)
+                    for alias in node.names:
+                        self._aliases[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+        for node in getattr(tree, "body", []):
+            if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
+                    and isinstance(node.value.value, str)):
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        self._constants[target.id] = node.value.value
 
     def _scan_env_vars(self, tree: ast.AST) -> None:
         for node in ast.walk(tree):
@@ -145,17 +166,15 @@ class PythonAnalyzer(ast.NodeVisitor):
         for item in node.body:
             if isinstance(item, ast.FunctionDef) and item.name == "__init__":
                 self._detect_memory_from_init(item, soul)
-                for sub in ast.walk(item):
-                    self._detect_model(sub, soul)
 
             if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 for sub in ast.walk(item):
-                    self._detect_model(sub, soul)
                     self._detect_senses_node(sub, soul)
                     self._detect_loops(sub, soul)
                     self._detect_queues(sub, soul)
                     self._detect_heal(sub, soul)
 
+        self._detect_model(node, soul)
         soul.raw_statements = len(list(ast.walk(node)))
         self.souls.append(soul)
         self._current_soul = None
@@ -176,12 +195,12 @@ class PythonAnalyzer(ast.NodeVisitor):
         self._current_soul = soul
 
         for item in ast.walk(node):
-            self._detect_model(item, soul)
             self._detect_senses_node(item, soul)
             self._detect_loops(item, soul)
             self._detect_queues(item, soul)
             self._detect_heal(item, soul)
 
+        self._detect_model(node, soul)
         soul.raw_statements = len(list(ast.walk(node)))
 
         if soul.has_loop or soul.senses or soul.model:
@@ -204,12 +223,12 @@ class PythonAnalyzer(ast.NodeVisitor):
         self._current_soul = soul
 
         for item in ast.walk(node):
-            self._detect_model(item, soul)
             self._detect_senses_node(item, soul)
             self._detect_loops(item, soul)
             self._detect_queues(item, soul)
             self._detect_heal(item, soul)
 
+        self._detect_model(node, soul)
         soul.raw_statements = len(list(ast.walk(node)))
 
         if soul.model or (soul.senses and soul.has_loop):
@@ -217,40 +236,66 @@ class PythonAnalyzer(ast.NodeVisitor):
 
         self._current_soul = None
 
-    def _detect_model(self, node: ast.AST, soul: DetectedSoul) -> None:
-        if soul.model:
-            return
+    def _text(self, node: Any) -> Optional[str]:
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
-            val = node.value.lower()
-            for pattern, (model, tier) in MODEL_PATTERNS.items():
-                if pattern in val:
-                    soul.model = model
-                    soul.tier = tier
-                    return
-        if isinstance(node, ast.Attribute):
-            val = node.attr.lower()
-            for pattern, (model, tier) in MODEL_PATTERNS.items():
-                if pattern in val:
-                    soul.model = model
-                    soul.tier = tier
-                    return
+            return node.value
+        if isinstance(node, ast.Name):
+            return self._constants.get(node.id)
+        return None
+
+    def _detect_model(self, root: ast.AST, soul: DetectedSoul) -> None:
+        named: list[tuple[int, int, str]] = []
+        shaped: list[tuple[int, int, str]] = []
+
+        def add(name: Any, value: Any) -> None:
+            text = self._text(value)
+            if isinstance(name, str) and name.lower() in MODEL_NAMES and text:
+                named.append((value.lineno, value.col_offset, text))
+
+        for node in ast.walk(root):
+            if isinstance(node, ast.keyword):
+                add(node.arg, node.value)
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                    add(getattr(target, "attr", getattr(target, "id", None)), node.value)
+            elif isinstance(node, ast.Dict):
+                for key, value in zip(node.keys, node.values):
+                    add(getattr(key, "value", None), value)
+            elif isinstance(node, ast.arguments):
+                positional = node.posonlyargs + node.args
+                for arg, value in zip(positional[len(positional) - len(node.defaults):], node.defaults):
+                    add(arg.arg, value)
+                for arg, value in zip(node.kwonlyargs, node.kw_defaults):
+                    add(arg.arg, value)
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if MODEL_SHAPE.fullmatch(node.value) and re.search("[0-9]", node.value):
+                    shaped.append((node.lineno, node.col_offset, node.value))
+        found = list(dict.fromkeys(text for _, _, text in sorted(named or shaped)))
+        soul.models = found
+        if not found:
+            return
+        raw = found[0].strip()
+        model = _sanitize_model_name(raw) if _safe_model(raw) else "unknown"
+        if not _writable_model(model):
+            model = "unknown"
+        soul.model = model
+        providers = {self._root(name) for name in self.imports} & PROVIDERS
+        soul.tier = detect_tier({"model": raw if model != "unknown" else "",
+                                 "provider": providers.pop() if len(providers) == 1 else ""})
+
+    @staticmethod
+    def _root(name: str) -> str:
+        return name.split(".")[0].lower()
 
     def _detect_senses_node(self, node: ast.AST, soul: DetectedSoul) -> None:
         if not isinstance(node, ast.Call):
             return
-        call_chain = self._extract_call_chain(node)
-        if not call_chain:
+        chain = self._extract_call_chain(node)
+        if not chain or chain[0] not in self._aliases:
             return
-
+        called = ".".join([self._aliases[chain[0]], *chain[1:]]).lower() + "."
         for pattern, sense_name in SENSE_PATTERNS.items():
-            if sense_name in soul.senses:
-                continue
-            parts = pattern.lower().split(".")
-            chain_lower = [c.lower() for c in call_chain]
-            chain_str = ".".join(chain_lower)
-            if any(p in chain_str for p in parts):
-                soul.senses.append(sense_name)
-            elif any(p in chain_lower for p in parts):
+            if called.startswith(pattern.lower() + ".") and sense_name not in soul.senses:
                 soul.senses.append(sense_name)
 
     def _extract_call_chain(self, node: ast.Call) -> list[str]:
@@ -283,9 +328,18 @@ class PythonAnalyzer(ast.NodeVisitor):
                                 continue
                             if any(skip in fname.lower() for skip in ("queue", "client", "session", "anthropic", "lock", "semaphore", "event")):
                                 continue
-                            ftype = _infer_type(stmt.value)
-                            fdefault = _infer_default(stmt.value)
+                            soul.memory_fields = [f for f in soul.memory_fields if f[0] != fname]
+                            soul.lost_fields = [f for f in soul.lost_fields if f != fname]
+                            if not _is_name(fname):
+                                soul.lost_fields.append("a field whose name is not a NOUS name")
+                                continue
+                            if not _free_field(fname):
+                                soul.lost_fields.append(f"{fname} (a word of NOUS, not written)")
+                                continue
+                            ftype, fdefault, kept = _field(fname, stmt.value)
                             soul.memory_fields.append((fname, ftype, fdefault))
+                            if not kept:
+                                soul.lost_fields.append(fname)
 
     def _detect_loops(self, node: ast.AST, soul: DetectedSoul) -> None:
         if isinstance(node, ast.While):
@@ -313,13 +367,11 @@ class PythonAnalyzer(ast.NodeVisitor):
     def _detect_heal(self, node: ast.AST, soul: DetectedSoul) -> None:
         if isinstance(node, ast.ExceptHandler):
             if node.type:
-                exc_name = ""
-                if isinstance(node.type, ast.Name):
-                    exc_name = node.type.id
-                elif isinstance(node.type, ast.Attribute):
-                    exc_name = node.type.attr
-                if exc_name:
-                    soul.heal_patterns.append(exc_name.lower())
+                caught = node.type.elts if isinstance(node.type, ast.Tuple) else [node.type]
+                for exc in caught:
+                    exc_name = getattr(exc, "attr", getattr(exc, "id", ""))
+                    if exc_name:
+                        soul.heal_patterns.append(exc_name.lower())
 
     def _scan_main_wiring(self, tree: ast.AST) -> None:
         for node in ast.walk(tree):
@@ -412,57 +464,102 @@ class PythonAnalyzer(ast.NodeVisitor):
             soul.confidence = min(score, 1.0)
 
 
-def _infer_type(node: ast.AST) -> str:
-    if isinstance(node, ast.Constant):
-        if isinstance(node.value, int):
-            return "int"
-        elif isinstance(node.value, float):
-            return "float"
-        elif isinstance(node.value, str):
-            return "string"
-        elif isinstance(node.value, bool):
-            return "bool"
-    elif isinstance(node, ast.List):
-        return "[string]"
-    elif isinstance(node, ast.Dict):
-        return "map"
-    elif isinstance(node, ast.Call):
-        if isinstance(node.func, ast.Name):
-            if node.func.id == "dict":
-                return "map"
-            elif node.func.id == "list":
-                return "[string]"
-            elif node.func.id == "set":
-                return "[string]"
-    return "string"
+# A name that is free as the first field can be a word of NOUS after a
+# default, so it is tried after each kind of default.
+_AROUND = ('memory { @: string = ""\n @: int = 0\n @: bool = true\n @: float = 0.0\n'
+           ' @: map = %{}\n @: [string] = []\n @: int = -1\n a: int = 0 }')
 
 
-def _infer_default(node: ast.AST) -> str:
-    if isinstance(node, ast.Constant):
-        if isinstance(node.value, str):
-            return f'"{node.value}"'
-        return str(node.value)
-    elif isinstance(node, ast.List):
-        return "[]"
-    elif isinstance(node, ast.Dict):
-        return "%{}"
-    elif isinstance(node, ast.Call):
-        if isinstance(node.func, ast.Name):
-            if node.func.id in ("dict", "list", "set"):
-                return "[]" if node.func.id != "dict" else "%{}"
-    return '""'
+@lru_cache(maxsize=4096)
+def _free_field(name: str) -> bool:
+    from parser import parse_nous
+    try:
+        parse_nous(f"soul A {{ {_AROUND.replace('@', name)} }}")
+    except Exception:
+        return False
+    return True
+
+
+_SECRET_NAME = re.compile(r"(?:^|_)(?:token|passwd|passphrase|credentials?|private_key)(?:$|_)",
+                          re.ASCII | re.IGNORECASE)
+_URL_LOGIN = re.compile(r"://[^/\s]*:[^/\s]*@")
+
+
+def _secret(name: str, text: str) -> bool:
+    return bool(_SENSITIVE_WORD.search(name) or _SECRET_NAME.search(name)
+                or _URL_LOGIN.search(text)
+                or any(_CREDENTIAL.search(part) for part in re.split(r"[^\w./:+-]+", text)))
+
+
+def _field(name: str, node: ast.AST) -> tuple[str, str, bool]:
+    """Type and default of a memory field, and whether the default is the
+    source's value. NOUS strings have no escapes, so a text that would
+    need one is not written."""
+    try:
+        value = ast.literal_eval(node)
+    except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id in ("dict", "list", "set")):
+            kind = ("map", "%{}") if node.func.id == "dict" else ("[string]", "[]")
+            return (*kind, not node.args and not node.keywords)
+        return "string", '""', False
+    if isinstance(value, bool):
+        return "bool", str(value).lower(), True
+    if isinstance(value, int):
+        return "int", str(value), True
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return "float", "0.0", False
+        return "float", _plain(value), True
+    if isinstance(value, str):
+        plain = value.isprintable() and '"' not in value and "\\" not in value
+        kept = plain and not _secret(name, value)
+        return "string", f'"{value}"' if kept else '""', kept
+    if isinstance(value, dict):
+        return "map", "%{}", not value
+    if isinstance(value, (list, set)):
+        return "[string]", "[]", not value
+    return "string", '""', False
 
 
 def _to_pascal(name: str) -> str:
     parts = name.replace("-", "_").split("_")
-    return "".join(p.capitalize() for p in parts if p)
+    return "".join(p[0].upper() + p[1:] for p in parts if p)
+
+
+def _name_souls(result: MigrationResult) -> None:
+    """Give each soul a NOUS name of its own; the routes follow."""
+    used: set[str] = set()
+    names: dict[str, str] = {}
+    kept = []
+    for soul in result.souls:
+        base = name = _to_pascal(soul.name)
+        if not _is_name(base):
+            result.warnings.append("skipped a class or function whose name is not a NOUS name")
+            continue
+        index = 1
+        while name.casefold() in used:
+            index += 1
+            name = f"{base}_{index}"
+        if index > 1:
+            result.warnings.append(f"{soul.name} meets another soul's name, renamed to {name}")
+        used.add(name.casefold())
+        names.setdefault(soul.name, name)
+        soul.name = name
+        kept.append(soul)
+    result.souls = kept
+    result.routes = [DetectedRoute(names[r.source], names[r.target], r.via) for r in result.routes
+                     if r.source in names and r.target in names]
 
 
 def generate_nous(result: MigrationResult) -> str:
     lines: list[str] = []
-    world_name = result.world_name or _to_pascal(result.source_file.stem)
+    world_name = result.world_name or _to_pascal(result.source_file.stem.replace(" ", "_"))
+    if not _is_name(world_name):
+        world_name = "Migrated"
+    file_name = "".join(c if c.isprintable() else " " for c in result.source_file.name)
 
-    lines.append(f"# {world_name}.nous — Auto-migrated from {result.source_file.name}")
+    lines.append(f"# {world_name}.nous — Auto-migrated from {file_name}")
     lines.append(f"# Detected: {len(result.souls)} souls, {len(result.routes)} routes")
     lines.append("# Review all generated code before use")
     lines.append("")
@@ -485,23 +582,19 @@ def generate_nous(result: MigrationResult) -> str:
         msg_pairs.append((route.source, msg_name))
 
     for soul in result.souls:
-        soul_name = _to_pascal(soul.name)
+        soul_name = soul.name
         lines.append(f"soul {soul_name} {{")
 
-        model = soul.model or "gemini-flash"
-        tier = soul.tier or "Tier2"
-        lines.append(f"    mind: {model} @ {tier}")
+        lines.append(f"    mind: {soul.model or 'unknown'} @ {soul.tier}")
 
         if soul.senses:
-            senses_str = ", ".join(soul.senses[:10])
+            senses_str = ", ".join(soul.senses)
             lines.append(f"    senses: [{senses_str}]")
 
         if soul.memory_fields:
             lines.append("")
             lines.append("    memory {")
             for fname, ftype, fdefault in soul.memory_fields:
-                if fname.startswith("_"):
-                    continue
                 lines.append(f"        {fname}: {ftype} = {fdefault}")
             lines.append("    }")
 
@@ -514,7 +607,7 @@ def generate_nous(result: MigrationResult) -> str:
         if is_listener:
             for route in result.routes:
                 if route.target == soul.name or route.target == soul_name:
-                    src_pascal = _to_pascal(route.source)
+                    src_pascal = route.source
                     msg_name = f"{route.source}Signal"
                     lines.append(f"        let signal = listen {src_pascal}::{msg_name}")
             lines.append("        # TODO: implement processing logic")
@@ -537,17 +630,18 @@ def generate_nous(result: MigrationResult) -> str:
         lines.append("        temperature: 0.3 ~ [0.1, 0.9]")
         lines.append("    }")
 
-        if soul.heal_patterns:
-            lines.append("")
-            lines.append("    heal {")
-            heal_set = set(soul.heal_patterns)
-            if "timeout" in heal_set or "timeouterror" in heal_set:
-                lines.append("        on timeout => retry(3, exponential)")
-            if "connectionerror" in heal_set or "httperror" in heal_set:
-                lines.append("        on api_error => retry(2, exponential)")
-            if not heal_set & {"timeout", "timeouterror", "connectionerror", "httperror"}:
-                lines.append("        on timeout => retry(2, exponential)")
-            lines.append("    }")
+        lines.append("")
+        lines.append("    heal {")
+        heal_set = set(soul.heal_patterns)
+        if not heal_set:
+            lines.append("        # the source has no error handling; NOUS requires a heal block")
+        if "timeout" in heal_set or "timeouterror" in heal_set:
+            lines.append("        on timeout => retry(3, exponential)")
+        if "connectionerror" in heal_set or "httperror" in heal_set:
+            lines.append("        on api_error => retry(2, exponential)")
+        if not heal_set & {"timeout", "timeouterror", "connectionerror", "httperror"}:
+            lines.append("        on timeout => retry(2, exponential)")
+        lines.append("    }")
 
         lines.append("}")
         lines.append("")
@@ -555,18 +649,22 @@ def generate_nous(result: MigrationResult) -> str:
     if result.routes:
         lines.append("nervous_system {")
         for route in result.routes:
-            src = _to_pascal(route.source)
-            tgt = _to_pascal(route.target)
-            lines.append(f"    {src} -> {tgt}")
+            lines.append(f"    {route.source} -> {route.target}")
         lines.append("}")
         lines.append("")
 
     return "\n".join(lines)
 
 
-def migrate_python(source: Path, output: Optional[Path] = None) -> MigrationResult:
-    code = source.read_text(encoding="utf-8")
-    tree = ast.parse(code, filename=str(source))
+def migrate_python(source: Path, output: Optional[Path] = None, *,
+                   force: bool = False) -> MigrationResult:
+    """Read a Python file, never run it. The program is checked before it
+    is written; with no soul found nothing is written."""
+    try:
+        tree = ast.parse(source.read_bytes(), filename=source.name)
+    except (SyntaxError, ValueError, RecursionError, MemoryError) as exc:
+        raise MigrationRefused(f"{source.name} is not readable Python "
+                               f"({type(exc).__name__}); nothing written") from None
 
     analyzer = PythonAnalyzer(source)
     analyzer.analyze(tree)
@@ -575,22 +673,31 @@ def migrate_python(source: Path, output: Optional[Path] = None) -> MigrationResu
         source_file=source,
         souls=analyzer.souls,
         routes=analyzer.routes,
-        world_name=_to_pascal(source.stem),
+        world_name=_to_pascal(source.stem.replace(" ", "_")),
         imports_found=analyzer.imports,
         env_vars=analyzer.env_vars,
     )
+    _name_souls(result)
 
     if not result.souls:
-        result.warnings.append("No soul candidates detected in source")
+        result.warnings.append("No soul candidates detected in source; nothing written")
+        return result
 
-    low_confidence = [s for s in result.souls if s.confidence < 0.3]
-    for s in low_confidence:
-        result.warnings.append(f"Low confidence ({s.confidence:.0%}) for soul '{s.name}' — review carefully")
+    for s in result.souls:
+        if s.confidence < 0.3:
+            result.warnings.append(f"Low confidence ({s.confidence:.0%}) for soul '{s.name}' — review carefully")
+        if s.model in ("", "unknown"):
+            why = "no model found" if not s.models else "no model written, its name is not a NOUS name"
+            result.warnings.append(f"{s.name}: {why}, wrote unknown")
+        elif len(s.models) > 1:
+            result.warnings.append(f"{s.name}: {len(s.models)} models in the source, wrote the first, {s.model}")
+        if s.lost_fields:
+            result.warnings.append(f"{s.name}: memory without its value: {', '.join(s.lost_fields)}")
 
     result.nous_source = generate_nous(result)
-
+    check_program(result.nous_source, [s.name for s in result.souls])
     if output:
-        output.write_text(result.nous_source, encoding="utf-8")
+        write_program(output, result.nous_source, force=force, source=source)
 
     return result
 
@@ -610,7 +717,7 @@ def print_migration_report(result: MigrationResult) -> None:
         for s in result.souls:
             wake = "LISTENER" if s.has_queue_get else "HEARTBEAT"
             model_info = f"{s.model} @ {s.tier}" if s.model else "undetected"
-            print(f"  {_to_pascal(s.name):20s} | {s.source_type:10s} | {model_info:25s} | {wake:10s} | confidence: {s.confidence:.0%}")
+            print(f"  {s.name:20s} | {s.source_type:10s} | {model_info:25s} | {wake:10s} | confidence: {s.confidence:.0%}")
             if s.senses:
                 print(f"    senses: {', '.join(s.senses)}")
             if s.memory_fields:
@@ -619,11 +726,12 @@ def print_migration_report(result: MigrationResult) -> None:
     if result.routes:
         print("\nDetected Routes:")
         for r in result.routes:
-            print(f"  {_to_pascal(r.source)} -> {_to_pascal(r.target)}")
+            print(f"  {r.source} -> {r.target}")
 
     if result.warnings:
         print("\nWarnings:")
         for w in result.warnings:
             print(f"  ⚠ {w}")
 
-    print(f"\nGenerated: {len(result.nous_source.splitlines())} lines of .nous")
+    if result.ok:
+        print(f"\nGenerated: {len(result.nous_source.splitlines())} lines of .nous")

@@ -4,6 +4,50 @@
 
 ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
 
+### Changed  <!-- __s524_changelog_migrate_v1__ -->
+
+These change what `nous migrate` does or writes:
+
+- It checks its program with the parser and the validator, and that the
+  souls are the source's own, before it writes. If a check fails it writes
+  nothing and exits 1. 16.0.0 wrote programs that `nous validate` refuses
+  and exited 0.
+- It does not replace an existing file; `--force` does. The source is never
+  the output. A failed migration leaves the output as it was; 16.0.0
+  replaced it.
+- One YAML or TOML file gives a whole program, with a world. 16.0.0 gave a
+  soul alone, which does not validate.
+- From Python, `mind` is the model named in the source, or `unknown`.
+  16.0.0 wrote a likeness: `gpt-4o-mini` became `gpt-4o`, `gpt-5` became
+  `gemini-flash`. A claude model is Tier0A only where the file imports
+  `anthropic` and no other provider.
+- From Python, a sense is written for a call of the library itself.
+  16.0.0 took `cfg.get()` for `http_get`. `HTTPClient` keeps its capitals.
+- All tools are written, not the first ten. A temperature up to 2 or a
+  max_tokens outside the gene's range is kept and the range opened; a value
+  that is no usable number gives the default. Each is said on stderr.
+- Top-level keys that are not migrated are named on stderr. A file that
+  holds several agents, such as CrewAI's `agents.yaml`, is refused, as is a
+  YAML file that is empty or not a mapping.
+- A comment, `nous-migration-v1`, keeps the source's model and provider,
+  and a warning says when the tier does not fit the provider. A model that
+  is a list, that has the shape of a key, or that holds quotes, a tab or
+  more than 256 characters becomes `unknown`.
+
+### Security
+
+- A string in a Python source could write souls of its own into the
+  program: the default of a memory field was not escaped. The 9.0.0 fix
+  (PKG001) covered YAML and TOML only.
+- From Python, a string that has the shape of a key, a login in a URL, or a
+  name such as `api_key` or `password` is not copied into the program. A
+  secret in a field with another name and no known shape still is.
+
+### Fixed
+
+- NOUS imports on pydantic 2.0.0, which its metadata allows, and gives no
+  `model_` namespace warning before 2.10.
+
 
 ## [16.0.0]  <!-- __s523_changelog_v16_0_0__ -->
 
