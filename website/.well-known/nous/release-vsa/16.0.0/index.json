@@ -1,0 +1,92 @@
+{
+  "artifacts": [
+    {
+      "kind": "release_vsa_dsse",
+      "name": "nous_lang-16.0.0.build-vsa.intoto.json",
+      "sha256": "6b2a4fcf758ef2d6f3766c77a044599f56981b4567f9476e78bd44be93982ae4",
+      "url": "https://nous-lang.org/.well-known/nous/release-vsa/16.0.0/nous_lang-16.0.0.build-vsa.intoto.json"
+    },
+    {
+      "kind": "offline_verifier",
+      "name": "verify_build_vsa_offline.py",
+      "sha256": "cca57a4cdc84a40873afe6819bb8103a0d80abc96bbb80ceb7e8f79661e7ad41",
+      "url": "https://nous-lang.org/.well-known/nous/release-vsa/16.0.0/verify_build_vsa_offline.py",
+      "verifierKeyPinned": "E3FNG9zFMRjhg/iVkOu9K3gH5mmG6Uwvdy8EvwHsYVo="
+    },
+    {
+      "kind": "release_verifier_key",
+      "name": "release-verifier-key.json",
+      "sha256": "e9cd1a34cc8c64329d99c96155b4b81afeca307c1dc024b84a078aa35b21a604",
+      "url": "https://nous-lang.org/.well-known/nous/release-vsa/16.0.0/release-verifier-key.json"
+    },
+    {
+      "kind": "wheel",
+      "name": "nous_lang-16.0.0-py3-none-any.whl",
+      "sha256": "55d51d6ca53c9ccb8c8684f4441ce5b32ed5bbdfbc3ea57a39d7764727104ab8",
+      "source": "pypi",
+      "url": "https://pypi.org/project/nous-lang/16.0.0/"
+    },
+    {
+      "kind": "sdist",
+      "name": "nous_lang-16.0.0.tar.gz",
+      "sha256": "841f089b841440750a500f6faf507045075a2a856eaa73e736902cf3de5af2e4",
+      "source": "pypi",
+      "url": "https://pypi.org/project/nous-lang/16.0.0/"
+    },
+    {
+      "kind": "federation_build_leg",
+      "payloadSha256": "38452c0cb858c23242d9d4d928622c7f453834db5b1b43bea56fddd83748659d",
+      "predicateType": "https://slsa.dev/provenance/v1",
+      "uri": "https://api.github.com/repos/contrario/nous/attestations/sha256:55d51d6ca53c9ccb8c8684f4441ce5b32ed5bbdfbc3ea57a39d7764727104ab8"
+    },
+    {
+      "kind": "federation_publish_leg",
+      "name": "nous_lang-16.0.0-py3-none-any.whl",
+      "payloadSha256": "85ad8511456ae6fbec2b10a76fe5b4ce5daf50aca4acb6b702f2bd8ba51aa101",
+      "predicateType": "https://docs.pypi.org/attestations/publish/v1",
+      "uri": "https://pypi.org/integrity/nous-lang/16.0.0/nous_lang-16.0.0-py3-none-any.whl/provenance"
+    },
+    {
+      "kind": "federation_publish_leg",
+      "name": "nous_lang-16.0.0.tar.gz",
+      "payloadSha256": "58cb32d431fb10dde436dbf0a0dd203a06dbd3ed4c6a68cf3e3e4ee1f61f3f51",
+      "predicateType": "https://docs.pypi.org/attestations/publish/v1",
+      "uri": "https://pypi.org/integrity/nous-lang/16.0.0/nous_lang-16.0.0.tar.gz/provenance"
+    },
+    {
+      "anchoredDigestSha256": "56a51c3452780f3900bdfe922b7f3d7b13a207f2e324f49196e3e000e123b8f4",
+      "boundary": "EVIDENCES public, append-only, RFC3161-timestamped inclusion of the VSA payload digest in the Rekor v2 transparency log. The bundle is self-contained: it carries the RFC6962 inclusion proof, the C2SP signed-note checkpoint, and the RFC3161 timestamp token, and is verifiable fully offline with cryptography + Python stdlib only. It PROVES nothing (no Z3/Farkas leg). The evidence layer is a monitor, not a guard.",
+      "entryKind": "hashedrekord/0.0.2",
+      "kind": "rekor_v2_transparency_log",
+      "leafHash": "838f551cb29f076fb97ccf468b40e3bcc6d49eddc6ad02937767e77dc47cf30a",
+      "logIndex": 430609400,
+      "name": "nous_lang-16.0.0.rekor-v2-bundle.json",
+      "rekorShard": "https://log2025-1.rekor.sigstore.dev",
+      "rfc3161GenTime": "2026-12-29T00:41:10Z",
+      "sha256": "8ca8671e30fd290b68b657701fef8b892242b07eab2f22ebe33c6a72f1f5a2ab",
+      "treeSize": 430609798,
+      "url": "https://nous-lang.org/.well-known/nous/release-vsa/16.0.0/nous_lang-16.0.0.rekor-v2-bundle.json"
+    }
+  ],
+  "boundary": "This release VSA EVIDENCES that the NOUS release operator verified, with standard Sigstore tooling, that these exact published wheel and sdist bytes carry a SLSA build provenance (keyless GitHub Actions, Fulcio/Rekor) and a PEP 740 PyPI publish attestation, both naming these bytes, at SLSA Build Level 2. It is an operator-key root ALONGSIDE the federation roots; it is not a second build. The offline verifier checks the operator signature and re-derives the subject digests, but does NOT re-derive the named federation attestations (toolchain tier: fetch + Sigstore). It PROVES nothing (no Z3/Farkas leg). The evidence layer is a monitor, not a guard.",
+  "buildIdentity": {
+    "buildType": "https://actions.github.io/buildtypes/workflow/v1",
+    "builderId": "https://github.com/contrario/nous/.github/workflows/release.yml@refs/tags/v16.0.0",
+    "path": ".github/workflows/release.yml",
+    "ref": "refs/tags/v16.0.0",
+    "repository": "https://github.com/contrario/nous",
+    "sourceCommit": "4a000325d212e15db4b69dd9c775a3c6b8b80fbd"
+  },
+  "emittedAt": "2026-12-29T00:41:10Z",
+  "policyDigest": "a128c9736ba28b191463f0a031063653d04f486019f7191e56126bccc6095bde",
+  "policyId": "https://nous-lang.org/policy/release-federation-l2/v1",
+  "schema": "nous.release_vsa.index.v1",
+  "verifiedLevels": [
+    "SLSA_BUILD_LEVEL_2"
+  ],
+  "verifierId": "https://nous-lang.org/verifiers/release-operator/v1",
+  "verifierKeyid": "66969a4ebc65b0c5f00aa6d93c55e8a3a30d461ffe073caa93d8ea4d5d7898fd",
+  "verifierPublicKeyRaw": "E3FNG9zFMRjhg/iVkOu9K3gH5mmG6Uwvdy8EvwHsYVo=",
+  "version": "16.0.0",
+  "vsaPayloadSha256": "56a51c3452780f3900bdfe922b7f3d7b13a207f2e324f49196e3e000e123b8f4"
+}
