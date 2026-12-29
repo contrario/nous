@@ -101,7 +101,7 @@ class RemedyApplication(BaseModel):  # __s111_u4_remedy_model_v1__
 
 
 class InferenceReceipt(BaseModel):  # __s145_u2_inference_receipt_class_v1__
-    model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
+    model_config = ConfigDict(strict=True, extra="forbid", frozen=True, protected_namespaces=())
 
     receipt_schema_version: int = Field(default=RECEIPT_SCHEMA_VERSION)
     scheme: Literal["pinned_tee_key_v1", "phala_response_sig_v1"]  # __s146_u2_scheme_v1__
