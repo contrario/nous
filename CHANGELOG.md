@@ -4,7 +4,10 @@
 
 ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
 
-### Changed  <!-- __s524_changelog_migrate_v1__ -->
+
+## [17.0.0]  <!-- __s524_changelog_v17_0_0__ -->
+
+### Changed
 
 These change what `nous migrate` does or writes:
 
