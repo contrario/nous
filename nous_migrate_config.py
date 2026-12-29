@@ -122,8 +122,9 @@ _SOURCE_MODEL = re.compile(r"[A-Za-z0-9_\u0370-\u03FF][A-Za-z0-9_.:/+\u0370-\u03
 _PROVIDER = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 
 
+# __s524_sk_name_v1__ sk is Slovak too: a key has a run of 16 after it.
 _CREDENTIAL = re.compile(
-    r"(?:^|[./:+_-])(?:sk[-_]|gh[pousr]_|github_pat_|hf_|xox[baprs]-|"
+    r"(?:^|[./:+_-])(?:sk[-_][\w-]*?[A-Za-z0-9]{16}|gh[pousr]_|github_pat_|hf_|xox[baprs]-|"
     r"glpat-|AIza[\w-]{30}|(?:AKIA|ASIA)[A-Z0-9]{16}|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+)",
     re.ASCII | re.IGNORECASE,
 )

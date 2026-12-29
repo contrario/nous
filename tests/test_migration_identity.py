@@ -172,3 +172,24 @@ def test_word_only_in_namespace_is_not_recorded(capsys):
     text = config_to_soul({"model": "secret/demo"}, "worker")
     assert "mind: demo" in text and not identities(text)
     assert "Worker: model identity omitted" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("raw,mind", [
+    ("Helsinki-NLP/opus-mt-sk-en", "opus-mt-sk-en"),
+    ("org/whisper-small-sk-v2", "whisper-small-sk-v2"),
+    ("risk-sk-7b", "risk-sk-7b"),
+])
+def test_sk_inside_a_name_is_not_a_key(raw, mind, capsys):  # __s524_sk_name_v1__
+    text = config_to_soul({"model": raw, "provider": "huggingface"}, "demo")
+    assert parse_nous(text).souls[0].mind.model == mind
+    assert identities(text) == [{"model": raw, "provider": "huggingface"}]
+    assert "invalid" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("prefix", ["sk-", "sk_live_", "sk-proj-", "sk-ant-api03-",
+                                    "sk-or-v1-", "org/sk-"])
+def test_sk_keys_are_still_replaced(prefix, capsys):
+    body = "aB3dE5gH7jK9mN1pQ2rS4tU6vW8xY0zA"
+    text = config_to_soul({"model": prefix + body}, "demo")
+    assert "mind: unknown" in text
+    assert body not in text + capsys.readouterr().err
