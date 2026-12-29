@@ -102,7 +102,7 @@ def _model_source(value: Any) -> tuple[Any, list[Any]]:
             return None, providers
         seen.add(id(value))
         if "provider" in value:
-            providers.append(_provider_name(value["provider"]))
+            providers.append(value["provider"])
         choices = [value[k] for k in keys if k in value]
         if not choices:
             return None, providers
@@ -132,20 +132,59 @@ def _safe_model(raw: Any) -> bool:
             and "//" not in raw and not _CREDENTIAL.search(raw))
 
 
-def _identity_note(config: dict, name: str, model: str) -> str | None:
-    raw, nested = _model_source(config.get("model", config.get("llm")))
+def _review_tier(name: str, tier: str, raw: str, model: str,
+                 providers: list[str], nested: bool, alias_conflict: bool) -> None:
+    try:
+        from bridge import TIER_MAP
+    except ModuleNotFoundError:
+        _warn(f"{name}: review tier {tier} (tier-review-unavailable)")
+        return
+
+    route = TIER_MAP[tier]["provider"]
+    declared = {value.lower() for value in providers}
+    examples = sorted(key for key, entry in TIER_MAP.items()
+                      if raw in entry["models"] or model in entry["models"])
+    reasons = []
+    if alias_conflict or len(declared) > 1:
+        reasons.append("provider-conflict")
+    if declared - {route}:
+        reasons.append("provider-mismatch")
+    if examples and tier not in examples:
+        reasons.append("example-tier=" + ",".join(examples))
+    if not declared and not examples:
+        reasons.append("provider-unconfirmed")
+    if raw != model:
+        reasons.append("normalized-model")
+    if nested:
+        reasons.append("nested-provider")
+    if reasons:
+        _warn(f"{name}: review tier {tier} -> {route} ({', '.join(reasons)})")
+
+
+def _conflicting_aliases(value: Any) -> bool:
+    if not isinstance(value, dict) or "name" not in value or "provider" not in value:
+        return False
+    name, alias = value["name"], value["provider"]
+    return not (isinstance(name, str) and isinstance(alias, str)
+                and name.lower() == alias.lower())
+
+
+def _identity_note(config: dict, name: str, model: str, tier: str) -> str | None:
+    raw, sources = _model_source(config.get("model", config.get("llm")))
+    nested = [_provider_name(source) for source in sources]
     provider = _provider_name(config.get("provider"))
     providers = nested + ([provider] if "provider" in config else [])
     if not _safe_model(raw) or any(
         not isinstance(v, str) or not _PROVIDER.fullmatch(v) or _CREDENTIAL.search(v)
         for v in providers
     ):
-        _warn(f"{name}: model identity omitted, review source identifiers")
+        _warn(f"{name}: model identity omitted, review tier {tier} (identity-omitted)")
         return None
+    conflict = (_conflicting_aliases(config.get("provider"))
+                or any(_conflicting_aliases(source) for source in sources))
+    _review_tier(name, tier, raw, model, providers, bool(nested), conflict)
     if raw == model and not providers:
         return None
-    if raw != model or nested:
-        _warn(f"{name}: review model normalization and provider before use")
     identity: dict[str, Any] = {"model": raw, "provider": provider}
     if nested:
         identity["nested_providers"] = nested
@@ -231,7 +270,7 @@ def config_to_soul(config: dict, agent_id: str, *, used: set[str] | None = None)
 
     lines = []
     lines.append(f"soul {name} {{")
-    note = _identity_note(config, name, model)
+    note = _identity_note(config, name, model, tier)
     if note:
         lines.append(note)
     lines.append(f"    mind: {model} @ {tier}")
