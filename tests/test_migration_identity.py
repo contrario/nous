@@ -131,3 +131,44 @@ def test_missing_model_has_no_invented_source(capsys):
     text = config_to_soul({"provider": "openai"}, "demo")
     assert not identities(text)
     assert "omitted" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("word", ["password", "secret", "api-key", "access-token"])
+def test_sensitive_word_preserves_model_without_comment(word, capsys):
+    model = f"{word}-reset-llm"
+    text = config_to_soul({"model": f"acme/{model}", "provider": "acme"}, "demo")
+    err = capsys.readouterr().err
+    assert parse_nous(text).souls[0].mind.model == model
+    assert not identities(text)
+    assert "Demo:" in err and "omitted" in err and model not in err
+
+
+def test_private_entry_diagnostics(capsys):
+    cfg = {"llm": {"primary": "PRIVATE?value"}, "tools": [None, "PRIVATE!", "valid"]}
+    text = config_to_soul(cfg, "agent_x")
+    err = capsys.readouterr().err
+    assert "AgentX: invalid llm.primary" in err
+    assert "AgentX: dropped tool #2" in err
+    assert "PRIVATE" not in err + text
+    assert "senses: [valid]" in text
+
+
+def test_invalid_model_diagnostic_identifies_agent(capsys):
+    config_to_soul({"model": "PRIVATE?value"}, "demo")
+    err = capsys.readouterr().err
+    assert "Demo: invalid model" in err and "PRIVATE" not in err
+
+
+@pytest.mark.parametrize("token", ["github_pat_" + "Z" * 40, "AIza" + "A" * 35])
+def test_token_namespace_still_replaced(token, capsys):
+    text = config_to_soul({"model": token + "/test"}, "agent_x")
+    err = capsys.readouterr().err
+    assert "mind: unknown" in text and not identities(text)
+    assert "AgentX: invalid model" in err
+    assert token not in text + err
+
+
+def test_word_only_in_namespace_is_not_recorded(capsys):
+    text = config_to_soul({"model": "secret/demo"}, "worker")
+    assert "mind: demo" in text and not identities(text)
+    assert "Worker: model identity omitted" in capsys.readouterr().err

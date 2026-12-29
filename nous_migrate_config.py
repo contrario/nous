@@ -93,7 +93,7 @@ def _provider_name(value: Any) -> Any:
     return value
 
 
-def _model_source(value: Any) -> tuple[Any, list[Any]]:
+def _model_source(value: Any, path: list[str] | None = None) -> tuple[Any, list[Any]]:
     providers = []
     keys = ("model", "primary", "name", "id")
     seen: set[int] = set()
@@ -103,10 +103,13 @@ def _model_source(value: Any) -> tuple[Any, list[Any]]:
         seen.add(id(value))
         if "provider" in value:
             providers.append(value["provider"])
-        choices = [value[k] for k in keys if k in value]
+        choices = [k for k in keys if k in value]
         if not choices:
             return None, providers
-        value = next((v for v in choices if isinstance(v, str)), choices[0])
+        key = next((k for k in choices if isinstance(value[k], str)), choices[0])
+        if path is not None:
+            path.append(key)
+        value = value[key]
     return value.strip(" ") if isinstance(value, str) else value, providers
 
 
@@ -121,8 +124,11 @@ _PROVIDER = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 
 _CREDENTIAL = re.compile(
     r"(?:^|[./:+_-])(?:sk[-_]|gh[pousr]_|github_pat_|hf_|xox[baprs]-|"
-    r"glpat-|AIza[\w-]{30}|(?:AKIA|ASIA)[A-Z0-9]{16}|eyJ[\w-]+\.eyJ|"
-    r"(?:api[_-]?key|password|secret|access[_-]?token)[:_-])",
+    r"glpat-|AIza[\w-]{30}|(?:AKIA|ASIA)[A-Z0-9]{16}|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+)",
+    re.ASCII | re.IGNORECASE,
+)
+_SENSITIVE_WORD = re.compile(
+    r"(?:^|[./:+_-])(?:api[_-]?key|password|secret|access[_-]?token)(?=$|[./:+_-])",
     re.ASCII | re.IGNORECASE,
 )
 
@@ -174,9 +180,9 @@ def _identity_note(config: dict, name: str, model: str, tier: str) -> str | None
     nested = [_provider_name(source) for source in sources]
     provider = _provider_name(config.get("provider"))
     providers = nested + ([provider] if "provider" in config else [])
-    if not _safe_model(raw) or any(
+    if not _safe_model(raw) or _SENSITIVE_WORD.search(raw) or any(
         not isinstance(v, str) or not _PROVIDER.fullmatch(v) or _CREDENTIAL.search(v)
-        for v in providers
+        or _SENSITIVE_WORD.search(v) for v in providers
     ):
         _warn(f"{name}: model identity omitted, review tier {tier} (identity-omitted)")
         return None
@@ -209,29 +215,36 @@ def _sanitize_model_name(raw: str) -> str:
 
 
 def detect_model_name(config: dict) -> str:
+    return _detect_model_name(config, "")
+
+
+def _detect_model_name(config: dict, prefix: str) -> str:
     model_raw = config.get("model", config.get("llm", "unknown"))
-    model_str, _ = _model_source(model_raw)
+    path = ["model" if "model" in config else "llm"]
+    model_str, _ = _model_source(model_raw, path)
+    field = ".".join(path)
     if not _safe_model(model_str):
-        _warn("invalid model identifier, wrote unknown")
+        _warn(f"{prefix}invalid {field} identifier, wrote unknown")
         return "unknown"
     model = _sanitize_model_name(model_str)
     if _MODEL.fullmatch(model) is None or _CREDENTIAL.search(model):
-        _warn("invalid NOUS model name, wrote unknown")
+        _warn(f"{prefix}invalid {field} for NOUS, wrote unknown")
         return "unknown"
     return model
 
 
 def extract_tools(config: dict) -> list[str]:
+    return [tool for _, tool in _tool_entries(config)]
+
+
+def _tool_entries(config: dict):
     tools = config.get("tools", [])
     if isinstance(tools, list):
-        result = []
-        for t in tools:
-            if isinstance(t, str):
-                result.append(t)
-            elif isinstance(t, dict):
-                result.append(t.get("name", t.get("id", "")))
-        return result
-    return []
+        for index, tool in enumerate(tools, 1):
+            if isinstance(tool, str):
+                yield index, tool
+            elif isinstance(tool, dict):
+                yield index, tool.get("name", tool.get("id", ""))
 
 
 def config_to_soul(config: dict, agent_id: str, *, used: set[str] | None = None) -> str:
@@ -247,14 +260,14 @@ def config_to_soul(config: dict, agent_id: str, *, used: set[str] | None = None)
         if index > 1:
             _warn(f"duplicate soul {base} from {agent_id!r} renamed to {name}")
         used.add(name.casefold())
-    model = detect_model_name(config)
+    model = _detect_model_name(config, f"{name}: ")
     tier = detect_tier(config)
     tools = []
-    for t in extract_tools(config):
+    for index, t in _tool_entries(config):
         if _is_name(t):
             tools.append(t)
         else:
-            _warn("dropped tool: not a NOUS name")
+            _warn(f"{name}: dropped tool #{index}: not a NOUS name")
     temperature = config.get("temperature", config.get("temperature_default", 0.1))
     if not isinstance(temperature, (int, float)):
         temperature = 0.1
