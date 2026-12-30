@@ -37507,3 +37507,142 @@ document itself.
             daily check turns RED for the six entries dated 2026-12-21,
             refused from 2027-03-22. The next record: D524's own
             landing, the closing RULE 0 and the seal of the seat S524.
+
+  - S525 the number the operator gave the record of the release 18.0.0,
+    written by the seat S525: a declared block that did not stop the
+    action; where it is asked now; what a stop does to the soul; the
+    release in three places, its registry, its VSA and its cold audit;
+    the slips; what is owed
+
+    R24 GOVERNS EVERY VALUE BELOW. THIS RECORD WAS WRITTEN BY THE SEAT
+    S525, ON 12-30, from its own running log and evidence. A path that
+    starts s525/ names a file of S525's evidence, which its seal
+    carries. A value ON A or ON B was printed there by a command the
+    operator ran and pasted back; where no file is named the value
+    stands in the running log. Times are UTC, of 12-30. Each run,
+    control and readback below evidences; nothing here is a Z3 or
+    Farkas result.
+
+    D525-1  WHAT D524 DOES NOT HOLD. D524 landed as b1b9b782, on A at
+            00:19:37Z. S524's closing RULE 0 ON A at 01:16:52Z: 6574
+            passed, 11 skipped, FAILED_LEGS 0; its seal: 273 inner sums
+            of 273, read at this opening. The closing C2F of S524 gave
+            no output, being sent in one paste with a script that holds
+            an ssh; it now goes alone. The opening RULE 0 ON A at
+            01:37:19Z (s525/ona/r0_run.txt f9db468f): 21 rows of 21,
+            FAILED_LEGS 0. The number 525 counted free
+            (s525/numbers/rec525_out.txt 921dbd50), and 518 with it.
+
+    D525-2  THE OBJECT. D522-15 owed it: policies asked only while a
+            run is recorded, a memory field written before its policy
+            is asked, no model call past a gate. Measured on 17.0.0
+            with a stand-in for the network, the predictions written
+            first (s525/gap/gap_out.txt da845374, s525/gap/gap2_out.txt
+            8b481709): a declared block stopped the action in one case,
+            a sense in a world that records and has no topology.
+            Without a record the tool ran. With a topology nothing was
+            recorded either, and the validator was silent. A memory
+            field kept the refused value and the next cycle read it.
+            The dream and immune engines called their model with no
+            policy asked. After any stop the soul ended for good, and
+            with an immune_system the stop itself was sent to a model
+            as an error to mend. Nine blocking policies stand in seven
+            shipped .nous files; none stopped anything in a run.
+
+    D525-3  THE GATE AND THE RULING. The seat's Innovation Gate
+            (s525/gap/POLICY_GATE_INNOVATION_GATE.md e6cfef7c) called
+            it a repair and not a novelty: gates before an action are a
+            commodity. The operator ruled R1: after a stop the cycle
+            ends and the soul wakes at its next heartbeat or message,
+            for block and abort_cycle alike.
+
+    D525-4  WHAT IT DOES NOW. 885fe11b, 33 files, and ADR-0012, which
+            supersedes ADR-0010. A policy is asked before a sense runs,
+            before a memory field is written and before the runtime
+            calls a model, whether or not the run is recorded, and
+            under a topology. A stop is no error: no heal rule and no
+            immune engine receives it. A program that declares policies
+            does not start on a runtime that cannot ask them. nous run
+            asks in live mode only: a dry run calls no model, and the
+            API serves dry runs of sources of strangers. The validator
+            says where a stop leaves no event (PL010) and what no gate
+            covers (PL011). The evidence layer stays a monitor; this
+            gate is in the program's own process, and a tool that opens
+            its own connection is not held by it.
+
+    D525-5  HOW IT WAS CHECKED. 55 new tests; 37 of the first 50 were
+            red on 17.0.0. 27 mutants: 23 killed, the other four after
+            five tests more. The Gate's kill criteria held: a log of
+            17.0.0 replays to its end; of 59 generated programs 8
+            changed, those with policies; 0.09 ms a sense with 11
+            policies. The programs that ran on 17.0.0 and can now stop
+            are named in the CHANGELOG, and the number is a major one
+            for that.
+
+    D525-6  A, AND THE REGISTRY. d9f3e820, the release commit, ran
+            first in a clone ON A from 10:49Z, before main was pushed:
+            6629 passed, 11 skipped, FAILED_LEGS 0. main at 11:11:35Z;
+            the live tree, the install, three pages, and nous-api from
+            MainPID 1002838 to 492315 at 11:20:12Z. The registry: 224
+            entries, the body 2ed03de9 as computed before the build,
+            the seven digests of 18.0.0 equal to 17.0.0's, anchored at
+            log_index 462526073. a358d046 holds it; main at 12:18:03Z;
+            served, and read back from the public site, a8ba1b5a.
+
+    D525-7  THE DRY RUN, THE TAG, PYPI AND B. The dry run 52748468504
+            (s525/dr/log.txt 0214b47d): 17 of 17 as predicted, 6635
+            passed, 5 skipped. The tag v18.0.0, object 27df7efd to
+            a358d046, made and pushed from the operator's computer,
+            12:28:11Z. The release run 52749961087 (s525/relrun/log.txt
+            b4a4b189): the wheel 3a66aad9 and the sdist 06dad835, the
+            dry run's digests; the operator approved the publish in the
+            browser, uploaded 12:35Z. A clean install from PyPI: a
+            block on a sense, with no record, and the tool did not run.
+            B8 ON B at 12:40Z: the tree at a358d046, guard 59, the app
+            imported as nousapi before the restart, health 18.0.0,
+            MainPID 209604 to 439579.
+
+    D525-8  B9, THE RELEASE VSA, AND THE COLD AUDIT. Rehearsed on the
+            release's own tree with a throwaway key
+            (s525/b9/reh/out.txt 856b8499), Sigstore's root taken
+            offline there, its host being closed to the container; ON A
+            it was read from the network. B9a at 12:44:29Z: 18 of 18,
+            vsaPayloadSha256 ec02fb30. B9b (s525/b9/ona/b9b.txt
+            bee77911): log_index 463567417, tree_size 463568330, 21 of
+            21. The pack checked offline here (s525/b9l/vo_out.txt
+            fc6823f7): 11 of 11. 86e41d1d holds its twelve files and
+            the census test, 48; main at 12:57Z. Then, and before this
+            record, the landing and the cold audit of 18.0.0 ON B as
+            nobody at 13:04Z (s525/sitC/ona/all.txt 2bfbf86d): RESULT
+            5/5, AUDIT_RC 0. The commit of this record puts it in
+            Section 5 of docs/VERIFYING_A_RELEASE.md.
+
+    D525-9  THE SLIPS, MINE. The Gate measured the generated program
+            only; plain nous run is another runner, which was found
+            after the ruling and told in that turn, and the gate was
+            added there. A log line was refused for its length and the
+            push of a358d046 ran before it stood in the log; the act
+            was the one asked. A local build failed at its start and
+            was not seen for 18 minutes. The count first predicted for
+            the tests without node was 6579 and it is 6581, so the
+            floor is 6580. Two installs from PyPI into the container's
+            venv were named after they ran.
+
+    D525-10 WHAT IS OWED. For a Gate of their own: the API's chat,
+            /v1/chat, asks no policy; speak has no gate, nor has the
+            JavaScript target; the signed trace has no event for a
+            policy decision; a mitosis trigger on cycle_count never
+            fires in a program with no policies and no record. From
+            D524-12: the account of a migration, D524-10; a gene's
+            value given as a string; the bytecode nous compile leaves
+            beside its file; a listener under a topology; an import
+            that compiles; the five stdlib models with no price; and
+            the rest of D522-15. The cost guard waits. R10.102 and
+            R10.103 are not ready; R10.94 waits for the operator's
+            choice of provider. nous-langchain was not run against
+            18.0.0. The kits of this seat in /root on A, /root/s525_b3
+            and /root/s525_b9. Dates: gpt-4o-mini is refused from
+            2027-01-15; on 2027-03-01 the daily check turns RED for the
+            six entries dated 2026-12-21, refused from 2027-03-22. The
+            next record: D525's own landing, the closing RULE 0 and the
+            seal of the seat S525.
