@@ -4,7 +4,8 @@
 
 ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
 
-<!-- __s525_changelog_policy_gate_v1__ -->
+
+## [18.0.0]  <!-- __s525_changelog_v18_0_0__ -->
 
 ### Changed
 
