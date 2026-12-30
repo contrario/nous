@@ -37351,3 +37351,159 @@ document itself.
             six entries dated 2026-12-21, refused from 2027-03-22. The
             next record: D523's own landing, the closing RULE 0 and the
             seal of the seat S523.
+
+  - S524 the number the operator gave the record of the release 17.0.0,
+    written by the seat S524: two branches of the R10 lane read again;
+    a key pattern that met a language; a migrator that wrote what NOUS
+    refuses; the release in three places, its VSA and its cold audit;
+    the slips; what is owed
+
+    R24 GOVERNS EVERY VALUE BELOW. THIS RECORD WAS WRITTEN BY THE SEAT
+    S524, ON 12-30, from its own running log and evidence. A path that
+    starts s524/ names a file of S524's evidence, which its seal
+    carries. A value ON A or ON B was printed there by a command the
+    operator ran and pasted back; where no file is named the value
+    stands in the running log. Times are UTC. Each run, control and
+    readback below evidences; nothing here is a Z3 or Farkas result.
+
+    D524-1  WHAT D523 DOES NOT HOLD. D523 landed as 3cdcbb5e, on A at
+            01:03Z on 12-29. S523's seal, checked at the opening: 432
+            inner sums of 432. The opening RULE 0 ON A
+            (s524/ona/r0_run.txt ee077ce8): FAILED_LEGS 0; 20 rows of
+            21 held, the one DIFF the seat's own pattern, which wanted
+            a warning after the skipped count where A printed none; the
+            counts, 6420 and 11, were as predicted. The number 524
+            counted free before use (s524/numbers/rec524_out.txt
+            921d3003), and 518 with it. e72725d1 paid what D523-12
+            owed, the cold audit of 16.0.0 in Section 5 of
+            docs/VERIFYING_A_RELEASE.md.
+
+    D524-2  THE OBJECT, 12-29. S523 left, after its seal, a bundle
+            (37bb18f7) with two branches of the operator's lane with
+            ChatGPT: R10.99 and R10.100, what a migration keeps of a
+            model's name and provider; and model_id under pydantic's
+            namespaces. S523's view was that both could land as they
+            were. The operator asked for them to be looked at. Merged
+            on e72725d1 in the container: 6486 passed, 11 skipped; the
+            verifier digests equal to main's; pydantic 2.0.0, which the
+            metadata allows, fails on 16.0.0 and loads on the merge;
+            815 configurations on both sides, no crash and no private
+            value printed.
+
+    D524-3  A KEY PATTERN THAT MET A LANGUAGE. The new check for
+            credentials took sk- after any separator for a key. sk is
+            also Slovak, so Helsinki-NLP/opus-mt-sk-en became unknown,
+            where 16.0.0 kept it. 278633a6 asks for a run of 16 letters
+            or digits after the prefix (s524/rev/fix_sk.diff 4331167d).
+            The cost, said: a shorter sk- string is not taken for a
+            key.
+
+    D524-4  WHAT NOUS MIGRATE WROTE. The operator then made nous
+            migrate the object. Fifteen faults were predicted from the
+            code (s524/hunt/PRED_HUNT.txt 242e5063) and all fifteen
+            were met, in the released 16.0.0 too
+            (s524/hunt/base_hunt.txt 49f31fa6). From Python: a string
+            could write a soul of its own, which nous validate then
+            passed; a key was copied into the program; gpt-4o-mini
+            became gpt-4o and gpt-5 became gemini-flash; a dict's get()
+            was http_get. An existing file was replaced without a word,
+            also by a migration that failed. From YAML: tools after the
+            tenth were cut, a nan was written as a number, a file of
+            several agents gave one unknown soul. PKG001, closed in
+            9.0.0, had closed the YAML and TOML path only.
+
+    D524-5  WHAT IT DOES NOW. cd0273e3: the migrator parses and
+            validates its own program, and holds its souls to the
+            source's, before it writes; else it writes nothing and
+            exits 1. It replaces a file only with --force, and the
+            source never. What it does not carry at the top level it
+            names. Read, never run, on 2434 Python files of the
+            standard library and of installed packages: 16.0.0 wrote
+            1733 programs of which 149 validate; now 1716 of 1716 do.
+            That they validate does not say that they mean what the
+            source meant. 77 new tests, 70 of them red first; 21
+            mutants, 21 killed. Two limits stand: a secret in a field
+            with another name and no known shape is still copied, and a
+            value lost deeper in a YAML file is not named one by one.
+
+    D524-6  THE NUMBER 17.0.0. The object was named 16.1.0. A script
+            that writes the same file again now stops until it says
+            --force, so the operator took the seat's proposal of a
+            major number. 11a9248f: the version, the floor 6523, which
+            is the count without node, 6524, less one, and the notes.
+            The four commits of the R10 lane keep their author, Codex.
+
+    D524-7  THE SITTING AND THE REGISTRY, 12-29. ON A from 11:43Z
+            (s524/sitA/ona/all.txt 3f95ba6a): 6572 passed, 11 skipped
+            in a clone; then the live tree, the install, the app
+            imported as aetherlang before the restart, nous-api from
+            MainPID 3245352 to 1002838, and two pages. The registry:
+            217 entries, the seven of 17.0.0 equal to 16.0.0's, the
+            body 1de9db83 as computed before the build, anchored at
+            log_index 439894313, 12:09Z; 9eca9207, the registry
+            71389109 and its sidecar, served and read back from the
+            public site.
+
+    D524-8  THE DRY RUN, THE TAG, PYPI AND B, 12-29. The dry run
+            52520964922 (s524/dr/log.txt b9297377): 17 of 17 as
+            predicted, 6578 passed. The tag v17.0.0, object e3561832 to
+            9eca9207, made and pushed from the operator's computer,
+            13:22Z. The release run 52529832468 (s524/relrun/log.txt
+            14fc9528): the wheel 1ddd2ae9 and the sdist 96e9af18, the
+            dry run's bytes; the operator approved the publish in the
+            browser, uploaded 13:32Z. B8 ON B at 13:48Z: the tree at
+            9eca9207, guard 59, the app imported as nousapi before the
+            restart, health 17.0.0, MainPID 80609 to 209604.
+
+    D524-9  B9, THE RELEASE VSA, AND THE COLD AUDIT. Rehearsed on the
+            release's own tree with a throwaway key
+            (s524/b9/reh/out.txt 4ee44c4a). ON A, B9a: 18 of 18,
+            vsaPayloadSha256 9d5378f0; the rehearsal's payload with A's
+            time put in hashes to the same. B9b (s524/b9/ona/b9b.txt
+            32e321ce): log_index 442071645, tree_size 442071668, 21 of
+            21. The pack checked offline here (s524/b9l/vo_out.txt
+            9b36ed97): 11 of 11. 7ebc1cb5 holds its twelve files and
+            the census test, 47. Then, and before this record, the cold
+            audit of 17.0.0 ON B as nobody, 12-30 at 00:07Z
+            (s524/sitC/ona/all.txt 9f2df8e9): RESULT 5/5, AUDIT_RC 0.
+            The commit of this record puts it in Section 5 of
+            docs/VERIFYING_A_RELEASE.md.
+
+    D524-10 AN IDEA MEASURED, NOT BUILT. An account of a migration:
+            every value of the source stands as carried, changed or
+            dropped, and a separate checker changes the values one at a
+            time, migrates again, and sees which of them reach the
+            program. A prototype (s524/hunt/cf.py 4953dc5b), on four
+            samples of the seat's own: of 45 values 29 were lost unsaid
+            at 278633a6, before cd0273e3; it flagged 34, and five were
+            taken off by hand. A signed report of losses exists
+            elsewhere, from what the caller declares; one computed from
+            the source and run again offline was not found, in a short
+            search. It shows that a value has an effect, not that its
+            meaning was kept. It waits for an Innovation Gate.
+
+    D524-11 THE SLIPS, MINE. The seat wrote over a file of predictions
+            made by a turn it could not see, and its text is lost; the
+            predictions that decide stood in rec_num524.py, written
+            before the runs. main was pushed at 11a9248f before the
+            suite had run in a clone on A, which S523's order puts
+            first, and the operator was not told until after; the suite
+            then ran there before the live tree was touched. The first
+            run of the mutants stood on a red base and was void. Three
+            rehearsals of the sitting failed for the container's own
+            faults and not the kit's.
+
+    D524-12 WHAT IS OWED. For a Gate of their own: the account of
+            D524-10; a gene's value given as a string, such as nan,
+            passes the validator's range check; nous compile writes
+            bytecode into a __pycache__ beside its file, and in /tmp a
+            second user's compile then fails; and from D523-12 a
+            listener under a topology, an import that compiles, the
+            five stdlib models with no price, and the rest of D522-15.
+            R10.102 and R10.103 are not ready; R10.94 waits for the
+            operator's choice of provider. The kits of this seat in
+            /root on A, /root/s524_b3 and /root/s524_b9. Dates:
+            gpt-4o-mini is refused from 2027-01-15; on 2027-03-01 the
+            daily check turns RED for the six entries dated 2026-12-21,
+            refused from 2027-03-22. The next record: D524's own
+            landing, the closing RULE 0 and the seal of the seat S524.
