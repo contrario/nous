@@ -588,8 +588,8 @@ source -- that is the online `nous verify --smt` path. It does not prove
 your agent stayed within the declared estimates at runtime -- the signed
 execution trace evidences that. "Proves" stays reserved for Z3 and Farkas;
 the evidence layer is a monitor, not a guard. Runtime policy enforcement is
-separate: the runtime policy engine gates in record mode when a policy declares
-a blocking action (ADR-0010).
+separate: the runtime policy engine gates when a policy declares a blocking action
+(ADR-0012).
 
 **Exit codes.** `0` proven, `1` refuted, `2` precondition/error (file
 missing, not a cost-cap certificate, or `--manifest` binding failure).

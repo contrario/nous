@@ -514,6 +514,8 @@ class NousRuntime:
         self.rlog = RuntimeLog()
         self._noesis_engine = None
         self.trace_recorder = None  # __nous_runtime_trace_field_v1__
+        self.policy_ctx = None  # __s525_run_asks_v1__ a ReplayContext with an engine
+        self.policy_cycle = 0
 
     def _get_noesis(self) -> Any:
         if os.environ.get("NOUS_NOESIS") != "1":  # __s497_noesis_optin_v1__
@@ -559,6 +561,24 @@ class NousRuntime:
     def _trace_message(self, from_soul: str, action: "Optional[str]" = None) -> None:  # __s104_label_bind_trace_message_v1__
         if self.trace_recorder is not None:
             self.trace_recorder.record_message(from_soul, 0, action=action)
+
+    def _ask_policies(self, soul_name: str, tier: Any, system_prompt: str,
+                      query: str) -> tuple[str, str]:
+        """The prompts to send; raises InterventionError when a policy stops
+        the call. Each tier is asked by its own provider and model."""
+        if self.policy_ctx is None:
+            return system_prompt, query
+        sent = [{"role": "system", "content": system_prompt},
+                {"role": "user", "content": query}]
+        asked = self.policy_ctx.ask_llm(
+            soul_name, self.policy_cycle, tier.name, tier.model, sent, 0.0,
+            caller="run")
+        if len(asked) == len(sent):
+            return system_prompt, query
+        extra = asked[0]
+        if extra["role"] == "system":
+            return extra["content"] + "\n" + system_prompt, query
+        return system_prompt, extra["content"] + "\n" + query
 
     async def think(self, soul_name: str, query: str, system_prompt: str = "") -> str:
         soul = self.souls.get(soul_name)
@@ -610,7 +630,8 @@ class NousRuntime:
                 log.debug(f"[{soul_name}] Skipping paid tier {tier.name}")
                 continue
 
-            result = await tier.call(system_prompt, query)
+            system, user = self._ask_policies(soul_name, tier, system_prompt, query)
+            result = await tier.call(system, user)
 
             if result.get("success"):
                 cost = result.get("cost", 0.0)

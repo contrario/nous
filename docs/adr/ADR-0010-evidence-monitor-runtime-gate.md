@@ -1,6 +1,6 @@
 # ADR-0010: The evidence layer is a monitor; the runtime policy engine gates
 
-Status: Accepted
+Status: Superseded-by-ADR-0012
 
 Supersedes ADR-0005.
 
@@ -210,8 +210,12 @@ ADR-0005 is superseded, not corrected in place. Its record stands.
   deny behind it. The validator warns (PL008, PL009, PL010) when a declared
   blocking policy is one that no gate stops an action for, and nous
   verify-coverage prints ENFORCEABLE or DECLARED ONLY per policy.
+- S525: superseded by ADR-0012, which keeps legs 1 and 3 and removes the
+  record condition of leg 2.
 
 ## Still true?
+
+NO (S525). Superseded by ADR-0012.
 
 YES (S265, first entry).
 

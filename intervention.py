@@ -20,6 +20,11 @@ Actions (v4.7.0):
   block           -> audit event, raise InterventionBlocked
   abort_cycle     -> audit event, raise InterventionAborted
   inject_message  -> audit event + warning, pass (stub for Layer 4)
+
+A policy is asked whether or not the run is recorded; only the audit event
+needs a record, and without one a log line stands in its place. After a
+block or an abort_cycle the action does not run and the cycle ends; the
+soul wakes at its next heartbeat or message.  # __s525_policy_stop_v1__
 """
 from __future__ import annotations
 
@@ -65,11 +70,13 @@ GATE_PROBES: dict[str, frozenset[str]] = {
     "memory.write": frozenset({"field", "old", "new"}),
 }
 
-# Why a blocking policy on a gate does not stop the action of a program that
-# `nous run` generates. A gate leaves this table when that stops being true.
-_GATES_THAT_DO_NOT_STOP: dict[str, str] = {
-    "llm.request": "no generated program sends a model call through this gate",
-    "memory.write": "the field is already written when this gate asks",
+# Where each gate stands, for the label of nous verify-coverage. Each asks
+# before the action. `nous run` without --hot runs no sense and writes no
+# memory; its model calls ask at llm.request with --mode live.
+GATE_PLACES: dict[str, str] = {
+    "sense.invoke": "before the sense runs",
+    "llm.request": "before the model is called",
+    "memory.write": "before the field is written",
 }
 
 
@@ -111,17 +118,15 @@ def _signal_names(expr: Any, config: Any = None) -> set[str]:
 def policy_enforcement(policy: Any, world: Any) -> list[tuple[str, str]]:
     """Why a declared blocking policy does not stop what it names.
 
-    Returns (code, message) pairs; an empty list means that the gate asks the
-    policy before the action, in a program `nous run` generates. Static: it
-    reads the declaration and runs nothing.  # __s522_policy_enforcement_v1__
+    Returns (code, message) pairs; an empty list means that a gate asks the
+    policy before the action. Static: it reads the declaration and runs
+    nothing.  # __s522_policy_enforcement_v1__
     """
     if getattr(policy, "action", None) not in BLOCKING_ACTIONS:
         return []
     kind = getattr(policy, "kind", None)
     if kind and kind not in GATE_PROBES:
         return [("PL008", f"no gate has the kind '{kind}'")]
-    if kind in _GATES_THAT_DO_NOT_STOP:
-        return [("PL008", f"kind '{kind}': {_GATES_THAT_DO_NOT_STOP[kind]}")]
     out: list[tuple[str, str]] = []
     probes = ([GATE_PROBES[kind]] if kind else list(GATE_PROBES.values()))
     known = frozenset.intersection(*probes) | SIGNAL_BASE_NAMES
@@ -136,14 +141,42 @@ def policy_enforcement(policy: Any, world: Any) -> list[tuple[str, str]]:
             f"reading it is an error, and an error stops the action. There: "
             f"{', '.join(sorted(known - _SIGNAL_BUILTINS))}",
         ))
+    return out
+
+
+def _speaks(node: Any) -> bool:
+    """Whether a statement, or one inside it, sends a message."""
+    if isinstance(node, (list, tuple)):
+        return any(_speaks(x) for x in node)
+    if type(node).__name__ == "SpeakNode":
+        return True
+    fields = getattr(type(node), "model_fields", None)
+    return bool(fields) and any(_speaks(getattr(node, f, None)) for f in fields)
+
+
+def policy_limits(policy: Any, program: Any) -> list[tuple[str, str]]:
+    """What a blocking policy that a gate asks still does not do: leave an
+    event (PL010), or stop a message (PL011).  # __s525_policy_limits_v1__"""
+    if getattr(policy, "action", None) not in BLOCKING_ACTIONS:
+        return []
+    out: list[tuple[str, str]] = []
+    world = getattr(program, "world", None)
     replay = getattr(world, "replay", None)
-    if not (getattr(replay, "enabled", False)
-            and getattr(replay, "mode", "off") == "record"):
-        out.append((
-            "PL010",
-            "the world does not record (replay enabled, mode record), and "
-            "policies are asked only while it does",
-        ))
+    records = (getattr(replay, "enabled", False)
+               and getattr(replay, "mode", "off") == "record")
+    topology = getattr(program, "topology", None)
+    if records and topology is not None and getattr(topology, "servers", None):
+        out.append(("PL010", "a world with a topology does not record, though "
+                    "its replay block says so: a stop leaves a log line and "
+                    "no event"))
+    elif not records:
+        out.append(("PL010", "the world does not record (replay enabled, mode "
+                    "record): a stop leaves a log line and no event"))
+    if not getattr(policy, "kind", None) and any(
+            _speaks(getattr(soul, "instinct", None))
+            for soul in getattr(program, "souls", None) or []):
+        out.append(("PL011", "it has no kind, and no gate is asked before "
+                    "speak: it does not stop a message"))
     return out
 
 

@@ -4,6 +4,39 @@
 
 ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
 
+<!-- __s525_changelog_policy_gate_v1__ -->
+
+### Changed
+
+These can stop a program that ran on 17.0.0:
+
+- A policy is asked whether or not the run is recorded. 17.0.0 asked only in
+  a world with a `replay` block in mode `record`, and never under a
+  `topology`. A `block` or `abort_cycle` that was silent now stops. To see
+  what a policy would stop, set its action to `log_only` first.
+- A blocked `remember` is not written. 17.0.0 raised after the write.
+- The model calls of `dream_system`, of `immune_system` and of
+  `nous run --mode live` ask the `llm.request` policies, by the provider and
+  model of each call. A dry run asks none.
+- After a `block` or an `abort_cycle` the cycle ends and the soul wakes at
+  its next heartbeat or message. 17.0.0 stopped the soul for good. No heal
+  rule and no immune engine receives the stop.
+- In a program with policies `cycle_count` counts without a record, so a
+  mitosis trigger on it can fire.
+- A program that declares policies does not start on a runtime that cannot
+  ask them. `run_compiled_with_trace` refuses a run that a policy ended.
+- PL010 now says that a stop leaves no event. PL008 is only for a kind that
+  is no gate. PL011 is new: a blocking policy without a kind does not stop
+  `speak`. Compiling to JavaScript warns that the target asks no policy.
+
+Not covered: `speak`, the JavaScript target, the API's chat, and a tool that
+calls a model by itself. The signed trace has no event for a policy decision.
+
+### Fixed
+
+- In a program with policies the recorded old value of `remember x += ...` on
+  a list is the value before the write.
+
 
 ## [17.0.0]  <!-- __s524_changelog_v17_0_0__ -->
 

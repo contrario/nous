@@ -320,7 +320,7 @@ class DreamEngine:
             f"Keep response under 100 words. Only output JSON."
         )
 
-        response = await self._call_dream_llm(config, prompt)
+        response = await self._call_dream_llm(config, prompt, soul_name)
         if not response:
             return None
 
@@ -349,6 +349,7 @@ class DreamEngine:
         self,
         config: DreamConfig,
         prompt: str,
+        soul_name: str = "",
     ) -> Optional[str]:
         tier = config.dream_mind_tier
         tier_config = TIER_CONFIGS.get(tier)
@@ -372,6 +373,12 @@ class DreamEngine:
             api_key = os.environ.get(env_key, "")
             if not api_key:
                 continue
+            messages = [{"role": "user", "content": prompt}]
+            ctx = getattr(self._runtime, "replay_ctx", None)
+            if ctx is not None:  # __s525_dream_asks_v1__ outside the try: a stop ends it
+                messages = ctx.ask_llm(
+                    soul_name, 0, env_key.removesuffix("_API_KEY").lower(), model,
+                    messages, 0.0 if api_type == "anthropic" else 0.7, caller="dream")
             try:
                 async with httpx.AsyncClient(timeout=10.0) as client:
                     if api_type == "anthropic":
@@ -380,11 +387,14 @@ class DreamEngine:
                             "content-type": "application/json",
                             "anthropic-version": "2023-06-01",
                         }
+                        system = [m["content"] for m in messages if m["role"] == "system"]
                         payload = {
                             "model": model,
                             "max_tokens": 200,
-                            "messages": [{"role": "user", "content": prompt}],
+                            "messages": [m for m in messages if m["role"] != "system"],
                         }
+                        if system:
+                            payload["system"] = "\n".join(system)
                         resp = await client.post(url, json=payload, headers=headers)
                         data = resp.json()
                         return data["content"][0]["text"]
@@ -397,7 +407,7 @@ class DreamEngine:
                             "model": model,
                             "max_tokens": 200,
                             "temperature": 0.7,
-                            "messages": [{"role": "user", "content": prompt}],
+                            "messages": messages,
                         }
                         if "api.deepseek.com" in url:
                             payload["thinking"] = {"type": "disabled"}

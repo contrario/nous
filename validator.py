@@ -622,11 +622,12 @@ class NousValidator:
                     loc,
                 )
 
-            # PL008 to PL010, warnings: a policy no gate runs is still the
+            # PL008 to PL011, warnings: a policy no gate runs is still the
             # input of the coverage proof.
             # __s522_policy_enforcement_warnings_v1__
-            from intervention import policy_enforcement
-            for code, why in policy_enforcement(policy, self.program.world):
+            from intervention import policy_enforcement, policy_limits
+            for code, why in (policy_enforcement(policy, self.program.world)
+                              or policy_limits(policy, self.program)):
                 self.result.warn(
                     code,
                     f"Policy {policy.name} declares {policy.action}: {why}.",

@@ -23,6 +23,7 @@ from ast_nodes import (
     NousProgram, WorldNode, SoulNode, RouteNode, FanInNode, FanOutNode, LetNode,
     SpeakNode, GuardNode, SenseCallNode, ForNode, RememberNode, LawCost,
 )
+from intervention import InterventionError
 from parser import parse_nous_file
 from validator import validate_program
 from nous_runtime import NousRuntime
@@ -190,6 +191,14 @@ async def _run_listener_cycle(
                     await rt.speak(name, channel, {"from": name, "type": msg_type, "data": response[:200], "cycle": cycle}, event_label=event_label)
 
 
+def _policy_stop(rt: NousRuntime, soul: SoulNode, cycle: int,
+                 stop: InterventionError) -> None:
+    """The soul's cycle ends; the run goes on. The run log keeps the stop."""
+    log.warning(f"[{soul.name}] cycle {cycle} ended by a policy: {stop}")
+    rt.rlog.add({"type": "policy_stop", "soul": soul.name, "cycle": cycle,
+                 **stop.outcome.to_audit_data()})
+
+
 async def execute_program(
     program: NousProgram,
     mode: str = "dry-run",
@@ -227,6 +236,17 @@ async def execute_program(
         heartbeat_seconds=heartbeat,
         max_cycles=max_cycles,
     )
+
+    # Live only: a dry run calls no model, and the API serves dry runs of
+    # sources it must not evaluate signals from.  # __s525_run_asks_v1__
+    if mode == "live":
+        from codegen import policy_engine
+        from replay_runtime import ReplayContext
+        _engine = policy_engine(program)
+        if _engine is not None:
+            rt.policy_ctx = ReplayContext(mode="off", intervention_engine=_engine)
+    elif world.policies:
+        log.info("Dry run: no model is called, and no policy is asked")
 
     if emit_trace:  # __nous_n2b_build_v1__
         from run_shas import compute_run_shas
@@ -344,11 +364,18 @@ async def execute_program(
     for cycle in range(1, max_cycles + 1):
         log.info(f"\n{'═' * 20} Cycle {cycle}/{max_cycles} {'═' * 20}")
 
+        rt.policy_cycle = cycle
         for soul in entrypoints:
-            await _run_soul_cycle(rt, soul, world, routes, cycle)
+            try:
+                await _run_soul_cycle(rt, soul, world, routes, cycle)
+            except InterventionError as stop:
+                _policy_stop(rt, soul, cycle, stop)
 
         for soul in listeners:
-            await _run_listener_cycle(rt, soul, world, incoming, cycle)
+            try:
+                await _run_listener_cycle(rt, soul, world, incoming, cycle)
+            except InterventionError as stop:
+                _policy_stop(rt, soul, cycle, stop)
 
         if cycle < max_cycles:
             if mode == "live":

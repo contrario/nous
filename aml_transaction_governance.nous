@@ -1,3 +1,6 @@
+# The blocking policies below are the input of the coverage proof. Their kind
+# is no gate of the runtime, so no run asks them; the validator says so
+# (PL008).  __s525_declared_only_v1__
 world AMLTransactionGovernance {
     law CostCeiling = $0.50 per cycle
     heartbeat = 10s

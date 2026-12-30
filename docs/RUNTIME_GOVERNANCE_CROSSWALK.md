@@ -109,11 +109,11 @@ non-conformant verdict. The evidence layer makes inadmissibility observable,
 attributable, and offline-verifiable; it does not itself stop the commit.
 
 The runtime policy engine is a distinct runtime component, and it does
-interpose. With declared rules, in record mode, a `block` or `abort_cycle`
-action raises before the guarded side effect, preventing execution of the
-guarded operation; `log_only`, `intervene` and `inject_message` emit their
+interpose. With declared rules, a `block` or `abort_cycle` action raises
+before the guarded sense, memory write or model call, preventing execution of
+the guarded operation, recorded or not; `log_only`, `intervene` and `inject_message` emit their
 audit event and pass. Outside that path, enforcement belongs to the operator's
-surrounding system acting on NOUS evidence. See ADR-0010.
+surrounding system acting on NOUS evidence. See ADR-0012.
 
 Stated plainly: NOUS implements the evidence, admissibility-evaluation,
 replayability, and machine-verifiability concepts of runtime governance. It

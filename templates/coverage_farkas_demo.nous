@@ -13,6 +13,11 @@
 #
 # Only `block` / `abort_cycle` count toward the net. `intervene` and
 # `log_only` are recorded but do NOT close a coverage gap -- shown below.
+#
+# For the proof, not for a run: no gate hands a signal dispute_amount. Reading
+# it is an error, and the error of a blocking policy stops the action, so
+# `nous run --mode live` would call no model here (PL009).
+# __s525_demo_note_v1__
 
 world DisputeReview {
     heartbeat = 10s

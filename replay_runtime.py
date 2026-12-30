@@ -111,32 +111,39 @@ class ReplayContext:
         """Attach or replace the InterventionEngine. Takes effect on next event."""
         self._intervention_engine = engine
 
+    def _asks_policies(self) -> bool:
+        return bool(getattr(self._intervention_engine, "enabled", False))
+
     def _intervention_check(
         self,
         soul: str,
         cycle: int,
         kind: str,
         data: dict[str, Any],
+        caller: str = "",
     ) -> Any:
         """
-        Run policy engine against a pending event. Record mode only.
+        Run policy engine against a pending event, recorded or not.
 
         On triggered outcome, emits a governance.intervention audit event
-        to the store. For block/abort_cycle actions, re-raises the
-        corresponding InterventionError after the audit emission so the
-        caller never proceeds to the real side-effect.
+        to the store; without a record, a log line. For block/abort_cycle
+        actions, re-raises the corresponding InterventionError after that,
+        so the caller never proceeds to the real side-effect.
 
         If the engine itself fails, the action is stopped when a block or
         abort_cycle policy is declared for this gate, and proceeds with an
         audit event when none is.  # __s522_gate_fail_closed_v1__
 
-        Replay / off mode: no-op. Replay steps over the audit events of
-        policies that let the action proceed.
+        Replay mode: no-op for the actions of a cycle, which a replay does
+        not execute. Replay steps over the audit events of policies that let
+        the action proceed. `caller` names an engine that acts beside the
+        cycles and is not replayed: its action is real in every mode, so it
+        is asked in every mode.  # __s525_ask_apart_from_record_v1__
         """
         engine = self._intervention_engine
         if engine is None or not getattr(engine, "enabled", False):
             return
-        if self._mode != "record":
+        if self._mode == "replay" and not caller:
             return
 
         from intervention import (
@@ -167,11 +174,11 @@ class ReplayContext:
         try:
             outcome = engine.check(probe)
         except InterventionError as exc:
-            self._emit_intervention_audit(soul, cycle, exc.outcome)
+            self._emit_intervention_audit(soul, cycle, exc.outcome, caller)
             raise
         except Exception as exc:
             failed = engine.failure_outcome(kind, exc)
-            self._emit_intervention_audit(soul, cycle, failed)
+            self._emit_intervention_audit(soul, cycle, failed, caller)
             if failed.action == "abort_cycle":
                 raise InterventionAborted(failed) from exc
             if failed.action == "block":
@@ -180,7 +187,7 @@ class ReplayContext:
 
         # __inject_message_replay_v1__
         if outcome.triggered or outcome.errors:
-            self._emit_intervention_audit(soul, cycle, outcome)
+            self._emit_intervention_audit(soul, cycle, outcome, caller)
         return outcome if outcome.triggered else None
 
     def _emit_intervention_audit(
@@ -188,9 +195,21 @@ class ReplayContext:
         soul: str,
         cycle: int,
         outcome: Any,
+        caller: str = "",
     ) -> None:
-        """Append a governance.intervention event to the store (record mode only)."""
+        """Append a governance.intervention event to the store in record mode;
+        write a log line in the others, where there is no store to write to."""
         if self._mode != "record" or self._store is None:
+            action = getattr(outcome, "action", "unknown")
+            errors = tuple(getattr(outcome, "errors", ()))
+            stops = action in ("block", "abort_cycle")
+            logger.log(
+                logging.WARNING if stops or errors else logging.INFO,
+                "policy %s at %s, soul %s cycle %s: %s%s",
+                action, getattr(outcome, "event_kind", ""), soul, cycle,
+                ", ".join(getattr(outcome, "policy_names", ())) or "none",
+                f"; errors: {'; '.join(errors)}" if errors else "",
+            )
             return
         try:
             audit_data: dict[str, Any] = outcome.to_audit_data()
@@ -200,6 +219,8 @@ class ReplayContext:
                 "policies": list(getattr(outcome, "policy_names", ())),
                 "score": float(getattr(outcome, "score", 0.0)),
             }
+        if caller:
+            audit_data["caller"] = caller
         try:
             ev = self._store.append(
                 soul=soul,
@@ -208,7 +229,8 @@ class ReplayContext:
                 parent_id=self._last_parent,
                 data=audit_data,
             )
-            self._last_parent = ev.seq_id
+            if not caller:
+                self._last_parent = ev.seq_id
         except Exception:
             return
 
@@ -301,9 +323,18 @@ class ReplayContext:
         execute: Callable[[], Awaitable[Any]],
     ) -> Any:
         """Wrap a sense invocation. Record in record mode, replay in replay mode."""
-        key = _canonical_key(sense_name, sorted(args.items()))
         if self._mode == "off":
+            if self._asks_policies():
+                try:
+                    key = _canonical_key(sense_name, sorted(args.items()))
+                except (TypeError, ValueError):
+                    key = ""  # args JSON does not hold; nothing is recorded
+                self._intervention_check(
+                    soul, cycle, "sense.invoke",
+                    {"sense": sense_name, "args": args, "key": key},
+                )
             return await execute()
+        key = _canonical_key(sense_name, sorted(args.items()))
         if self._mode == "record":
             assert self._store is not None
             # __intervention_runtime_hook_v1__
@@ -345,6 +376,55 @@ class ReplayContext:
             )
         return follow.data.get("value")
 
+    # __s525_ask_llm_v1__
+    def _llm_probe(
+        self, soul: str, cycle: int, provider: str, model: str,
+        messages: list[dict[str, Any]], temperature: float,
+    ) -> dict[str, Any]:
+        """What the llm.request gate hands a signal."""
+        canonical = json.dumps(
+            {"provider": provider, "model": model, "messages": messages,
+             "temperature": float(temperature)},
+            sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        prompt_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        preview: list[dict[str, str]] = []
+        for m in messages:
+            content = str(m.get("content", ""))
+            if len(content) > 400:
+                content = content[:400] + "...<truncated>"
+            preview.append({"role": str(m.get("role", "")), "content": content})
+        return {
+            "provider": provider,
+            "model": model,
+            "prompt_hash": prompt_hash,
+            "messages_preview": preview,
+            "temperature": float(temperature),
+            "seed": self.llm_seed(soul=soul, cycle=cycle, prompt_hash=prompt_hash),
+            "key": prompt_hash[:16],
+        }
+
+    def ask_llm(
+        self, soul: str, cycle: int, provider: str, model: str,
+        messages: list[dict[str, Any]], temperature: float, caller: str,
+    ) -> list[dict[str, Any]]:
+        """Ask the llm.request policies about a call that is not recorded.
+
+        For the callers that a replay does not replay. Returns the messages
+        to send, with an injected one in front if a policy says so. Raises
+        InterventionError when the call must not be made.
+        """
+        if not self._asks_policies():
+            return messages
+        outcome = self._intervention_check(
+            soul, cycle, "llm.request",
+            self._llm_probe(soul, cycle, provider, model, messages, temperature),
+            caller=caller,
+        )
+        content = getattr(outcome, "inject_content", "")
+        if outcome is not None and outcome.action == "inject_message" and content:
+            return [{"role": outcome.inject_role, "content": content}, *messages]
+        return messages
+
     # __replay_llm_wrap_v1__
     async def record_or_replay_llm(
         self,
@@ -376,6 +456,10 @@ class ReplayContext:
         key = prompt_hash[:16]
 
         if self._mode == "off":
+            if self._asks_policies():
+                asked = self.ask_llm(soul, cycle, provider, model, messages,
+                                     temperature, caller="")
+                messages[:] = asked
             return await execute()
 
         if self._mode == "record":
@@ -487,8 +571,14 @@ class ReplayContext:
     def record_memory_write(
         self, soul: str, cycle: int, field: str, old_value: Any, new_value: Any,
     ) -> None:
-        """In record mode, log a memory write. In replay mode, verify it matches."""
+        """Ask the policies about a memory write, before it is made. In record
+        mode, log it. In replay mode, verify it matches."""
         if self._mode == "off":
+            if self._asks_policies():
+                self._intervention_check(
+                    soul, cycle, "memory.write",
+                    {"field": field, "old": old_value, "new": new_value},
+                )
             return
         if self._mode == "record":
             assert self._store is not None
@@ -547,12 +637,15 @@ class ReplayContext:
     def _next_recorded(self) -> Optional[Event]:
         """The next event that is not the audit of a policy that let its
         action proceed. A recorded block or abort_cycle is not stepped over:
-        the caller sees it and diverges.  # __s522_replay_skips_audit_v1__"""
+        the caller sees it and diverges. The audit of an engine that acts
+        beside the cycles is always stepped over: no replayed call made it.
+        # __s522_replay_skips_audit_v1__"""
         assert self._store is not None
         while True:
             ev = self._store.next_event()
             if (ev is None or ev.kind != "governance.intervention"
-                    or ev.data.get("action") in ("block", "abort_cycle")):
+                    or (ev.data.get("action") in ("block", "abort_cycle")
+                        and not ev.data.get("caller"))):
                 return ev
 
     def _expect_event(

@@ -350,8 +350,8 @@ REC = RECORD % "r.jsonl"
     (dict(replay=REC, signal='sense == "x" && 3 < sence.a'), ["PL009"]),
     (dict(replay=REC, kind="loan.decision", signal="amount > 5"), ["PL008"]),
     (dict(kind="threshold", signal="amount > 5"), ["PL008"]),
-    (dict(replay=REC, kind="llm.request", signal='model == "x"'), ["PL008"]),
-    (dict(replay=REC, kind="memory.write", signal='field == "n"'), ["PL008"]),
+    (dict(replay=REC, kind="llm.request", signal='model == "x"'), []),
+    (dict(replay=REC, kind="memory.write", signal='field == "n"'), []),
     (dict(kind="loan.decision", signal="amount > 5", action="log_only"), []),
     (dict(signal='sence == "x"', action="intervene"), []),
 ])

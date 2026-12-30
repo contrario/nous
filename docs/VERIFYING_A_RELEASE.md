@@ -344,5 +344,5 @@ Nothing here attests that any run executed, that any governed action was
 appropriate, or that any model behaved as intended.
 
 The evidence layer is a monitor, not a guard. Runtime policy enforcement is
-separate: the runtime policy engine gates in record mode when a policy declares
-a blocking action (ADR-0010).
+separate: the runtime policy engine gates when a policy declares a blocking action
+(ADR-0012).

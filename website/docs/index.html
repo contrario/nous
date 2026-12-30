@@ -1517,7 +1517,7 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
 </table>
 
 <h3>Three sites, one symmetry</h3>
-<!-- __s522_docs_policy_gate_v1__ --><p>A policy is asked at three sites, and only while the run is recorded (a <code>replay</code> block with <code>enabled: true</code> and <code>mode: record</code>). Of the three, <code>sense.invoke</code> stops the action: the policy is asked before the sense runs. At <code>memory.write</code> the field already holds the new value when the policy is asked. No program that <code>nous run</code> generates sends a model call through <code>llm.request</code>. The validator says so for each blocking policy (PL008 to PL010).</p>
+<!-- __s522_docs_policy_gate_v1__ --><!-- __s525_docs_policy_gate_v1__ --><p>A policy is asked at three sites, each before the action and whether or not the run is recorded: before a sense runs, before a memory field is written, and before the runtime calls a model. The model calls are those of the dream and immune engines and of <code>nous run --mode live</code>; a dry run asks no policy. After a <code>block</code> or an <code>abort_cycle</code> the action does not run and the cycle ends; the soul wakes at its next heartbeat or message. A stop is written as an event only when the run is recorded (a <code>replay</code> block with <code>enabled: true</code> and <code>mode: record</code>), otherwise as a log line. No gate is asked before <code>speak</code>, and the JavaScript target has none. A tool that calls a model by itself is not held. The validator says what is left for each blocking policy (PL008 to PL011).</p>
 <table class="doc-table">
 <thead><tr><th>Site</th><th>Kind</th><th>Probe data</th></tr></thead>
 <tbody>
@@ -1593,9 +1593,10 @@ ctx2 = ReplayContext(store=store2, mode="replay", seed_base=42)</code></pre>
 <tr><td>PL005</td><td><code>kind</code>, if given, must not be empty</td></tr>
 <tr><td>PL006</td><td><code>inject_message</code> action requires a <code>message</code> clause</td></tr>
 <tr><td>PL007</td><td><code>inject_as</code> must be <code>system</code> or <code>user</code></td></tr>
-<tr><td>PL008</td><td>Warning: no gate stops the action for a blocking policy of this kind</td></tr>
+<tr><td>PL008</td><td>Warning: no gate has the kind of a blocking policy</td></tr>
 <tr><td>PL009</td><td>Warning: the signal of a blocking policy reads a name its gate does not have</td></tr>
-<tr><td>PL010</td><td>Warning: a blocking policy in a world that does not record</td></tr>
+<tr><td>PL010</td><td>Warning: a stop by a blocking policy leaves no event, because the world does not record</td></tr>
+<tr><td>PL011</td><td>Warning: a blocking policy without a kind, in a program that speaks; it does not stop a message</td></tr>
 </tbody>
 </table>
 </div>

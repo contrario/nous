@@ -62,7 +62,9 @@ What NOUS does, per row:
 > iterative process planned and run throughout the entire
 > lifecycle ..."*
 
-**What NOUS does:** GATES. Policies raise in record mode.
+**What NOUS does:** GATES. A blocking policy stops a sense, a memory write or
+a model call of the runtime before it is made. It does not gate a message, and
+a stop leaves an event only when the run is recorded (ADR-0012).
 
 **NOUS implementation:**
 - Native `policy` DSL with risk weights (`risk_engine.py`)

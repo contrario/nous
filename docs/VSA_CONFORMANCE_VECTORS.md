@@ -180,8 +180,8 @@ is byte-for-byte reproducibility. They evidence nothing about any real
 identity.
 
 The evidence layer is a monitor, not a guard. Runtime policy enforcement is
-separate: the runtime policy engine gates in record mode when a policy declares
-a blocking action (ADR-0010).
+separate: the runtime policy engine gates when a policy declares a blocking action
+(ADR-0012).
 
 ## Scope of "implementation-independent"
 

@@ -164,16 +164,29 @@ class ImmuneEngine:
             self._llm_caller = self._default_llm_caller
 
 
+    def _ask_policies(self, soul_name: str, provider: str, model: str,
+                      prompt: str) -> list[dict[str, Any]]:
+        """The messages to send; raises when a policy stops the call.
+        # __s525_immune_asks_v1__"""
+        messages = [{"role": "user", "content": prompt}]
+        ctx = getattr(self._runtime, "replay_ctx", None)
+        if ctx is None:
+            return messages
+        return ctx.ask_llm(soul_name, 0, provider, model, messages, 0.0,
+                           caller="immune")
+
     async def _default_llm_caller(self, soul_name: str, prompt: str) -> str:
         import os
         for env_key, base_url, model in IMMUNE_DEFAULT_PROVIDERS:  # __s364_e5_caller_v1__
             api_key = os.environ.get(env_key)
             if not api_key:
                 continue
+            messages = self._ask_policies(
+                soul_name, env_key.removesuffix("_API_KEY").lower(), model, prompt)
             try:
                 import httpx
                 headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-                payload = {"model": model, "max_tokens": 300, "messages": [{"role": "user", "content": prompt}]}
+                payload = {"model": model, "max_tokens": 300, "messages": messages}
                 async with httpx.AsyncClient(timeout=15.0) as client:
                     if "api.deepseek.com" in base_url:
                         payload["thinking"] = {"type": "disabled"}
@@ -398,6 +411,9 @@ class ImmuneEngine:
         )
 
         try:
+            if self._llm_caller != self._default_llm_caller:
+                prompt = "\n".join(m["content"] for m in self._ask_policies(
+                    soul_name, "custom", "unknown", prompt))
             fallback_code = await self._llm_caller(
                 soul_name=soul_name,
                 prompt=prompt,

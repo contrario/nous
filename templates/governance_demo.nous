@@ -1,6 +1,8 @@
 # For `nous governance simulate`, where the event and its data are given by
-# hand. In a run no gate hands a signal cost, size or latency, and the
-# validator warns on HighCost (PL008).  __s522_demo_note_v1__
+# hand. In a run no gate hands a signal cost, size or latency. Reading one is
+# an error, and the error of a blocking policy stops the action: with HighCost
+# `nous run --mode live` calls no model. The validator warns (PL009).
+# __s522_demo_note_v1__ __s525_demo_note_v1__
 world GovernanceDemo {
     heartbeat = 10s
     telemetry {

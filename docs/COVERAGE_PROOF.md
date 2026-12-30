@@ -353,8 +353,8 @@ build until the chain verifier learns bundle certificates.
 
 The proof is about the declared signals. It does not say that a gate runs
 them. Under the verdict, `nous verify-coverage` prints one line per blocking
-policy: ENFORCEABLE when a generated program asks the policy before the
-action, DECLARED ONLY with the reason when it does not. The label is a static
+policy: ENFORCEABLE, with the gates that ask it before the action, or
+DECLARED ONLY with the reason that none does. The label is a static
 read of the declaration, not a proof, and the exit code does not depend on
 it. In `aml_transaction_governance.nous` and `loan_approval.nous` every
 blocking policy is DECLARED ONLY.

@@ -122,6 +122,11 @@ def cmd_compile(args: argparse.Namespace) -> int:
     target = getattr(args, "target", "python")
     if target in ("js", "wasm"):
         print("[4/4] Generating JavaScript...")
+        _blocking = [p.name for p in getattr(program.world, "policies", None) or []
+                     if p.action in ("block", "abort_cycle")]
+        if _blocking:  # __s525_js_has_no_gate_v1__
+            print("      WARNING: the JavaScript target has no gate; it does not "
+                  f"ask {', '.join(_blocking)}", file=sys.stderr)
         from codegen_js import generate_javascript
         code = generate_javascript(program)
         out_path = Path(args.output) if args.output else source.with_suffix(".mjs" if target == "js" else ".html")

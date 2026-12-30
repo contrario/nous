@@ -22,6 +22,8 @@ from ast_nodes import (
 class NousCodeGen:
     """Generates Python 3.11+ asyncio code with event-driven runtime."""
 
+    _policies_on: bool = False
+
     def __init__(self, program: NousProgram) -> None:
         self.program = program
         self.indent_level = 0
@@ -162,6 +164,12 @@ class NousCodeGen:
 
     def generate(self, node_filter: str | None = None) -> str:
         # __codegen_replay_config_v1__
+        # A world with policies asks them whether or not it records.
+        # __s525_ask_apart_from_record_v1__
+        self._policies_on = bool(
+            self.program.world is not None
+            and getattr(self.program.world, "policies", None)
+        )
         self._replay_on = bool(
             self.program.world
             and getattr(self.program.world, "replay", None)
@@ -426,9 +434,8 @@ class NousCodeGen:
         # __codegen_sense_wrap_v1__
         self._emit("async def _sense(self, tool_name: str, **kwargs: Any) -> Any:")
         self._indent()
-        _replay_on = getattr(self, "_replay_on", False)
         _has_mood = soul.emotions is not None and soul.emotions.enabled
-        if _replay_on:
+        if getattr(self, "_replay_on", False) or self._policies_on:
             # Route every sense call through replay_ctx. The lambda forms the
             # real executor. Mood signals (if any) wrap the ctx call.
             self._emit(f'_soul_name = "{soul.name}"')
@@ -496,6 +503,9 @@ class NousCodeGen:
             self._emit(f'self._runtime.replay_ctx.record_cycle_start("{soul.name}", self.cycle_count)')
             self._emit("try:")
             self._indent()
+        elif self._policies_on and not (soul.memory and any(
+                f.name == "cycle_count" for f in soul.memory.fields)):
+            self._emit("self.cycle_count += 1")
         if _has_mood:
             self._emit("if self._mood: self._mood.on_cycle_start()")
             self._emit("try:")
@@ -652,6 +662,9 @@ class NousCodeGen:
             # __codegen_memory_wrap_v1__
             val = self._expr_to_python(stmt.value)
             _replay_on = getattr(self, "_replay_on", False)
+            if self._policies_on:
+                self._emit_asked_memory_write(stmt, val, soul_name)
+                return
             if _replay_on:
                 self._emit(f"_old_{stmt.name} = self.{stmt.name}")
             if stmt.op == "+=":
@@ -1381,6 +1394,28 @@ class NousCodeGen:
     def _duration_to_seconds(self, duration: str) -> int | float:
         return duration_seconds(duration)
 
+    def _emit_asked_memory_write(self, stmt: Any, val: str, soul_name: str) -> None:
+        """The policies see the new value before the field holds it. The sum
+        of += is taken on a copy for them; the write itself stays +=, so a
+        list keeps its identity.  # __s525_ask_before_write_v1__"""
+        name = stmt.name
+        if stmt.op == "+=":
+            self._emit(f"_add_{name} = {val}")
+            self._emit(f"_new_{name} = _nous_copy(self.{name})")
+            self._emit(f"_new_{name} += _add_{name}")
+        else:
+            self._emit(f"_new_{name} = {val}")
+        self._emit("self._runtime.replay_ctx.record_memory_write(")
+        self._indent()
+        self._emit(f'"{soul_name}", self.cycle_count, "{name}",')
+        self._emit(f"self.{name}, _new_{name},")
+        self._dedent()
+        self._emit(")")
+        if stmt.op == "+=":
+            self._emit(f"self.{name} += _add_{name}")
+        else:
+            self._emit(f"self.{name} = _new_{name}")
+
     # __codegen_policy_v1__
     def _emit_policy_constants(self) -> None:
         world = self.program.world
@@ -1391,6 +1426,7 @@ class NousCodeGen:
             return
 
         self._emit("# \xe2\x95\x90\xe2\x95\x90\xe2\x95\x90 Governance Policies (Phase G Layer 2) \xe2\x95\x90\xe2\x95\x90\xe2\x95\x90")
+        self._emit("from copy import copy as _nous_copy")
         self._emit("from risk_engine import RiskRule")
         self._emit_blank()
         self._emit("_POLICIES: list[RiskRule] = [")
@@ -1457,7 +1493,9 @@ class NousCodeGen:
 
     # __intervention_codegen_v1__
     def _emit_intervention_wiring(self) -> None:
-        """Emit policies-guarded wiring block. No-op when no policies exist."""
+        """Emit policies-guarded wiring block. No-op when no policies exist.
+        A runtime that cannot take the engine raises here: a program that
+        declares policies does not start without them."""
         world = self.program.world
         if world is None:
             return
@@ -1466,19 +1504,35 @@ class NousCodeGen:
             return
         self._emit("if _POLICIES:")
         self._indent()
-        self._emit("try:")
-        self._indent()
         self._emit("rt.replay_ctx.set_intervention_engine(_INTERVENTION_ENGINE)")
-        self._dedent()
-        self._emit("except AttributeError:")
-        self._indent()
-        self._emit("pass")
-        self._dedent()
         self._dedent()
 
     def _py_string(self, value: str) -> str:
         escaped: str = value.replace("\\", "\\\\").replace("\"", "\\\"")
         return f'"{escaped}"'
+
+
+def policy_engine(program: NousProgram) -> Any:
+    """The InterventionEngine of a program's policies, None without any: the
+    rules a generated module declares, for a runner that generates none.
+    # __s525_policy_engine_v1__"""
+    policies = getattr(program.world, "policies", None) or []
+    if not policies:
+        return None
+    from intervention import InterventionEngine
+    from risk_engine import RiskRule
+    gen = NousCodeGen(program)
+    gen._current_memory_fields = set()
+    gen._current_locals = set()
+    rules = [RiskRule(
+        name=p.name, description=p.description or "",
+        kind_filter=(p.kind,) if p.kind else (),
+        predicate=gen._expr_to_python(p.signal), weight=float(p.weight),
+        window=int(p.window), action=p.action) for p in policies]
+    inject = {p.name: {"role": getattr(p, "inject_as", None) or "system",
+                       "content": getattr(p, "message", None) or ""}
+              for p in policies if p.action == "inject_message"}
+    return InterventionEngine(rules, {p.name: p.action for p in policies}, inject)
 
 
 def generate_python(program: NousProgram, node_filter: str | None = None) -> str:

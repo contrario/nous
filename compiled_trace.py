@@ -168,6 +168,7 @@ def run_compiled_with_trace(
         runtime = mod.build_runtime()
         runtime.channels._trace_ctx = recorder
 
+        from intervention import InterventionError
         from runtime import _ACTIVE_SOUL  # __s118_u2_driver_attribution_v1__
 
         async def _drive() -> None:
@@ -175,7 +176,14 @@ def run_compiled_with_trace(
                 for runner in runtime._runners:
                     _token = _ACTIVE_SOUL.set(runner.name)
                     try:
-                        await runner._instinct()
+                        try:
+                            await runner._instinct()
+                        except InterventionError as _stop:  # __s525_no_trace_of_a_stop_v1__
+                            raise CompiledTraceError(
+                                f"a policy ended the cycle of {runner.name} "
+                                f"({_stop}); the signed trace has no event for "
+                                "a policy decision, so none is written"
+                            ) from _stop
                         recorder.record_llm_call(runner.name, 0, 0, 0)
                         if _bridge is not None:  # __nous_trace_bridge_seam_v1__
                             _bridge.llm_call(

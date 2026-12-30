@@ -17,6 +17,8 @@ from typing import Any, Callable, Coroutine, Optional
 
 import httpx
 
+from intervention import InterventionError
+
 log = logging.getLogger("nous.runtime")
 
 _ACTIVE_SOUL: contextvars.ContextVar[str] = contextvars.ContextVar(  # __s118_u1_ctxvar_def_v1__
@@ -533,6 +535,12 @@ class SoulRunner:
                 else:
                     await self._run_listener_cycle(channels)
                     await asyncio.sleep(0)
+            except InterventionError as stop:  # __s525_policy_stop_v1__
+                # A policy's stop is not a fault: no heal rule, no immune
+                # engine. The cycle ends and the soul wakes as it would.
+                log.warning(f"Soul [{self.name}]: cycle ended by a policy: {stop}")
+                if self.wake_strategy == SoulWakeStrategy.HEARTBEAT:
+                    await self._sleep_or_shutdown(self._heartbeat)
             except CircuitBreakerTripped as cb:
                 log.warning(f"Soul [{self.name}]: {cb}")
                 if self.wake_strategy == SoulWakeStrategy.HEARTBEAT:
@@ -967,6 +975,8 @@ class NousRuntime:
                     return 0
                 async def record_or_replay_sense(self, soul, cycle, sense_name, args, execute):
                     return await execute()
+                def ask_llm(self, soul, cycle, provider, model, messages, temperature, caller):
+                    return messages
                 def record_memory_write(self, soul, cycle, field, old, new) -> None:
                     return None
                 def record_cycle_start(self, soul, cycle) -> None:

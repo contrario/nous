@@ -1,7 +1,7 @@
 {
   "aml_transaction_governance.nous": {
     "error": null,
-    "hash": "a6d7a8038f3e7b0d51104d4c30f6b78ec41693b6fcbe20479944a62a52e1accf",
+    "hash": "532183d6f32fcb271fdd9eec84c7e48bf6412504edea1b9bf43ad04f8db89fda",
     "replay_block": false,
     "skipped": false
   },
@@ -97,7 +97,7 @@
   },
   "loan_approval.nous": {
     "error": null,
-    "hash": "c6ede29a145a4719cfbf0b45759b1e3ba7f3fc8535ba2641505a4c8696c05538",
+    "hash": "c0bb8e5561f95781da6079c9b5bfa4fb54320de25346266c76aaee9bad1c4f56",
     "replay_block": false,
     "skipped": false
   },
@@ -223,7 +223,7 @@
   },
   "templates/coverage_farkas_demo.nous": {
     "error": null,
-    "hash": "f6b7c9b32f786f2c1aad391eff867107aad1826860ff56647ae604a617f007e1",
+    "hash": "8b39fdcf32661882d3e21a220a6059107894554c52d81d5dea71c971961ce948",
     "replay_block": false,
     "skipped": false
   },
@@ -235,7 +235,7 @@
   },
   "templates/governance_demo.nous": {
     "error": null,
-    "hash": "ca9e5c97f71305f050e33454306f415dc069e9d6a2b321db341bae90716e10e6",
+    "hash": "f0766534f0c84e7b8f1451f9e4f5b3b4bfdafc10482fb823457c0145f07973d1",
     "replay_block": false,
     "skipped": false
   },
@@ -259,7 +259,7 @@
   },
   "templates/sycophancy_guard.nous": {
     "error": null,
-    "hash": "f39a4d6e7fffcc8fc61160d764a72c267d7d037defc560213dfecfd640a84f10",
+    "hash": "44ed1eccecbd9e822453d29eff8078b7f9420c0071eae8d02fa088136823b3ce",
     "replay_block": false,
     "skipped": false
   },
@@ -337,19 +337,19 @@
   },
   "website/.well-known/nous/vsa-vectors/v1/vsa_conformance_vector_v1.nous": {
     "error": null,
-    "hash": "acfc2df0020270ef63f76ab1d0944dbf89f8c31461dc16db6aca576872b268bc",
+    "hash": "3d22a5f29f8690061894bb3f44c7f0207e9c5ee07285a01343e9687d066057b9",
     "replay_block": false,
     "skipped": false
   },
   "website/.well-known/nous/vsa-vectors/v2/vsa_conformance_vector_v2.nous": {
     "error": null,
-    "hash": "acfc2df0020270ef63f76ab1d0944dbf89f8c31461dc16db6aca576872b268bc",
+    "hash": "3d22a5f29f8690061894bb3f44c7f0207e9c5ee07285a01343e9687d066057b9",
     "replay_block": false,
     "skipped": false
   },
   "website/.well-known/nous/vsa-vectors/v3/vsa_conformance_vector_v3.nous": {
     "error": null,
-    "hash": "acfc2df0020270ef63f76ab1d0944dbf89f8c31461dc16db6aca576872b268bc",
+    "hash": "3d22a5f29f8690061894bb3f44c7f0207e9c5ee07285a01343e9687d066057b9",
     "replay_block": false,
     "skipped": false
   }

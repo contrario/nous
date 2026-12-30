@@ -114,7 +114,7 @@ def test_recording_turned_on_or_off_beside_a_policy_refuses(
     rt, engine, f = _start(request, tmp_path, _source(tmp_path, _policy(), before))
     said = _reload(engine, f, _source(tmp_path, _policy(), after))
     assert "policies changed, restart required" in said
-    assert engine._reload_count == 0 and _blocked(rt) is before
+    assert engine._reload_count == 0 and _blocked(rt)  # recorded or not (S525)
 
 
 @pytest.mark.parametrize("policies", ["", _policy()],
