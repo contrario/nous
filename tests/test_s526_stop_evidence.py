@@ -220,7 +220,7 @@ def test_a_stop_the_store_refused_holds_and_is_logged(
     assert line.levelno == logging.ERROR
     text = line.getMessage()
     for part in (action, "sense.invoke", "soul A", "cycle ", ": P", "disk full",
-                 "not recorded"):
+                 "governance.intervention may not be recorded"):
         assert part in text, part
     assert ("no_such_name" in text) is (signal == BAD)
 
@@ -228,6 +228,8 @@ def test_a_stop_the_store_refused_holds_and_is_logged(
 @pytest.mark.parametrize("signal", ["true", BAD])
 def test_a_log_only_the_store_refused_proceeds_and_is_logged(
         tmp_path, caplog, signal) -> None:
+    """The store here refuses one event and takes the next. A store whose write
+    failed takes none: tests/test_s526_store_broken.py."""
     log = tmp_path / "e.jsonl"
     raised, ran, kinds = _lost(
         log, _src("sense.invoke", signal, "log_only", SENSE, log))
@@ -251,6 +253,7 @@ def test_the_line_names_the_engine_that_asked(tmp_path, caplog) -> None:
                     caller="dream")
     (line,) = _lines(caplog)
     assert "dream" in line.getMessage() and "store is closed" in line.getMessage()
+    assert "governance.intervention not recorded" in line.getMessage()
 
 
 def test_the_line_without_a_record_is_as_it_was(caplog) -> None:

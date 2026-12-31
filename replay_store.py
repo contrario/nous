@@ -110,6 +110,14 @@ class EventStoreError(Exception):
     """Base exception for event store issues."""
 
 
+class EventStoreWriteError(EventStoreError):
+    """A write, a flush or a fsync of an event failed: whether the event is
+    in the file is not known. The store takes no event after it.
+
+    # __s526_store_broken_v1__
+    """
+
+
 class HashChainBroken(EventStoreError):
     """Raised when verify() detects tampering or corruption."""
 
@@ -136,6 +144,7 @@ class EventStore:
         self._fh: Optional[io.TextIOBase] = None
         self._last_fsync = time.time()
         self._closed = False
+        self._broken = ""  # why no later event is taken
         # For replay mode only:
         self._replay_events: list[Event] = []
         self._replay_index = 0
@@ -168,6 +177,11 @@ class EventStore:
     def last_hash(self) -> str:
         return self._last_hash
 
+    @property
+    def broken(self) -> str:
+        """Why this store takes no more events; empty while it does."""
+        return self._broken
+
     def _init(self) -> None:
         if self._mode == "off":
             return
@@ -175,6 +189,7 @@ class EventStore:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             # Resume: if file exists, scan for last seq + hash to continue chain.
             if self._path.exists() and self._path.stat().st_size > 0:
+                self._refuse_a_cut_tail()
                 last = self._scan_tail_for_resume()
                 if last is not None:
                     self._seq_counter = last.seq_id + 1
@@ -191,6 +206,16 @@ class EventStore:
             self._load_all_for_replay()
             return
         raise EventStoreError(f"unknown mode: {self._mode}")
+
+    def _refuse_a_cut_tail(self) -> None:
+        """A file whose last line has no end was cut in a write. The next
+        event would join that line, and its number was given out once."""
+        with self._path.open("rb") as f:
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) != b"\n":
+                raise EventStoreError(
+                    f"{self._path} ends in a line that was not written whole; "
+                    "it is not resumed. Keep it and record to another path")
 
     def _scan_tail_for_resume(self) -> Optional[Event]:
         """Read the file to find the last valid event for resume."""
@@ -238,13 +263,21 @@ class EventStore:
         parent_id: int = -1,
         timestamp: Optional[float] = None,
     ) -> Event:
-        """Record a new event. Returns the fully-formed Event with assigned seq_id + hash."""
+        """Record a new event. Returns the fully-formed Event with assigned seq_id + hash.
+
+        Raises EventStoreWriteError when the write, the flush or the fsync
+        fails, and EventStoreError for every event after that: what the file
+        holds is not known, so nothing is tried again and no number is given
+        out twice.
+        """
         if self._mode != "record":
             raise EventStoreError(f"append() requires record mode, current={self._mode}")
         if self._closed:
             raise EventStoreError("store is closed")
         ts = timestamp if timestamp is not None else time.time()
         with self._lock:
+            if self._broken:
+                raise EventStoreError(f"event refused: {self._broken}")
             seq = self._seq_counter
             content = {
                 "seq_id": seq,
@@ -268,14 +301,42 @@ class EventStore:
                 prev_hash=self._last_hash,
                 hash=h,
             )
-            self._write_line(event.to_dict())
+            line = _canonical_json(event.to_dict()) + "\n"
+            try:
+                self._write_line(line)
+            except BaseException as exc:
+                self._break(
+                    f"writing event {seq} ({kind}) to {self._path} failed "
+                    f"({type(exc).__name__}: {exc}); it may or may not be in "
+                    "the file, and the store takes no event after it")
+                if isinstance(exc, Exception):
+                    raise EventStoreWriteError(self._broken) from exc
+                raise
             self._seq_counter = seq + 1
             self._last_hash = h
         return event
 
-    def _write_line(self, d: dict[str, Any]) -> None:
+    def _break(self, why: str) -> None:
+        """Take no more events, and let no byte left in the buffer reach the
+        file: a later flush or the close would try the failed write again."""
+        self._broken = why
+        logger.error("event store broken: %s", why)
+        fh, self._fh = self._fh, None
+        if fh is None:
+            return
+        try:
+            null = os.open(os.devnull, os.O_WRONLY)
+            try:
+                os.dup2(null, fh.fileno())
+            finally:
+                os.close(null)
+            fh.close()
+        except OSError as exc:
+            logger.error("event store: %s was not let go cleanly: %s",
+                         self._path, exc)
+
+    def _write_line(self, line: str) -> None:
         assert self._fh is not None
-        line = _canonical_json(d) + "\n"
         self._fh.write(line)
         if self._fsync_policy == "every_event":
             self._fh.flush()
@@ -401,8 +462,10 @@ class EventStore:
                 self._fh.flush()
                 try:
                     os.fsync(self._fh.fileno())
-                except OSError:
-                    pass
+                except OSError as exc:
+                    logger.error(
+                        "event store: the last events may not be in %s, the "
+                        "fsync at its close failed: %s", self._path, exc)
             finally:
                 self._fh.close()
                 self._fh = None

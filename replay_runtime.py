@@ -235,7 +235,8 @@ class ReplayContext:
         lost: Optional[Exception] = None,
     ) -> None:
         """The decision as a log line. `lost` is why the store did not take
-        the event; the decision itself holds either way."""
+        the event; the decision itself holds either way. Only a store that
+        refused the event before writing is known not to hold it."""
         action = getattr(outcome, "action", "unknown")
         errors = tuple(getattr(outcome, "errors", ()))
         level = logging.INFO
@@ -243,6 +244,9 @@ class ReplayContext:
             level = logging.ERROR
         elif errors or action in ("block", "abort_cycle"):
             level = logging.WARNING
+        from replay_store import EventStoreError, EventStoreWriteError
+        refused = (isinstance(lost, EventStoreError)
+                   and not isinstance(lost, EventStoreWriteError))
         logger.log(
             level,
             "policy %s at %s, soul %s cycle %s: %s%s%s%s",
@@ -251,7 +255,8 @@ class ReplayContext:
             f"; errors: {'; '.join(errors)}" if errors else "",
             f"; asked by {caller}" if caller else "",
             "" if lost is None else (
-                "; governance.intervention not recorded: "
+                "; governance.intervention "
+                f"{'not recorded' if refused else 'may not be recorded'}: "
                 f"{type(lost).__name__}: {lost}"),
         )
 
@@ -642,10 +647,19 @@ class ReplayContext:
     def record_cycle_end(self, soul: str, cycle: int, status: str = "ok") -> None:
         if self._mode == "record":
             assert self._store is not None
-            self._store.append(
-                soul=soul, cycle=cycle, kind="cycle.end",
-                parent_id=self._last_parent, data={"status": status},
-            )
+            from replay_store import EventStoreError
+            try:
+                self._store.append(
+                    soul=soul, cycle=cycle, kind="cycle.end",
+                    parent_id=self._last_parent, data={"status": status},
+                )
+            except EventStoreError as exc:
+                # The generated cycle calls this with another status while an
+                # error is on its way: that error, a policy's stop among them,
+                # is what the runner must see.  # __s526_stop_not_masked_v1__
+                if status == "ok":
+                    raise
+                logger.error("cycle.end of soul %s cycle %s: %s", soul, cycle, exc)
             return
         if self._mode == "replay":
             self._expect_event(soul, cycle, "cycle.end", key=None)
