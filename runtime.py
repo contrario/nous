@@ -18,6 +18,7 @@ from typing import Any, Callable, Coroutine, Optional
 import httpx
 
 from intervention import InterventionError
+from replay_store import EventStoreError
 
 log = logging.getLogger("nous.runtime")
 
@@ -522,9 +523,31 @@ class SoulRunner:
         finally:
             self._direct_running = False
 
+    def _lost_log(self, error: Optional[Exception] = None) -> str:
+        """Why this soul can no longer be recorded: what its event log says,
+        or an error of the log itself. Empty while it can, and in a world
+        that does not record.  # __s526_lost_log_v1__"""
+        owner = getattr(self._instinct, "__self__", None)
+        ctx = getattr(getattr(owner, "_runtime", None), "replay_ctx", None)
+        why = getattr(getattr(ctx, "store", None), "broken", "")
+        return why or (str(error) if isinstance(error, EventStoreError) else "")
+
+    def _end_unrecorded(self, why: str) -> None:
+        """The end of a soul whose event log takes no more events. It is not
+        a fault to mend: no heal rule and no immune engine is given it."""
+        self._alive = False
+        log.critical(f"Soul [{self.name}]: stopped, its event log takes no "
+                     f"more events: {why}")
+
     async def _run_loop(self, channels: ChannelRegistry) -> None:
         log.info(f"Soul [{self.name}]: started ({self.wake_strategy})")
         while self._alive:
+            lost = self._lost_log()
+            if lost:  # broken by another soul, or after a policy's stop
+                self._end_unrecorded(lost)
+                if self._raise_unhandled:
+                    raise EventStoreError(lost)
+                break
             if self._shutdown_event and self._shutdown_event.is_set():
                 log.info(f"Soul [{self.name}]: shutdown signal received")
                 break
@@ -539,7 +562,7 @@ class SoulRunner:
                 # A policy's stop is not a fault: no heal rule, no immune
                 # engine. The cycle ends and the soul wakes as it would.
                 log.warning(f"Soul [{self.name}]: cycle ended by a policy: {stop}")
-                if self.wake_strategy == SoulWakeStrategy.HEARTBEAT:
+                if self.wake_strategy == SoulWakeStrategy.HEARTBEAT and not self._lost_log():
                     await self._sleep_or_shutdown(self._heartbeat)
             except CircuitBreakerTripped as cb:
                 log.warning(f"Soul [{self.name}]: {cb}")
@@ -550,7 +573,14 @@ class SoulRunner:
                 break
             except Exception as e:
                 log.error(f"Soul [{self.name}]: fatal error in run loop: {e}")
-                recovered = await self._heal(e)
+                lost = self._lost_log(e)
+                recovered = False if lost else await self._heal(e)
+                lost = lost or self._lost_log()  # a retry can meet it too
+                if lost:
+                    self._end_unrecorded(lost)
+                    if self._raise_unhandled:
+                        raise
+                    break
                 if not recovered and self._immune_engine:
                     log.info(f"Soul [{self.name}]: heal failed, trying immune system")
                     try:
