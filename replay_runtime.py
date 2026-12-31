@@ -198,18 +198,10 @@ class ReplayContext:
         caller: str = "",
     ) -> None:
         """Append a governance.intervention event to the store in record mode;
-        write a log line in the others, where there is no store to write to."""
+        write a log line in the others, where there is no store to write to,
+        and when the store refuses the event.  # __s526_lost_audit_v1__"""
         if self._mode != "record" or self._store is None:
-            action = getattr(outcome, "action", "unknown")
-            errors = tuple(getattr(outcome, "errors", ()))
-            stops = action in ("block", "abort_cycle")
-            logger.log(
-                logging.WARNING if stops or errors else logging.INFO,
-                "policy %s at %s, soul %s cycle %s: %s%s",
-                action, getattr(outcome, "event_kind", ""), soul, cycle,
-                ", ".join(getattr(outcome, "policy_names", ())) or "none",
-                f"; errors: {'; '.join(errors)}" if errors else "",
-            )
+            self._log_decision(soul, cycle, outcome)
             return
         try:
             audit_data: dict[str, Any] = outcome.to_audit_data()
@@ -231,8 +223,37 @@ class ReplayContext:
             )
             if not caller:
                 self._last_parent = ev.seq_id
-        except Exception:
-            return
+        except Exception as exc:
+            self._log_decision(soul, cycle, outcome, caller, exc)
+
+    @staticmethod
+    def _log_decision(
+        soul: str,
+        cycle: int,
+        outcome: Any,
+        caller: str = "",
+        lost: Optional[Exception] = None,
+    ) -> None:
+        """The decision as a log line. `lost` is why the store did not take
+        the event; the decision itself holds either way."""
+        action = getattr(outcome, "action", "unknown")
+        errors = tuple(getattr(outcome, "errors", ()))
+        level = logging.INFO
+        if lost is not None:
+            level = logging.ERROR
+        elif errors or action in ("block", "abort_cycle"):
+            level = logging.WARNING
+        logger.log(
+            level,
+            "policy %s at %s, soul %s cycle %s: %s%s%s%s",
+            action, getattr(outcome, "event_kind", ""), soul, cycle,
+            ", ".join(getattr(outcome, "policy_names", ())) or "none",
+            f"; errors: {'; '.join(errors)}" if errors else "",
+            f"; asked by {caller}" if caller else "",
+            "" if lost is None else (
+                "; governance.intervention not recorded: "
+                f"{type(lost).__name__}: {lost}"),
+        )
 
     @property
     def mode(self) -> Mode:

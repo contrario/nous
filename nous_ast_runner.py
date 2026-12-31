@@ -191,6 +191,29 @@ async def _run_listener_cycle(
                     await rt.speak(name, channel, {"from": name, "type": msg_type, "data": response[:200], "cycle": cycle}, event_label=event_label)
 
 
+class RunTraceRefused(RuntimeError):
+    """A signed trace was asked for of a run that a policy ended.
+
+    # __s526_no_trace_of_a_stop_v1__
+    """
+
+
+def _refuse_trace_of_a_stop(stops: list[tuple[str, int, InterventionError]],
+                            log_path: Path, trace_path: Optional[Path]) -> None:
+    """Raise when a policy ended a cycle: the trace has no event for that, and
+    an envelope without it reads as a run in which nothing was stopped."""
+    if not stops:
+        return
+    soul, cycle, stop = stops[0]
+    more = f", and {len(stops) - 1} more" if len(stops) > 1 else ""
+    older = (f"; {trace_path} is of an earlier run"
+             if trace_path is not None and trace_path.exists() else "")
+    raise RunTraceRefused(
+        f"a policy ended cycle {cycle} of {soul} ({stop}){more}; the signed "
+        "trace has no event for a policy decision, so none is written. The "
+        f"run log, unsigned, holds the stop: {log_path}{older}")
+
+
 def _policy_stop(rt: NousRuntime, soul: SoulNode, cycle: int,
                  stop: InterventionError) -> None:
     """The soul's cycle ends; the run goes on. The run log keeps the stop."""
@@ -361,6 +384,7 @@ async def execute_program(
     log.info(f"Listeners: {[s.name for s in listeners]}")
     log.info(f"Routes: {routes}")
 
+    stops: list[tuple[str, int, InterventionError]] = []
     for cycle in range(1, max_cycles + 1):
         log.info(f"\n{'═' * 20} Cycle {cycle}/{max_cycles} {'═' * 20}")
 
@@ -370,12 +394,14 @@ async def execute_program(
                 await _run_soul_cycle(rt, soul, world, routes, cycle)
             except InterventionError as stop:
                 _policy_stop(rt, soul, cycle, stop)
+                stops.append((soul.name, cycle, stop))
 
         for soul in listeners:
             try:
                 await _run_listener_cycle(rt, soul, world, incoming, cycle)
             except InterventionError as stop:
                 _policy_stop(rt, soul, cycle, stop)
+                stops.append((soul.name, cycle, stop))
 
         if cycle < max_cycles:
             if mode == "live":
@@ -396,6 +422,9 @@ async def execute_program(
     log.info(f"Log saved: {log_path}")
 
     if rt.trace_recorder is not None:  # __nous_n2b_write_v1__
+        _trace_path = _out_dir / f"trace_{world.name.lower()}_{mode}.json"  # __s163_p5_outdir_v1__
+        _refuse_trace_of_a_stop(
+            stops, log_path, None if trace_capture is not None else _trace_path)
         from cryptography.hazmat.primitives.asymmetric.ed25519 import (
             Ed25519PrivateKey as _Ed25519PrivateKey,
         )
@@ -405,7 +434,6 @@ async def execute_program(
         if trace_capture is not None:  # __s105_capture_emit_v1__
             trace_capture["envelope"] = _trace_env.persisted_dict()  # __s107_u2_persist_capture_v1__
         else:
-            _trace_path = _out_dir / f"trace_{world.name.lower()}_{mode}.json"  # __s163_p5_outdir_v1__
             import json as _json
             import os as _os
             import tempfile as _tempfile
