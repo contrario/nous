@@ -75,7 +75,14 @@ results.
 
 - S525: tests/test_s525_policy_gate.py. The runs named in the Context are in
   the seat's evidence, gap/gap_out.txt and gap/gap2_out.txt.
+- S526: nous run --emit-trace signed a trace of a run that a policy ended,
+  with no word of the stop; it is refused now, as the compiled trace is. A
+  decision whose event the log did not take leaves a log line. A log whose
+  write failed takes nothing after it, and a soul that meets it ends: no
+  heal rule and no immune engine is given that error.
+  tests/test_s526_stop_evidence.py, tests/test_s526_store_broken.py,
+  tests/test_s526_store_not_healed.py.
 
 ## Still true?
 
-YES (S525).
+YES (S525, S526).

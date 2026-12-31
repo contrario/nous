@@ -148,6 +148,9 @@ previously only able to verify. `nous run <file>.nous --emit-trace` runs
 the program and writes `trace_<world>_<mode>.json`: a `TraceEnvelope`
 signed with an ephemeral, per-run Ed25519 key.
 
+- **Refused after a policy's stop.** The trace has no event for a policy
+  decision. When a policy ended a cycle of the run, no trace is written and
+  the command exits 1; the unsigned run log holds the stop (19.0.0).
 - **Opt-in.** Without `--emit-trace`, `nous run` behaves exactly as before
   and writes no trace. The flag adds the evidence; it changes nothing else.
 - **Subject binding computed up front.** Before the first cycle runs, the

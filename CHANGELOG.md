@@ -5,6 +5,60 @@
 ## [Unreleased]  <!-- __s105_changelog_ladder_v1__ -->
 
 
+## [19.0.0]  <!-- __s526_changelog_v19_0_0__ -->
+
+### Changed
+
+These refuse what 18.0.0 accepted:
+
+- `nous run --emit-trace` writes no signed trace of a run in which a policy
+  ended a cycle, and exits 1. 18.0.0 signed one with no word of the stop,
+  because the trace has no event for a policy decision. The same holds for
+  `execute_program(..., trace_capture=...)`. The unsigned run log is still
+  written and holds the stop; an older trace at the same path is left and
+  named.
+- A replay event log whose write, flush or fsync failed takes no event after
+  it (`EventStoreWriteError`, then `EventStoreError` for every later event).
+  Nothing is written again and no number is given out twice. 18.0.0 went on:
+  the failed line could be written later, the next event took its number, and
+  `nous replay verify` then found the chain broken.
+  In a world that records, a soul that meets such a log ends, with a
+  critical line that names the file and the reason. It is not a fault to
+  mend: no heal rule and no immune engine is given it, for a heartbeat soul,
+  a listener or a clone. No sense runs that cannot be recorded, under
+  `log_only` too: the policy lets the sense go, and the log does not. Start
+  the world again on another path once the cause is gone.
+- A log whose last line was cut in a write is not resumed. Keep the file and
+  record to another path.
+
+### Fixed
+
+- A `governance.intervention` event that the log did not take is said in a
+  log line with the decision and the error: "may not be recorded" when the
+  write failed, "not recorded" when the log refused it before writing. It
+  was dropped without a word.
+- When the end of a cycle cannot be recorded, the error the cycle ended with
+  is still the one the runner sees, so a policy's stop is said as a stop.
+- A fsync that fails when the log is closed is logged. It was ignored.
+
+### Known, not changed
+
+- A `dream_system` goes on calling its model after its soul has ended, also
+  when the soul ended because of a broken log. Stopping the process stops it.
+  18.0.0 does the same, by reading.
+
+### Dated
+
+- `greek_tax_advisor.nous`: its cost proof stops on 2027-01-15. It names
+  gpt-4o-mini, which the price table refuses from that day, after its
+  provider's announced shutdown of 2027-01-14. The file is not changed.
+
+19.0.0 is a major version because it refuses what 18.0.0 accepted: the first
+list above. Not covered, as in 18.0.0: `speak`, the JavaScript target, the
+API's chat, and a tool that calls a model by itself. The signed trace has no
+event for a policy decision.
+
+
 ## [18.0.0]  <!-- __s525_changelog_v18_0_0__ -->
 
 ### Changed
